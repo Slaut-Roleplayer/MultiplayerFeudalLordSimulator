@@ -92,6 +92,10 @@ func _init() -> void:
 		check(is_finite(c.gold), "%s gold is not a number" % c.name)
 		check(c.cargo_weight(db) <= c.capacity + 1.0, "%s is overloaded" % c.name)
 	print("price spread day 1 -> day %d: %.3f -> %.3f" % [days, spread0, _spread(sim)])
+	# Prices outside the natural band (-33.3% .. +66.6%) should be rare.
+	var band := _band(sim)
+	print("prices by factor: below x0.67 %.1f%%, x0.67-0.9 %.1f%%, x0.9-1.1 %.1f%%, x1.1-1.67 %.1f%%, above x1.67 %.1f%%" % band)
+	check(band[0] + band[4] < 5.0, "too many prices outside the natural band: %.1f%%" % (band[0] + band[4]))
 	# Everyday goods: share of the places that use them with at least a third of what they want.
 	line = PackedStringArray()
 	for id in ["grain", "livestock", "salt", "timber", "pottery", "cloth", "leather", "tools", "iron", "wool", "weapons"]:
@@ -101,10 +105,10 @@ func _init() -> void:
 		for m in sim.markets:
 			if m.desired[g] > 0.01:
 				users += 1
-				if m.stock[g] >= m.desired[g] * 0.33:
+				if m.stock[g] >= m.desired[g] * 0.66:
 					ok += 1
 		line.append("%s %d%%" % [id, int(100.0 * ok / maxi(1, users))])
-	print("supplied (a third of needs or more): ", ", ".join(line))
+	print("supplied (two thirds of a full stock or more): ", ", ".join(line))
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -115,10 +119,35 @@ func _spread(sim: WorldSim) -> float:
 	var n := 0
 	for m in sim.markets:
 		for g in sim.db.count():
-			if m.desired[g] > 0.01:
+			if m.ref[g] > 0.01:
 				t += absf(m.price(g) / sim.db.base_price[g] - 1.0)
 				n += 1
 	return t / maxi(1, n)
+
+
+## Shares of prices by factor, over goods each market makes or uses.
+func _band(sim: WorldSim) -> Array:
+	var b := [0.0, 0.0, 0.0, 0.0, 0.0]
+	var n := 0
+	for m in sim.markets:
+		for g in sim.db.count():
+			if m.ref[g] <= 0.01:
+				continue
+			var k := m.price(g) / sim.db.base_price[g]
+			n += 1
+			if k < 0.666:
+				b[0] += 1
+			elif k < 0.9:
+				b[1] += 1
+			elif k <= 1.1:
+				b[2] += 1
+			elif k <= 1.668:
+				b[3] += 1
+			else:
+				b[4] += 1
+	for i in 5:
+		b[i] = 100.0 * b[i] / maxi(1, n)
+	return b
 
 
 func _food(sim: WorldSim) -> float:

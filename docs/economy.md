@@ -31,7 +31,15 @@ Each market wants 10 days of what it uses (consumption plus workshop inputs). Pr
 | exactly what it wants | x1.0 |
 | twice that or more | x0.5 (-50%) |
 
-A good nobody in the place uses sells for x0.5 and is bought at x0.6, so it can't be dumped there. Buying and selling move the price step by step, so a big sale earns less per unit than a small one.
+Those are the hard limits. **Naturally, prices stay between -33.3% and +66.6%:**
+
+- **Rationing.** Below a full stock, people use less, falling linearly to nothing when only a third of a full stock is left. That last third is the local reserve (it doesn't spoil either), so the price tops out near +66.6%.
+- **Plenty.** Above a full stock, people use a little more, and producers and workshops cut back from 4/3 of a full stock to nothing at 5/3, so the price bottoms out near -33.3%.
+- For a good the place makes but doesn't use, a "full stock" is 30 days of output: that's what it keeps for traders.
+
+Only outside pressure goes beyond that band: a caravan buying out a reserve or dumping its cargo now, and later raids, sieges and famines. Over 120 simulated days, about 98% of prices stay inside it.
+
+A good nobody in the place makes or uses sells for x0.5 and is bought at x0.6, so it can't be dumped there. Buying and selling move the price step by step, so a big sale earns less per unit than a small one.
 
 Markets pay from their own silver. They earn a daily income (people's work and taxes: a share of what they make), with savings capped at 30 days of income.
 
@@ -47,7 +55,7 @@ At startup, `WorldSim.calibrate()` adds up use and production of every good over
 
 ## Caravans
 
-A caravan is a `Group`: owned by a clan and its people (landed if the clan holds towns or castles), or a landless free trader. It has a named leader (`Hero`) with skills and traits, generic guards (unit id -> count), spare equipment items, silver, and cargo with what it paid for each good. Fixed speed for now: 16 map units a day. Each town fields 2 (big towns 3), plus 12 free traders: 156 in all. Surplus silver goes home to the owners; wages are paid daily.
+A caravan is a `Group`: owned by a clan and its people (landed if the clan holds towns or castles), or a landless free trader. It has a named leader (`Hero`) with skills and traits, generic guards (unit id -> count), spare equipment items, silver, and cargo with what it paid for each good. Fixed speed for now: 16 map units a day. Each town fields 1 (big towns 2), plus 12 free traders: 92 in all, each with 8 to 17 guards. Surplus silver goes home to the owners; wages are paid daily.
 
 ### Not searching the whole map
 
@@ -57,19 +65,21 @@ A caravan decides only when it arrives somewhere, and it never scans all 563 mar
 - `sellers[g]`, `buyers[g]`: for each good, the 10 cheapest places that have it and the 10 that pay most for it. Kept by insertion, without sorting all markets.
 - `routes`: the 60 best runs on the map (cheap source to dear buyer), ranked by what a full caravan would earn per distance, so bulk goods compete fairly with luxuries.
 
-Candidates for the next stop are the 24 neighbours, plus the top buyers of what it carries, plus the top buyers of the 8 goods that are cheapest here. That's about 70 places. For each one it estimates: cargo sold there above what it paid, plus goods bought here that sell there (filled greedily by margin per weight within capacity and silver), all divided by days on the road, minus wages. It compares the best of these with the best known route ("go empty to the iron mine, then sell to the smiths"), takes the better one, buys, and leaves after a 6-hour halt. If nothing pays, it goes home.
+Candidates for the next stop are the 24 neighbours, plus the top buyers of what it carries, plus the top buyers of the 8 goods that are cheapest here. That's about 70 places. For each one it estimates: cargo sold there above what it paid, plus goods bought here that sell there (filled greedily by margin per weight within capacity and silver), all divided by days on the road, minus wages. Goods a caravan means to sell are **booked** at its destination until it arrives, and other caravans count booked goods as already delivered. Without this, they all chased the same top buyer and the first one took the margin.
+
+It compares the best of these with the best known route ("go empty to the iron mine, then sell to the smiths"), takes the better one, buys, and leaves after a 6-hour halt. If nothing pays, it goes home.
 
 The index work is spread over the day: each hour refreshes a 24th of the goods, so no single frame pays for the whole map.
 
 ## Results (120 simulated days, `tests/test_economy.gd`)
 
-- Food needs met: 87% to 98% depending on the people.
-- Median caravan: about 17,000 silver of trading profit; 1.5 million sent home in total; about 7,200 trips.
-- Most traded by value: silver, gold, cloth, gems, wine, incense, ivory, spices, wool.
-- Everyday goods: pottery and cloth reach nearly everyone; grain and livestock about 70% of places; salt about half. Tools, weapons and leather reach only about a quarter of the places that use them, so they are worth carrying.
-- Still to tune: about two thirds of all prices sit near their extremes (+100% or -50%). That's mostly luxuries far from their sources and workshop goods. It's good for a trading player but harsher than it should be.
-- Cost: about 75 ms of economy and 60 ms of caravan decisions per simulated day on the test machine, spread over hourly slices.
+- Prices: about 98% within -33.3%..+66.6%. Two thirds sit between +10% and +66% (things are a little short and rationed in most places), a fifth between -33% and -10% (where they are made).
+- Food needs met: 84% to 97% depending on the people (rationing included).
+- Caravans: median about 9,000 silver of trading profit, all of them in profit, 414,000 sent home, about 3,000 trips, 17 bailouts.
+- Most traded by value: gold, silver, incense, spices, grain, cloth, ivory, silk, gems, iron, wool.
+- Everyday goods: pottery and cloth are well stocked nearly everywhere, grain in 84% of places, livestock 69%, salt and timber about half. Tools, weapons and leather run short in most places, so they are worth carrying.
+- Cost: about 140 ms per simulated day on the test machine, spread over hourly slices.
 
 ## Knobs
 
-`Market.MARKET_SHARE`, `BUFFER_DAYS`, `GOLD_DAYS`; `WorldSim.TARGET` (calibration), `PEDDLER_*`, `SUPPLY_*`, caravan counts; `CaravanAI.SLIP`, `RESALE`, `CHEAP_GOODS`; `MarketIndex.NEAR`, `TOP`, `ROUTES`. Data files hold the rest.
+`Market.MARKET_SHARE`, `BUFFER_DAYS`, `GOLD_DAYS`, `RESERVE`, `LEAN_START`, `GLUT`, `PLENTY_USE`, `TRADE_STOCK_DAYS`; `WorldSim.TARGET` (calibration), `PEDDLER_*`, `SUPPLY_*`, caravan counts; `CaravanAI.SLIP`, `RESALE`, `CHEAP_GOODS`; `MarketIndex.NEAR`, `TOP`, `ROUTES`. Data files hold the rest.

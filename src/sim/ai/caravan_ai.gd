@@ -13,8 +13,8 @@ extends RefCounted
 ## Prices it plans with are yesterday's (the snapshot): it is "kinda" omniscient.
 ## On arrival, real prices may have moved; it adapts.
 
-const SLIP := 0.7 # share of an estimated margin it expects to really earn
-const RESALE := 0.85 # it plans to sell at most at this share of the destination price
+const SLIP := 0.8 # share of an estimated margin it expects to really earn
+const RESALE := 0.95 # it plans to sell at most at this share of the destination price
 const RESERVE := 300.0 # silver kept back for wages
 const MIN_GAIN_PER_DAY := 15.0
 const DWELL_HOURS := 6.0
@@ -23,6 +23,7 @@ const CHEAP_GOODS := 8
 
 static func on_arrival(sim: WorldSim, c: Group) -> void:
 	var m := sim.markets[c.target]
+	_release(sim, c)
 	c.at = m.slot
 	c.target = -1
 	c.visited.append(m.slot)
@@ -144,9 +145,35 @@ static func evaluate(sim: WorldSim, c: Group, here: Market, dest: Market, here_p
 	return {"score": score, "to": dest.slot, "buys": buys}
 
 
-## How many units a market would take before its price falls below normal.
+## How many units a market would take before its price falls below normal, counting what
+## other caravans have already promised to bring (so they don't all chase the same buyer).
 static func _absorb(m: Market, g: int) -> float:
-	return maxf(0.0, m.desired[g] * 1.2 - m.stock[g])
+	return maxf(0.0, m.desired[g] * 1.2 - m.stock[g] - m.incoming[g])
+
+
+## Books the goods we mean to sell at our destination; released on arrival.
+static func _book(sim: WorldSim, c: Group, slot: int) -> void:
+	var m := sim.markets[slot]
+	var booked := []
+	for g in c.cargo.size():
+		if c.cargo[g] >= 1.0:
+			var n := minf(c.cargo[g], _absorb(m, g))
+			if n > 0.0:
+				m.incoming[g] += n
+				booked.append([g, n])
+	c.plan["booked"] = booked
+	c.plan["booked_at"] = slot
+
+
+static func _release(sim: WorldSim, c: Group) -> void:
+	var slot: int = c.plan.get("booked_at", -1)
+	if slot < 0:
+		return
+	var m := sim.markets[slot]
+	for b in c.plan.get("booked", []):
+		m.incoming[b[0]] = maxf(0.0, m.incoming[b[0]] - b[1])
+	c.plan.erase("booked")
+	c.plan.erase("booked_at")
 
 
 static func _buy(sim: WorldSim, c: Group, here: Market, buys: Array) -> void:
@@ -194,6 +221,8 @@ static func _go(sim: WorldSim, c: Group, slot: int, why: String) -> void:
 	path.remove_at(0)
 	c.path = path
 	c.target = slot
+	_release(sim, c)
+	_book(sim, c, slot)
 	c.at = -1
 	c.wait = DWELL_HOURS
 	c.plan["why"] = why

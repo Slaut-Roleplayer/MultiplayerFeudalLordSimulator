@@ -17,6 +17,17 @@ const GOLD_DAYS := 30.0
 const STOCK_CAP_DAYS := 40.0
 const MIN_MULT := 0.5
 const MAX_MULT := 2.0
+## Natural limits. Below a full stock people ration: consumption falls and stops when only
+## RESERVE of the full stock is left, so the price tops out near +66.6%. Above it they use
+## more, and producers cut back from LEAN_START to nothing at GLUT, so the price bottoms
+## out near -33.3%. Only outside pressure (traders emptying a reserve, a caravan dumping a
+## cargo, later raids and sieges) pushes prices to the hard limits of -50% and +100%.
+const RESERVE := 1.0 / 3.0
+const LEAN_START := 4.0 / 3.0
+const GLUT := 5.0 / 3.0
+const PLENTY_USE := 0.15 # extra use per unit of fill above 1
+## Producers keep this many days of a good they don't use themselves, for traders to buy.
+const TRADE_STOCK_DAYS := 30.0
 
 var db: EconomyDB
 var settlement: Dictionary
@@ -31,7 +42,9 @@ var stock := PackedFloat32Array()
 var produce := PackedFloat32Array() # per day, direct production
 var consume := PackedFloat32Array() # per day, people's needs
 var desired := PackedFloat32Array()
+var ref := PackedFloat32Array() # "full stock": desired, or TRADE_STOCK_DAYS of output for goods nobody here uses
 var snapshot := PackedFloat32Array() # yesterday's prices, what traders "know"
+var incoming := PackedFloat32Array() # goods caravans on the road have promised to bring
 var workshops: Array[Dictionary] = [] # {recipe: int, capacity: float (output/day)}
 var gold := 0.0
 ## Silver earned each day by the people's work and taxes, whatever the market does:
@@ -57,6 +70,8 @@ func setup(p_db: EconomyDB, s: Dictionary, slot_index: int) -> void:
 	produce = db.zeros()
 	consume = db.zeros()
 	desired = db.zeros()
+	ref = db.zeros()
+	incoming = db.zeros()
 	made_today = db.zeros()
 	_setup_consumption()
 	_setup_production()
@@ -186,6 +201,8 @@ func _setup_workshops() -> void:
 ## Call again after changing any of them (WorldSim's calibration does).
 func recompute() -> void:
 	_update_desired()
+	for g in db.count():
+		ref[g] = desired[g] if desired[g] > 0.01 else produce[g] * TRADE_STOCK_DAYS
 	income = 20.0 + pop_k * 2.0
 	for g in db.count():
 		income += produce[g] * db.base_price[g] * 0.5
@@ -210,7 +227,7 @@ func price(g: int) -> float:
 
 
 func mult(g: int, s: float) -> float:
-	var want := desired[g]
+	var want := ref[g]
 	if want < 0.01:
 		return MIN_MULT if s > 0.0 else 0.6
 	var fill := s / want
@@ -262,29 +279,49 @@ func buy_from_trader(g: int, qty: float, min_unit_price: float) -> Array:
 
 # --- The day -------------------------------------------------------------------
 
+## How much of their usual output producers make at this fill: all of it up to
+## LEAN_START, nothing at GLUT.
+static func supply_factor(fill: float) -> float:
+	return clampf((GLUT - fill) / (GLUT - LEAN_START), 0.0, 1.0)
+
+
+## How much of their usual need people use at this fill: nothing at RESERVE, all of it
+## at a full stock, a little more when there is plenty.
+static func use_factor(fill: float) -> float:
+	if fill <= 1.0:
+		return clampf((fill - RESERVE) / (1.0 - RESERVE), 0.0, 1.0)
+	return 1.0 + PLENTY_USE * (minf(fill, GLUT) - 1.0)
+
+
+func fill(g: int) -> float:
+	return stock[g] / ref[g] if ref[g] > 0.01 else 1.0
+
+
 func daily() -> void:
-	# make
+	# make, less when the stores are already overflowing
 	for g in db.count():
-		stock[g] += produce[g]
+		if produce[g] > 0.0:
+			stock[g] += produce[g] * supply_factor(fill(g))
 	made_today.fill(0.0)
 	for w in workshops:
 		_run_workshop(w)
-	# eat and use
+	# eat and use, rationing as stocks run low
 	var food_need := 0.0
 	var food_got := 0.0
 	for g in db.count():
 		var want := consume[g]
 		if want <= 0.0:
 			continue
-		var got := minf(want, stock[g])
+		var got := minf(want * use_factor(fill(g)), stock[g])
 		stock[g] -= got
 		if db.is_food[g] == 1:
 			food_need += want
-			food_got += got
+			food_got += minf(got, want)
 	food_filled = food_got / food_need if food_need > 0.0 else 1.0
-	# spoil, and don't hoard forever
+	# spoil (the reserve is kept with care and doesn't), and don't hoard forever
 	for g in db.count():
-		var s := stock[g] * (1.0 - db.decay[g])
+		var keep := desired[g] * RESERVE
+		var s := stock[g] - maxf(0.0, stock[g] - keep) * db.decay[g]
 		var cap := maxf(desired[g] * 3.0, (produce[g] + made_today[g]) * STOCK_CAP_DAYS)
 		stock[g] = minf(s, maxf(cap, 5.0))
 	# the people's work and taxes
@@ -293,17 +330,22 @@ func daily() -> void:
 
 func _run_workshop(w: Dictionary) -> void:
 	var rec: Dictionary = db.recipes[w["recipe"]]
-	var cap: float = w["capacity"]
+	var out_g: int = rec["output"]
+	# workshops slow down when their goods pile up, like any producer
+	var cap: float = w["capacity"] * supply_factor(fill(out_g))
+	if cap <= 0.0:
+		return
 	for v in rec["variants"]:
-		# how much output the stock allows with this variant
+		# how much output the stock allows, keeping the reserve of each input
 		var possible := cap
 		for inp in v["inputs"]:
-			possible = minf(possible, stock[inp[0]] / inp[1])
+			var spare := stock[inp[0]] - desired[inp[0]] * RESERVE
+			possible = minf(possible, maxf(0.0, spare) / inp[1])
 		if possible < cap * 0.05:
 			continue
 		for inp in v["inputs"]:
 			stock[inp[0]] -= inp[1] * possible
 		var out := possible * float(v["yield"])
-		stock[rec["output"]] += out
-		made_today[rec["output"]] += out
+		stock[out_g] += out
+		made_today[out_g] += out
 		return

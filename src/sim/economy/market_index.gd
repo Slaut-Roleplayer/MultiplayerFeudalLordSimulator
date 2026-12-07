@@ -75,12 +75,13 @@ func refresh_good(g: int) -> void:
 		var m := markets[i]
 		var st := m.stock[g]
 		var want := m.desired[g]
+		var full := m.ref[g]
 		# Market.mult(), inlined: this loop runs for every market and good.
 		var k: float
-		if want < 0.01:
+		if full < 0.01:
 			k = Market.MIN_MULT if st > 0.0 else 0.6
 		else:
-			var fill := st / want
+			var fill := st / full
 			k = 2.0 - fill if fill <= 1.0 else maxf(Market.MIN_MULT, 1.0 - 0.5 * (fill - 1.0))
 		var p := base * k
 		m.snapshot[g] = p
@@ -124,7 +125,7 @@ func _find_routes(g: int, s_ids: PackedInt32Array, b_ids: PackedInt32Array) -> A
 			if s == b:
 				continue
 			var dst := markets[b]
-			var margin := dst.snapshot[g] * 0.85 - src.snapshot[g]
+			var margin := dst.snapshot[g] * CaravanAI.RESALE - src.snapshot[g]
 			if margin <= 0.0:
 				continue
 			var units := minf(src.stock[g] * 0.6, minf(LOAD / w, maxf(0.0, dst.desired[g] * 1.2 - dst.stock[g])))

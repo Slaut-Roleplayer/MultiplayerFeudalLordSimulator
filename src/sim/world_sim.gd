@@ -13,7 +13,7 @@ const INDEPENDENT_CARAVANS := 12
 ## than the cost of carrying it. Caravans live off the long-distance gaps this leaves.
 const PEDDLER_NEIGHBOURS := 8
 const PEDDLER_SHARE := 0.2
-const PEDDLER_GAP := 1.25 # buyer's price must beat the seller's by this factor
+const PEDDLER_GAP := 1.35 # buyer's price must beat the seller's by this factor
 ## Regional supply: each town and castle also draws, through local dealers, on the nearest
 ## SUPPLY_SOURCES producers of every good it uses, within SUPPLY_RANGE map pixels.
 const SUPPLY_SOURCES := 2
@@ -62,7 +62,7 @@ func setup(p_world: WorldData, seed := 1500) -> void:
 # --- Calibration ------------------------------------------------------------
 
 ## Supply over demand that calibration aims for, by kind of good.
-const TARGET := {"food": 1.05, "drink": 1.1, "material": 1.1, "craft": 1.1, "animal": 1.05, "luxury": 0.9}
+const TARGET := {"food": 1.1, "drink": 1.15, "material": 1.25, "craft": 1.2, "animal": 1.1, "luxury": 0.95}
 
 ## Scales total production and workshop capacity so that, over the whole map, each good
 ## is made at about TARGET times what is used. Where things are made doesn't change, only
@@ -130,7 +130,7 @@ func _spawn_caravans() -> void:
 		if m.role == "town":
 			towns.append(m)
 	for m in towns:
-		var n := 2 + (1 if m.pop_k >= 60.0 else 0)
+		var n := 1 + (1 if m.pop_k >= 60.0 else 0)
 		for i in n:
 			var clan: String = m.settlement["clan"]
 			groups.append(_make_caravan(m, clan, landed.has(clan)))
@@ -154,9 +154,9 @@ func _make_caravan(home: Market, clan: String, landed: bool) -> Group:
 	boss.clan = clan
 	c.heroes.append(boss)
 	c.name = "%s's caravan" % boss.name
-	c.add_troops("caravan_guard", rng.randi_range(8, 14))
-	c.add_troops("caravan_rider", rng.randi_range(1, 4))
-	c.add_troops(units.recruit_of(home.culture), rng.randi_range(2, 6))
+	c.add_troops("caravan_guard", rng.randi_range(5, 9))
+	c.add_troops("caravan_rider", rng.randi_range(1, 3))
+	c.add_troops(units.recruit_of(home.culture), rng.randi_range(2, 5))
 	c.items = {"iron_spear": 4, "round_shield": 4, "horse": 2}
 	c.cargo = db.zeros()
 	c.basis = db.zeros()
