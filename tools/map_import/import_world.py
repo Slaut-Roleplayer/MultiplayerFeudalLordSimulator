@@ -5,7 +5,8 @@
 Writes:
   map.png     the painted map (land, sea, relief, rivers), PX pixels per map unit
   world.json  factions, clans, settlements (towns, castles, villages bound to them), meta
-  nav.json    movement-cost grid, one cell per map unit (base64 bytes; 0 = impassable)
+  nav.json    one cell per map unit (base64 bytes): land movement cost x10 (0 = water),
+              river class crossing the cell (0-4), water kind (0 land, 1 sea, 2 lake, 3 salt lake)
 
 Map units: one unit is one hex column in the source, so the source map is 500 units wide.
 The world is squashed horizontally by SQUASH so the continent is less stretched.
@@ -299,6 +300,7 @@ def paper(rgb, fw, fh):
 
 
 def draw_rivers(img, geo, cols):
+    """Draws rivers of class 2+ and returns them as [(points in px, [class per point])]."""
     river = geo["river"].ravel()
     down = geo["downstream"].ravel()
     sea = geo["sea"].ravel()
@@ -306,6 +308,7 @@ def draw_rivers(img, geo, cols):
     draw = ImageDraw.Draw(img, "RGBA")
     width = {1: 0.9, 2: 1.6, 3: 2.6, 4: 3.6}
     colour = (52, 92, 120, 235)
+    lines = []
     sources = [i for i in range(river.size) if river[i] >= 2]
     has_up = set(int(down[i]) for i in sources if down[i] >= 0)
     starts = [i for i in sources if i not in has_up]
@@ -344,15 +347,35 @@ def draw_rivers(img, geo, cols):
         # width grows downstream: draw segment by segment
         cls = [int(river[k]) for k in chain]
         n = len(pts)
+        lines.append((pts, [cls[min(len(cls) - 1, int(t / max(1, n - 1) * len(cls)))] for t in range(n)]))
         for t in range(n - 1):
             c = cls[min(len(cls) - 1, int(t / max(1, n - 1) * len(cls)))]
             wpx = max(1, int(round(width.get(c, 1.0) * PX / 10 * 1.4)))
             draw.line([pts[t], pts[t + 1]], fill=colour, width=wpx, joint="curve")
+    return lines
+
+
+def rasterize_rivers(lines, wu, hu):
+    """Marks every cell a drawn river passes through with the river's class."""
+    grid = np.zeros((hu, wu), dtype=np.uint8)
+    for pts, cls in lines:
+        for t in range(len(pts) - 1):
+            (x0, y0), (x1, y1) = pts[t], pts[t + 1]
+            steps = max(1, int(math.hypot(x1 - x0, y1 - y0) / 2.0))
+            for k in range(steps + 1):
+                x = x0 + (x1 - x0) * k / steps
+                y = y0 + (y1 - y0) * k / steps
+                cx, cy = int(x / PX), int(y / PX)
+                if 0 <= cx < wu and 0 <= cy < hu:
+                    grid[cy, cx] = max(grid[cy, cx], cls[t])
+    return grid
 
 
 # --- navigation grid -------------------------------------------------------------
 
-def nav_grid(geo, roads, wu, hu, cols, rows):
+def nav_grid(geo, wu, hu, cols, rows, water_f, sea_f):
+    """Per cell: land movement cost x10 (0 on water) and water kind, sampled so that
+    land and water match the painted map exactly."""
     biome = geo["biome"].ravel()
     relief = geo["relief"].ravel()
     move = {int(k): v["move"] for k, v in json.loads(LEGEND)["biome"].items()}
@@ -360,18 +383,20 @@ def nav_grid(geo, roads, wu, hu, cols, rows):
     ys = np.arange(hu) + 0.5
     X, Y = np.meshgrid(xs, ys)
     idx = lookup(X, Y, cols, rows)
-    out = np.zeros((hu, wu), dtype=np.uint8)
+    cost = np.zeros((hu, wu), dtype=np.uint8)
+    water = np.zeros((hu, wu), dtype=np.uint8)
     for (yy, xx), i in np.ndenumerate(idx):
-        if i < 0:
+        py, px = min(int((yy + 0.5) * PX), water_f.shape[0] - 1), min(int((xx + 0.5) * PX), water_f.shape[1] - 1)
+        if water_f[py, px] >= 0.5:
+            b = int(biome[i]) if i >= 0 else 0
+            water[yy, xx] = 1 if sea_f[py, px] >= 0.5 else (3 if b == 3 else 2)
             continue
-        m = move.get(int(biome[i]))
+        m = move.get(int(biome[i])) if i >= 0 else None
         if m is None:
-            continue
-        cost = m * RELIEF_COST.get(int(relief[i]), 1.0)
-        if roads[i]:
-            cost *= 0.6
-        out[yy, xx] = max(1, min(255, int(round(cost * 10))))
-    return out
+            m = 1.5  # painted as shore but the hex below is water: rough ground
+        c = m * RELIEF_COST.get(int(relief[i]) if i >= 0 else 1, 1.0) or 1.5
+        cost[yy, xx] = max(1, min(255, int(round(c * 10))))
+    return cost, water
 
 
 LEGEND = "{}"
@@ -392,7 +417,6 @@ def main():
     rows, cols = geo["biome"].shape
     terr = json.loads((src / "territory.json").read_text(encoding="utf-8"))
     sdata = json.loads((src / "settlements.json").read_text(encoding="utf-8"))
-    roads = np.load(src / "settlements.npz")["road"].ravel() > 0
     civs = {c["id"]: c for c in sdata["civs"]}
 
     wu = int(math.ceil((cols + 0.5) * SQUASH))
@@ -404,7 +428,7 @@ def main():
     rgb = sea_and_coast(rgb, water_f, sea_f)
     rgb = paper(rgb, wu * PX, hu * PX)
     img = Image.fromarray((rgb * 255).astype(np.uint8))
-    draw_rivers(img, geo, cols)
+    river_lines = draw_rivers(img, geo, cols)
     img.save(out / "map.png", optimize=True)
     print("painted map.png")
 
@@ -412,7 +436,14 @@ def main():
     chosen = pick_settlements(sdata, civs)
     land = water_f < 0.5
     dist, (iy, ix) = ndimage.distance_transform_edt(~land, return_indices=True)
-    nav = nav_grid(geo, roads, wu, hu, cols, rows)
+    nav, water = nav_grid(geo, wu, hu, cols, rows, water_f, sea_f)
+    rivers = rasterize_rivers(river_lines, wu, hu)
+    rivers[water > 0] = 0
+    # Not on the hex centre: a random spot inside the hex, the same every import.
+    for s in chosen:
+        rng = np.random.default_rng(int(s["id"]) * 7919 + 17)
+        s["x"] += rng.uniform(-0.22, 0.22)
+        s["y"] += rng.uniform(-0.3, 0.3)
     for s in chosen:
         px, py = int(s["x"] * PX), int(s["y"] * PX)
         px, py = min(max(px, 0), wu * PX - 1), min(max(py, 0), hu * PX - 1)
@@ -424,7 +455,8 @@ def main():
         cx = min(wu - 1, int(round(s["x"] * PX, 1) // PX))
         cy = min(hu - 1, int(round(s["y"] * PX, 1) // PX))
         if nav[cy, cx] == 0:
-            nav[cy, cx] = 10  # a settlement is always reachable
+            nav[cy, cx] = 10  # a settlement always stands on land
+            water[cy, cx] = 0
 
     groups = terr["config"]["groups"]
     factions = [{"id": g, "name": v["name"], "colour": v["colour"]} for g, v in groups.items()]
@@ -453,8 +485,10 @@ def main():
     (out / "world.json").write_text(json.dumps(world, ensure_ascii=False, indent=0), encoding="utf-8")
     (out / "nav.json").write_text(json.dumps({
         "width": wu, "height": hu, "cell_px": PX,
-        "note": "cost x10 per cell; 0 = impassable (water)",
+        "note": "cost: land movement cost x10, 0 on water. river: class of river through the cell (2 river, 3 navigable, 4 great). water: 0 land, 1 sea, 2 lake, 3 salt lake.",
         "cost": base64.b64encode(nav.tobytes()).decode(),
+        "river": base64.b64encode(rivers.tobytes()).decode(),
+        "water": base64.b64encode(water.tobytes()).decode(),
     }), encoding="utf-8")
     roles = [s["role"] for s in settlements]
     print(f"settlements: {roles.count('town')} towns, {roles.count('castle')} castles, {roles.count('village')} villages")

@@ -18,6 +18,16 @@ const PEDDLER_GAP := 1.35 # buyer's price must beat the seller's by this factor
 ## SUPPLY_SOURCES producers of every good it uses, within SUPPLY_RANGE map pixels.
 const SUPPLY_SOURCES := 2
 const SUPPLY_RANGE := 400.0
+## Roads are built where people travel. Every ROAD_SEASON_DAYS, the busiest journeys not
+## already served by a road get one, up to ROAD_BUDGET_PX of new road; traffic counts then
+## halve, so old habits fade. Roads are planned to reuse existing roads and bridges.
+const ROAD_SEASON_DAYS := 30
+const ROAD_BUDGET_PX := 3500.0
+const ROADS_PER_SEASON := 25
+const ROAD_MIN_TRAFFIC := 3.0
+const BRIDGE_COST := {2: 1.0, 3: 2.5, 4: 6.0} # extra planning cost: bridges are expensive
+const ROAD_REUSE := 0.3 # planning cost factor of cells that already have a road
+const BOAT_CAPACITY := 500.0
 
 var world: WorldData
 var db: EconomyDB
@@ -30,7 +40,17 @@ var rng := RandomNumberGenerator.new()
 var hours := 0.0
 var day := 0
 var clan_gold := {}
-var unreachable := {} # Vector2i(from slot, to slot) -> true
+var unreachable := {} # Vector2i(from slot, to slot) -> true, for land caravans
+var unreachable_by_boat := {}
+
+# traffic, for roads
+var od := {} # Vector2i(slot a, slot b), a < b -> how much people travel between them
+var heat := PackedFloat32Array() # hours spent by groups in each nav cell
+var crossings := {} # nav cell with a river -> hours spent fording it
+var _plan := AStarGrid2D.new() # road planning grid
+var roads_built := 0
+var trip_ratio := [0.0, 0.0] # sum of actual / estimated trip time, count (wagons)
+var trip_ratio_naval := [0.0, 0.0]
 var _next_id := 1
 
 # statistics
@@ -53,10 +73,18 @@ func setup(p_world: WorldData, seed := 1500) -> void:
 		slot_of[s["id"]] = m.slot
 		markets.append(m)
 	calibrate()
+	for m in markets:
+		m.harbour = world.harbours.has(m.id)
 	index.setup(db, markets)
+	index.build_near_harbour()
 	_build_pairs()
 	_build_peddler_pairs()
+	heat.resize(world.nav_size.x * world.nav_size.y)
+	heat.fill(0.0)
+	_setup_road_planning()
+	_mark_roads()
 	_spawn_caravans()
+	_spawn_ships()
 
 
 # --- Calibration ------------------------------------------------------------
@@ -167,6 +195,25 @@ func _make_caravan(home: Market, clan: String, landed: bool) -> Group:
 	return c
 
 
+## Port towns, and harbour towns of SHIP_TOWN_POP people or more, keep a merchant ship.
+const SHIP_TOWN_POP := 15000
+
+
+func _spawn_ships() -> void:
+	for m in markets:
+		if m.role != "town" or not m.harbour:
+			continue
+		if m.settlement["source_kind"] != "port" and m.settlement["population"] < SHIP_TOWN_POP:
+			continue
+		var c := _make_caravan(m, m.settlement["clan"], true)
+		c.naval = true
+		c.speed = Group.BOAT_SPEED
+		c.capacity = BOAT_CAPACITY
+		c.name = "%s's ship" % c.leader().name
+		c.pos = world.harbours[m.id]
+		groups.append(c)
+
+
 func _new_id() -> int:
 	_next_id += 1
 	return _next_id
@@ -196,7 +243,12 @@ func _move(h: float) -> void:
 			c.wait -= h
 			continue
 		if c.is_moving():
-			if c.advance(h, world.cell_px):
+			var arrived := c.advance(h, world)
+			var cell := world.cell_index(c.pos)
+			heat[cell] += h
+			if c.mode == WorldData.MODE_LAND and world.river[cell] >= 2:
+				crossings[cell] = crossings.get(cell, 0.0) + h
+			if arrived:
 				CaravanAI.on_arrival(self, c)
 		elif c.target == -1:
 			var here: int = c.at if c.at >= 0 else slot_of.get(c.home, 0)
@@ -217,6 +269,8 @@ func _hourly(hour: int) -> void:
 	index.rebuild_routes()
 	if hour == 0:
 		_wages()
+	if hour == 12 and day > 0 and day % ROAD_SEASON_DAYS == 0:
+		build_roads()
 	_slice_ms += (Time.get_ticks_usec() - t0) / 1000.0
 	if hour == 23:
 		daily_ms = _slice_ms
@@ -290,11 +344,13 @@ func _peddle(pair: Array) -> void:
 		if a_spare > 1.0 and b_need > 0.5:
 			if b.price(g) > a.price(g) * PEDDLER_GAP:
 				_carry(a, b, g, minf(a_spare * share, b_need))
+				add_traffic(a.slot, b.slot, 0.05)
 			continue
 		var b_spare := b.stock[g] - b.desired[g] * 0.5
 		var a_need := a.desired[g] - a.stock[g]
 		if b_spare > 1.0 and a_need > 0.5 and a.price(g) > b.price(g) * PEDDLER_GAP:
 			_carry(b, a, g, minf(b_spare * share, a_need))
+			add_traffic(a.slot, b.slot, 0.05)
 
 
 func _build_pairs() -> void:
@@ -320,6 +376,7 @@ func peddler_pair_count() -> int:
 func _local_trade_pair(pair: Array) -> void:
 	var v: Market = pair[0]
 	var c: Market = pair[1]
+	add_traffic(v.slot, c.slot, 0.3) # villagers walk to market every day
 	for g in pair[2]:
 		var vs := v.stock[g] - v.desired[g] * 1.2
 		if vs > 0.5:
@@ -362,6 +419,112 @@ func _wages() -> void:
 			bailouts += 1
 			c.gold += 1000.0
 			c.sent_home -= 1000.0
+
+
+# --- Roads ---------------------------------------------------------------------
+
+func add_traffic(a: int, b: int, amount: float) -> void:
+	var key := Vector2i(mini(a, b), maxi(a, b))
+	od[key] = od.get(key, 0.0) + amount
+
+
+## A caravan setting off on a journey: counts as traffic, more for a heavy load.
+func record_trip(c: Group, from_slot: int, to_slot: int) -> void:
+	if not c.naval:
+		add_traffic(from_slot, to_slot, 1.0 + c.cargo_weight(db) / c.capacity)
+
+
+func _setup_road_planning() -> void:
+	var size := world.nav_size
+	_plan.region = Rect2i(Vector2i.ZERO, size)
+	_plan.cell_size = Vector2(world.cell_px, world.cell_px)
+	_plan.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_plan.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_plan.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	_plan.update()
+	for y in size.y:
+		for x in size.x:
+			var i := y * size.x + x
+			if world.costs[i] == 0:
+				_plan.set_point_solid(Vector2i(x, y), true)
+			else:
+				var w: float = world.costs[i] / 10.0 + BRIDGE_COST.get(int(world.river[i]), 0.0)
+				if world.roads.has_node(i):
+					w *= ROAD_REUSE
+				_plan.set_point_weight_scale(Vector2i(x, y), w)
+
+
+## The season's road building: the busiest journeys without a good road get one.
+func build_roads() -> int:
+	var keys := od.keys()
+	keys.sort_custom(func(a, b): return od[a] > od[b])
+	var built := 0
+	var spent := 0.0
+	for key in keys:
+		if built >= ROADS_PER_SEASON or spent >= ROAD_BUDGET_PX or od[key] < ROAD_MIN_TRAFFIC:
+			break
+		var a := markets[key.x].pos
+		var b := markets[key.y].pos
+		if _served_by_road(a, b):
+			continue
+		var cells := _plan.get_id_path(world.cell_of(a), world.cell_of(b))
+		if cells.size() < 2:
+			continue
+		var ids := PackedInt32Array()
+		var weights := PackedFloat32Array()
+		var rivers := PackedByteArray()
+		for c in cells:
+			var i: int = c.y * world.nav_size.x + c.x
+			ids.append(i)
+			weights.append(world.road_cost_cell(i))
+			rivers.append(world.river[i])
+			_plan.set_point_weight_scale(c, (world.costs[i] / 10.0) * ROAD_REUSE)
+		var before := world.roads.length_px
+		world.roads.add_path(ids, weights, rivers)
+		spent += world.roads.length_px - before
+		built += 1
+	for key in od:
+		od[key] *= 0.5
+	roads_built += built
+	_mark_roads()
+	return built
+
+
+func _mark_roads() -> void:
+	for m in markets:
+		m.on_road = world.roads.nearest(m.pos, 3) >= 0
+
+
+func note_trip_time(c: Group, actual_days: float, estimate_days: float) -> void:
+	var r: Array = trip_ratio_naval if c.naval else trip_ratio
+	if estimate_days > 0.0:
+		r[0] += actual_days / estimate_days
+		r[1] += 1.0
+
+
+## True if a road already links the two places without a long detour.
+func _served_by_road(a: Vector2, b: Vector2) -> bool:
+	var ra := world.roads.nearest(a, 3)
+	var rb := world.roads.nearest(b, 3)
+	if ra < 0 or rb < 0:
+		return false
+	if ra == rb:
+		return true
+	var ids := world.roads.route(ra, rb)
+	if ids.size() < 2:
+		return false
+	var length := 0.0
+	for i in range(1, ids.size()):
+		length += world.roads.node_pos(ids[i - 1]).distance_to(world.roads.node_pos(ids[i]))
+	return length <= a.distance_to(b) * 1.5 + 40.0
+
+
+func save_roads(path: String) -> Error:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return FileAccess.get_open_error()
+	f.store_string(JSON.stringify(world.roads.to_dict()))
+	return OK
 
 
 # --- Queries --------------------------------------------------------------------

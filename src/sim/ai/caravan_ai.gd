@@ -17,12 +17,17 @@ const SLIP := 0.8 # share of an estimated margin it expects to really earn
 const RESALE := 0.95 # it plans to sell at most at this share of the destination price
 const RESERVE := 300.0 # silver kept back for wages
 const MIN_GAIN_PER_DAY := 15.0
+const MIN_TRIP_GAIN := 400.0 # not worth loading the mules for less: wait for a better chance
+const WAIT_HOURS := 12.0
+const LOAD_TRIES := [1.0, 0.5, 0.25] # load sizes tried, as shares of the most a place could take
 const DWELL_HOURS := 6.0
 const CHEAP_GOODS := 8
 
 
 static func on_arrival(sim: WorldSim, c: Group) -> void:
 	var m := sim.markets[c.target]
+	if c.plan.has("eta"):
+		sim.note_trip_time(c, (sim.hours - float(c.plan["left"])) / 24.0, float(c.plan["eta"]))
 	_release(sim, c)
 	c.at = m.slot
 	c.target = -1
@@ -57,7 +62,7 @@ static func sell(sim: WorldSim, c: Group, m: Market) -> void:
 static func plan_next(sim: WorldSim, c: Group, here: Market) -> void:
 	var db := sim.db
 	var cand := {}
-	for s in sim.index.near[here.slot]:
+	for s in (sim.index.near_harbour.get(here.slot, PackedInt32Array()) if c.naval else sim.index.near[here.slot]):
 		cand[s] = true
 	# Goods worth carrying away from here: the CHEAP_GOODS cheapest against their usual price.
 	var here_prices := PackedFloat32Array()
@@ -78,8 +83,11 @@ static func plan_next(sim: WorldSim, c: Group, here: Market) -> void:
 	cand.erase(here.slot)
 	var best := {}
 	var best_score := -INF
+	var blocked := _blocked(sim, c)
 	for d in cand:
-		if sim.unreachable.has(Vector2i(here.slot, d)):
+		if blocked.has(Vector2i(here.slot, d)):
+			continue
+		if c.naval and not sim.markets[d].harbour:
 			continue
 		var e := evaluate(sim, c, here, sim.markets[d], here_prices, on_sale)
 		var score: float = e["score"]
@@ -95,54 +103,104 @@ static func plan_next(sim: WorldSim, c: Group, here: Market) -> void:
 	var route := _best_route(sim, c, here)
 	var route_score: float = route.get("value", -INF)
 	if best_score >= MIN_GAIN_PER_DAY and best_score >= route_score:
+		c.plan["idle"] = 0
 		_buy(sim, c, here, best["buys"])
 		_go(sim, c, best["to"], "trade")
 		return
 	if not route.is_empty():
 		_go(sim, c, route["from"], "fetch " + sim.db.good_name(route["good"]))
 		return
-	_go(sim, c, sim.slot_of.get(c.home, here.slot), "home")
+	# Nothing worth the road: wait for prices to move, and go home only after a long wait.
+	c.plan["idle"] = int(c.plan.get("idle", 0)) + 1
+	if c.plan["idle"] >= 6 and here.id != c.home:
+		c.plan["idle"] = 0
+		_go(sim, c, sim.slot_of.get(c.home, here.slot), "home")
+		return
+	c.wait = WAIT_HOURS
 
 
 ## Estimated silver per day of going from `here` to `dest`. Returns
 ## {score, to, buys: [[good, units, max_price]]}.
 static func evaluate(sim: WorldSim, c: Group, here: Market, dest: Market, here_prices: PackedFloat32Array, on_sale: PackedInt32Array) -> Dictionary:
 	var db := sim.db
-	var days := here.pos.distance_to(dest.pos) / (c.speed * sim.world.cell_px) * 1.3 + 0.4
+	var days := travel_days(sim, c, here, dest)
 	var gain := 0.0
 	var free := c.capacity - c.cargo_weight(db)
 	var silver := maxf(0.0, c.gold - RESERVE)
-	# what we already carry
+	# What we already carry: sold at the average price of selling that many units there.
 	for g in db.count():
 		if c.cargo[g] >= 1.0:
-			var units := minf(c.cargo[g], _absorb(dest, g))
-			gain += maxf(0.0, dest.snapshot[g] * RESALE - c.basis[g]) * units
-	# what we could buy here for there
+			var best_g := 0.0
+			for f in LOAD_TRIES:
+				var q: float = minf(c.cargo[g], _absorb(dest, g)) * f
+				if q < 1.0:
+					continue
+				best_g = maxf(best_g, (_sell_avg(db, dest, g, q) - c.basis[g]) * q)
+			gain += best_g
+	# What we could buy here for there: each good at the load size that earns most, once
+	# buying pushes the price up here and selling pushes it down there.
 	var options := []
 	for g in on_sale:
-		var buy_p := here_prices[g]
-		var margin := dest.snapshot[g] * RESALE - buy_p
-		if margin <= buy_p * 0.05:
+		var q_max := minf(here.stock[g] * 0.6, _absorb(dest, g))
+		if q_max < 1.0:
 			continue
-		options.append([margin / maxf(0.3, db.weight[g]), g, margin, buy_p])
-	options.sort_custom(func(a, b): return a[0] > b[0])
+		var best := [0.0, 0.0, 0.0, 0.0] # gain, units, avg buy price, avg sell price
+		for f in LOAD_TRIES:
+			var q: float = q_max * f
+			if q < 1.0:
+				continue
+			var buy := db.base_price[g] * here.mult(g, here.stock[g] - q * 0.5)
+			var sell := _sell_avg(db, dest, g, q)
+			if (sell - buy) * q > best[0]:
+				best = [(sell - buy) * q, q, buy, sell]
+		if best[0] > 0.0:
+			options.append([best[0] / (best[1] * maxf(0.3, db.weight[g])), g, best])
+	options.sort_custom(func(x, y): return x[0] > y[0])
 	var buys := []
 	for o in options:
 		if free <= 0.5 or silver <= 10.0:
 			break
 		var g: int = o[1]
+		var plan: Array = o[2]
 		var w := maxf(0.3, db.weight[g])
-		var units := minf(here.stock[g] * 0.6, _absorb(dest, g))
-		units = minf(units, free / w)
-		units = minf(units, silver / o[3])
+		var units: float = minf(plan[1], minf(free / w, silver / plan[2]))
 		if units < 1.0:
 			continue
 		free -= units * w
-		silver -= units * o[3]
-		gain += units * o[2]
-		buys.append([g, units, dest.snapshot[g] * RESALE])
+		silver -= units * plan[2]
+		gain += units * (plan[3] - plan[2])
+		buys.append([g, units, plan[3]]) # never pay more than we expect to sell for
 	var score := gain * SLIP / days - c.wages(sim.units)
+	if gain * SLIP < MIN_TRIP_GAIN:
+		score = minf(score, 0.0)
 	return {"score": score, "to": dest.slot, "buys": buys}
+
+
+## Rough travel time without pathfinding: distance, times the terrain sampled along the way
+## (a road near both ends makes it quick), with a margin for winding paths.
+static func travel_days(sim: WorldSim, c: Group, from: Market, to: Market) -> float:
+	var w := sim.world
+	var a := from.pos
+	var b := to.pos
+	var dist := a.distance_to(b)
+	var factor := 1.0
+	if c.naval:
+		factor = 1.35 # coasts and capes in the way
+	else:
+		var total := 0.0
+		for i in 8:
+			var p := a.lerp(b, (i + 0.5) / 8.0)
+			total += w.cost_at(p) if w.is_land(p) else 2.0 # water in the way: a detour
+		factor = 0.6 * total / 8.0 + 0.4 # real paths go around the worst ground
+		if from.on_road and to.on_road:
+			factor = minf(factor, 0.75)
+		factor *= 1.6 # winding paths, fords, detours: measured over long runs
+	return dist * factor / (c.speed * w.cell_px) + 0.3
+
+
+## Average price we'd get selling q units at m (it falls as we sell), less the haircut.
+static func _sell_avg(db: EconomyDB, m: Market, g: int, q: float) -> float:
+	return db.base_price[g] * m.mult(g, m.stock[g] + m.incoming[g] + q * 0.5) * RESALE
 
 
 ## How many units a market would take before its price falls below normal, counting what
@@ -194,14 +252,24 @@ static func _best_route(sim: WorldSim, c: Group, here: Market) -> Dictionary:
 	for r in sim.index.routes:
 		var a := sim.markets[r["from"]]
 		var b := sim.markets[r["to"]]
-		if a == here or sim.unreachable.has(Vector2i(here.slot, a.slot)):
+		if a == here or _blocked(sim, c).has(Vector2i(here.slot, a.slot)):
+			continue
+		if c.naval and not (a.harbour and b.harbour):
 			continue
 		var g: int = r["good"]
-		var units := minf(a.stock[g] * 0.6, c.capacity / maxf(0.3, sim.db.weight[g]))
-		units = minf(units, _absorb(b, g))
-		var dist := here.pos.distance_to(a.pos) + a.pos.distance_to(b.pos)
-		var days := dist / (c.speed * sim.world.cell_px) * 1.3 + 0.8
-		var score: float = r["margin"] * units * SLIP / days - c.wages(sim.units)
+		# the run's real worth: load sizes tried with prices moving on both ends
+		var q_max := minf(a.stock[g] * 0.6, minf(c.capacity / maxf(0.3, sim.db.weight[g]), _absorb(b, g)))
+		var gain := 0.0
+		for f in LOAD_TRIES:
+			var q: float = q_max * f
+			if q < 1.0:
+				continue
+			var buy := sim.db.base_price[g] * a.mult(g, a.stock[g] - q * 0.5)
+			gain = maxf(gain, (_sell_avg(sim.db, b, g, q) - buy) * q)
+		if gain * SLIP < MIN_TRIP_GAIN:
+			continue
+		var days := travel_days(sim, c, here, a) + travel_days(sim, c, a, b)
+		var score: float = gain * SLIP / days - c.wages(sim.units)
 		if score > best_score:
 			best_score = score
 			best = r.duplicate()
@@ -209,17 +277,26 @@ static func _best_route(sim: WorldSim, c: Group, here: Market) -> Dictionary:
 	return best
 
 
+static func _blocked(sim: WorldSim, c: Group) -> Dictionary:
+	return sim.unreachable_by_boat if c.naval else sim.unreachable
+
+
 static func _go(sim: WorldSim, c: Group, slot: int, why: String) -> void:
 	var dest := sim.markets[slot]
-	var path := sim.world.find_path(c.pos, dest.pos)
+	var route := sim.world.find_route(c.pos, dest.pos, c.naval)
+	var path: PackedVector2Array = route["points"]
 	if path.is_empty() or path[path.size() - 1].distance_to(dest.pos) > 2.0:
-		# Over the sea, out of reach for a land caravan: remember and stay a day.
+		# Over the sea for a land caravan, another sea for a boat: remember and stay a day.
 		if c.at >= 0:
-			sim.unreachable[Vector2i(c.at, slot)] = true
+			_blocked(sim, c)[Vector2i(c.at, slot)] = true
 		c.wait = 24.0
 		return
-	path.remove_at(0)
-	c.path = path
+	if c.at >= 0 and why != "home":
+		sim.record_trip(c, c.at, slot)
+	c.set_route(route)
+	if c.at >= 0:
+		c.plan["eta"] = travel_days(sim, c, sim.markets[c.at], dest)
+		c.plan["left"] = sim.hours + DWELL_HOURS
 	c.target = slot
 	_release(sim, c)
 	_book(sim, c, slot)

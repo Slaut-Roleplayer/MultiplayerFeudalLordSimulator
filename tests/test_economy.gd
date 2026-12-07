@@ -47,6 +47,19 @@ func _init() -> void:
 		trips += c.trips
 	profits.sort()
 	print("caravans: trading profit median %d, worst %d, best %d; sent home %d in total; %d trips; %d bailouts" % [int(profits[profits.size() / 2]), int(profits[0]), int(profits[profits.size() - 1]), int(sent), trips, sim.bailouts])
+	for naval in [false, true]:
+		var p2 := []
+		var t2 := 0
+		var modes := [0.0, 0.0, 0.0]
+		for c in sim.caravans():
+			if c.naval == naval:
+				p2.append(c.profit)
+				t2 += c.trips
+		p2.sort()
+		if not p2.is_empty():
+			print("  %s: %d, median profit %d, %d trips" % ["ships" if naval else "wagons", p2.size(), int(p2[p2.size() / 2]), t2])
+	print("trip time vs estimate: wagons x%.2f, ships x%.2f" % [sim.trip_ratio[0] / maxf(1.0, sim.trip_ratio[1]), sim.trip_ratio_naval[0] / maxf(1.0, sim.trip_ratio_naval[1])])
+	print("roads: %d km, %d bridges, %d built during the run" % [int(sim.world.roads.length_px / sim.world.cell_px * 8.0), sim.world.roads.bridges.size(), sim.roads_built])
 	check(float(profits[profits.size() / 2]) > 0.0, "the median caravan should make money")
 
 	# what moved

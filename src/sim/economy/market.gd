@@ -7,7 +7,7 @@ extends RefCounted
 ## "What it wants" (desired) is BUFFER_DAYS of consumption plus workshop inputs.
 ## A good nobody here uses sells for x0.5 and buys at x0.6: caravans can't dump it here.
 
-const BUFFER_DAYS := 10.0
+const BUFFER_DAYS := 20.0
 ## Only part of what people make and use goes through the market: most food is eaten
 ## where it grows, most cloth is woven at home. These shares keep market volumes at a
 ## size caravans can actually move.
@@ -27,7 +27,7 @@ const LEAN_START := 4.0 / 3.0
 const GLUT := 5.0 / 3.0
 const PLENTY_USE := 0.15 # extra use per unit of fill above 1
 ## Producers keep this many days of a good they don't use themselves, for traders to buy.
-const TRADE_STOCK_DAYS := 30.0
+const TRADE_STOCK_DAYS := 60.0
 
 var db: EconomyDB
 var settlement: Dictionary
@@ -37,6 +37,8 @@ var pos := Vector2.ZERO
 var culture := ""
 var role := ""
 var pop_k := 1.0 # population / 1000
+var harbour := false # boats can dock here
+var on_road := false # a road passes close by (refreshed when roads are built)
 
 var stock := PackedFloat32Array()
 var produce := PackedFloat32Array() # per day, direct production
@@ -322,7 +324,7 @@ func daily() -> void:
 	for g in db.count():
 		var keep := desired[g] * RESERVE
 		var s := stock[g] - maxf(0.0, stock[g] - keep) * db.decay[g]
-		var cap := maxf(desired[g] * 3.0, (produce[g] + made_today[g]) * STOCK_CAP_DAYS)
+		var cap := maxf(maxf(desired[g] * 3.0, ref[g] * 2.0), (produce[g] + made_today[g]) * STOCK_CAP_DAYS)
 		stock[g] = minf(s, maxf(cap, 5.0))
 	# the people's work and taxes
 	gold = minf(gold + income, income * GOLD_DAYS)

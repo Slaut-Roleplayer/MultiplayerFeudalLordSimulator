@@ -12,6 +12,7 @@ var world: WorldData
 var arms: CoatOfArms
 var display_name := "Your warband"
 var path := PackedVector2Array()
+var modes := PackedByteArray()
 var target := {} # settlement we are heading to, if any
 var zoom := 1.0:
 	set(v):
@@ -20,7 +21,9 @@ var zoom := 1.0:
 
 
 func go_to(point: Vector2, settlement := {}) -> bool:
-	path = world.find_path(position, point)
+	var r := world.find_route(position, point)
+	path = r["points"]
+	modes = r["modes"]
 	target = settlement
 	if path.size() > 0:
 		path.remove_at(0) # our own position
@@ -38,13 +41,16 @@ func advance(hours: float) -> void:
 		return
 	while hours > 0.0 and not path.is_empty():
 		var next := path[0]
-		var speed := BASE_UNITS_PER_DAY * world.cell_px / 24.0 / world.cost_at(position) # px per hour
+		var mode: int = modes[0] if not modes.is_empty() else WorldData.MODE_LAND
+		var speed := BASE_UNITS_PER_DAY * world.cell_px / 24.0 / world.mode_cost(mode, position) # px per hour
 		var dist := position.distance_to(next)
 		var step := speed * hours
 		if step >= dist:
 			position = next
 			hours -= dist / speed
 			path.remove_at(0)
+			if not modes.is_empty():
+				modes.remove_at(0)
 		else:
 			position += (next - position) / dist * step
 			hours = 0.0

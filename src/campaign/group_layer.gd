@@ -32,7 +32,10 @@ func _draw() -> void:
 		for i in pts.size() - 1:
 			draw_dashed_line(pts[i], pts[i + 1], Color(INK, 0.6), 1.5 * k, 5.0 * k, true)
 	for g in sim.groups:
-		_draw_caravan(g, k, g == hovered)
+		if g.naval:
+			_draw_ship(g, k, g == hovered)
+		else:
+			_draw_caravan(g, k, g == hovered)
 	if hovered != null and zoom >= 0.5:
 		_label(hovered, k)
 
@@ -51,6 +54,22 @@ func _draw_caravan(g: Group, k: float, hot: bool) -> void:
 	draw_line(p + Vector2(-s * 0.5, -s * 0.5), p + Vector2(s * 0.5, s * 0.5), edge, 1.2 * k, true)
 	if not g.landed:
 		draw_circle(p + Vector2(0, -s), 1.8 * k, edge) # free traders get a dot
+
+
+## A small hull with a sail in the faction's colour.
+func _draw_ship(g: Group, k: float, hot: bool) -> void:
+	var col := sim.world.faction_colour(g.faction)
+	var edge := INK if col.get_luminance() > 0.3 else PAPER
+	var s := (6.0 if not hot else 7.5) * k
+	var p := g.pos
+	var hull := PackedVector2Array([p + Vector2(-s, 0), p + Vector2(s, 0), p + Vector2(s * 0.6, s * 0.5), p + Vector2(-s * 0.6, s * 0.5)])
+	draw_colored_polygon(hull, Color(0.35, 0.24, 0.15))
+	var sail := PackedVector2Array([p + Vector2(0, -s * 1.3), p + Vector2(s * 0.75, -s * 0.1), p + Vector2(0, -s * 0.1)])
+	draw_colored_polygon(sail, col)
+	var o := sail.duplicate()
+	o.append(sail[0])
+	draw_polyline(o, edge, 1.0 * k, true)
+	draw_line(p + Vector2(0, -s * 1.3), p, INK, 1.0 * k, true)
 
 
 func _label(g: Group, k: float) -> void:

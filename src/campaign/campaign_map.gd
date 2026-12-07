@@ -23,6 +23,7 @@ var sim: WorldSim
 var camera: Camera2D
 var layer: SettlementLayer
 var group_layer: GroupLayer
+var road_layer: RoadLayer
 var party: PartyToken
 var map_size := Vector2.ZERO
 var hours := 8.0 # day 1, 08:00
@@ -55,6 +56,10 @@ func _ready() -> void:
 
 	sim = WorldSim.new()
 	sim.setup(world)
+	road_layer = RoadLayer.new()
+	road_layer.sim = sim
+	add_child(road_layer)
+	move_child(road_layer, map.get_index() + 1) # above the map, below the settlements
 	group_layer = GroupLayer.new()
 	group_layer.sim = sim
 	add_child(group_layer)
@@ -133,6 +138,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_set_speed(3)
 			KEY_F:
 				camera.position = party.position
+			KEY_T:
+				road_layer.show_traffic = not road_layer.show_traffic
+				status_label.text = "Traffic shown: amber where groups travel, blue where they ford rivers." if road_layer.show_traffic else ""
 
 
 func _keyboard_pan(delta: float) -> void:
@@ -188,6 +196,7 @@ func _set_zoom(z: float) -> void:
 	camera.zoom = Vector2(z, z)
 	layer.zoom = z
 	party.zoom = z
+	road_layer.zoom = z
 	group_layer.zoom = z
 	group_layer.queue_redraw()
 	_clamp_camera()
@@ -242,7 +251,7 @@ func _build_hud() -> void:
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(status_label)
-	row.add_child(_label("Click: travel   Right-drag: pan   Wheel: zoom   Space: pause   F: find party", MUTED, 13))
+	row.add_child(_label("Click: travel   Right-drag: pan   Wheel: zoom   Space: pause   F: find party   T: traffic", MUTED, 13))
 
 	info_panel = PanelContainer.new()
 	info_panel.add_theme_stylebox_override("panel", _box(PANEL, 8))
@@ -372,7 +381,7 @@ func _show_group(g: Group) -> void:
 	var db := sim.db
 	var lines := PackedStringArray()
 	var col := world.faction_colour(g.faction).to_html(false)
-	var owner := "Free traders" if g.clan == "" else "Caravan of %s" % _esc(world.clan_name(g.clan))
+	var owner := "Free traders" if g.clan == "" else "%s of %s" % ["Ship" if g.naval else "Caravan", _esc(world.clan_name(g.clan))]
 	lines.append("[color=#%s]■[/color] %s  ·  %s%s" % [col, owner, _esc(world.faction_name(g.faction)), "" if g.landed else "  ·  landless"])
 	var boss := g.leader()
 	if boss != null:
@@ -380,7 +389,8 @@ func _show_group(g: Group) -> void:
 	var troops := PackedStringArray()
 	for u in g.troops:
 		troops.append("%d %s" % [g.troops[u], sim.units.unit(u).get("name", u)])
-	lines.append("Guards: " + ", ".join(troops))
+	lines.append(("Crew: " if g.naval else "Guards: ") + ", ".join(troops))
+	lines.append("Travelling %s" % ["across country", "by road", "by water"][g.mode])
 	lines.append("Silver %s  ·  wages %d a day" % [_thousands(int(g.gold)), int(g.wages(sim.units))])
 	var cargo := PackedStringArray()
 	for c in g.top_cargo(db, 5):
@@ -447,6 +457,8 @@ func _run_cli() -> void:
 		hours += float(args["days"]) * 24.0
 		group_layer.queue_redraw()
 		_refresh_date()
+	if args.has("traffic"):
+		road_layer.show_traffic = true
 	if args.has("show"):
 		var best: Group = null
 		for g in sim.groups:

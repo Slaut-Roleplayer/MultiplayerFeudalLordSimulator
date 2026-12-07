@@ -7,7 +7,8 @@ extends RefCounted
 ## It carries named heroes, generic troops (unit id -> count), equipment items
 ## (item id -> count) and trade goods (one float per good, see EconomyDB).
 
-const DEFAULT_SPEED := 16.0 # map units per day, fixed for now
+const DEFAULT_SPEED := 20.0 # map units per day on open grassland
+const BOAT_SPEED := 28.0 # map units per day on open water
 
 var id := 0
 var name := ""
@@ -24,10 +25,13 @@ var basis := PackedFloat32Array() # average price paid per unit of cargo
 var gold := 0.0
 var capacity := 300.0 # weight units
 var speed := DEFAULT_SPEED
+var naval := false # boats: seas, lakes and navigable rivers only
 
 # movement
 var pos := Vector2.ZERO
 var path := PackedVector2Array()
+var modes := PackedByteArray() # how each remaining segment is travelled (WorldData.MODE_*)
+var mode := 0 # how we're moving right now
 var at := -1 # market slot we're in, or -1 on the road
 var target := -1 # market slot we're heading to
 var plan := {} # what the AI meant to do there
@@ -87,21 +91,34 @@ func is_moving() -> bool:
 	return not path.is_empty()
 
 
-## Moves along the path at the group's fixed speed. Returns true on arrival.
-func advance(hours: float, px_per_unit: float) -> bool:
+## Follows a route from WorldData.find_route (its first point is where we stand).
+func set_route(r: Dictionary) -> void:
+	path = (r["points"] as PackedVector2Array).duplicate()
+	modes = (r["modes"] as PackedByteArray).duplicate()
+	if not path.is_empty():
+		path.remove_at(0)
+
+
+## Moves along the path. Speed depends on how each segment is travelled: terrain off-road,
+## the road itself on roads, the water for boats. Returns true on arrival.
+func advance(hours: float, world: WorldData) -> bool:
 	if path.is_empty():
 		return false
-	var step := speed * px_per_unit / 24.0 * hours
-	while step > 0.0 and not path.is_empty():
+	var base := speed * world.cell_px / 24.0 # px per hour at cost 1
+	while hours > 0.0 and not path.is_empty():
+		mode = modes[0] if not modes.is_empty() else WorldData.MODE_LAND
 		var next := path[0]
+		var v := base / world.mode_cost(mode, pos)
 		var d := pos.distance_to(next)
-		if d <= step:
+		if d <= v * hours:
 			pos = next
-			step -= d
+			hours -= d / v
 			path.remove_at(0)
+			if not modes.is_empty():
+				modes.remove_at(0)
 		else:
-			pos += (next - pos) / d * step
-			step = 0.0
+			pos += (next - pos) / d * v * hours
+			hours = 0.0
 	return path.is_empty()
 
 

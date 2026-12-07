@@ -23,7 +23,7 @@ Only a **market share** of everything goes through the market (6% of food, 30% o
 
 ## Prices
 
-Each market wants 10 days of what it uses (consumption plus workshop inputs). Price = base x a factor from how full that stock is:
+Each market wants 20 days of what it uses (consumption plus workshop inputs). Price = base x a factor from how full that stock is:
 
 | stock vs what it wants | factor |
 |---|---|
@@ -35,7 +35,7 @@ Those are the hard limits. **Naturally, prices stay between -33.3% and +66.6%:**
 
 - **Rationing.** Below a full stock, people use less, falling linearly to nothing when only a third of a full stock is left. That last third is the local reserve (it doesn't spoil either), so the price tops out near +66.6%.
 - **Plenty.** Above a full stock, people use a little more, and producers and workshops cut back from 4/3 of a full stock to nothing at 5/3, so the price bottoms out near -33.3%.
-- For a good the place makes but doesn't use, a "full stock" is 30 days of output: that's what it keeps for traders.
+- For a good the place makes but doesn't use, a "full stock" is 60 days of output: that's what it keeps for traders.
 
 Only outside pressure goes beyond that band: a caravan buying out a reserve or dumping its cargo now, and later raids, sieges and famines. Over 120 simulated days, about 98% of prices stay inside it.
 
@@ -55,7 +55,9 @@ At startup, `WorldSim.calibrate()` adds up use and production of every good over
 
 ## Caravans
 
-A caravan is a `Group`: owned by a clan and its people (landed if the clan holds towns or castles), or a landless free trader. It has a named leader (`Hero`) with skills and traits, generic guards (unit id -> count), spare equipment items, silver, and cargo with what it paid for each good. Fixed speed for now: 16 map units a day. Each town fields 1 (big towns 2), plus 12 free traders: 92 in all, each with 8 to 17 guards. Surplus silver goes home to the owners; wages are paid daily.
+Travel (terrain, roads, ships) is in `docs/travel.md`.
+
+A caravan is a `Group`: owned by a clan and its people (landed if the clan holds towns or castles), or a landless free trader. It has a named leader (`Hero`) with skills and traits, generic guards (unit id -> count), spare equipment items, silver, and cargo with what it paid for each good. Each town fields 1 (big towns 2), plus 12 free traders: 92 wagon caravans, each with 8 to 17 guards, plus 38 ships. Surplus silver goes home to the owners; wages are paid daily.
 
 ### Not searching the whole map
 
@@ -65,20 +67,18 @@ A caravan decides only when it arrives somewhere, and it never scans all 563 mar
 - `sellers[g]`, `buyers[g]`: for each good, the 10 cheapest places that have it and the 10 that pay most for it. Kept by insertion, without sorting all markets.
 - `routes`: the 60 best runs on the map (cheap source to dear buyer), ranked by what a full caravan would earn per distance, so bulk goods compete fairly with luxuries.
 
-Candidates for the next stop are the 24 neighbours, plus the top buyers of what it carries, plus the top buyers of the 8 goods that are cheapest here. That's about 70 places. For each one it estimates: cargo sold there above what it paid, plus goods bought here that sell there (filled greedily by margin per weight within capacity and silver), all divided by days on the road, minus wages. Goods a caravan means to sell are **booked** at its destination until it arrives, and other caravans count booked goods as already delivered. Without this, they all chased the same top buyer and the first one took the margin.
+Candidates for the next stop are the 24 neighbours, plus the top buyers of what it carries, plus the top buyers of the 8 goods that are cheapest here. That's about 70 places. For each one it estimates: cargo sold there above what it paid, plus goods bought here that sell there (filled greedily by margin per weight within capacity and silver), all divided by days on the road, minus wages. Prices are averaged over the load: buying pushes the price up where it buys and selling pushes it down where it sells, so it tries full, half and quarter loads and keeps the best. A trip must be expected to earn at least 400 silver, or the caravan waits half a day for prices to move. Goods a caravan means to sell are **booked** at its destination until it arrives, and other caravans count booked goods as already delivered. Without this, they all chased the same top buyer and the first one took the margin.
 
 It compares the best of these with the best known route ("go empty to the iron mine, then sell to the smiths"), takes the better one, buys, and leaves after a 6-hour halt. If nothing pays, it goes home.
 
 The index work is spread over the day: each hour refreshes a 24th of the goods, so no single frame pays for the whole map.
 
-## Results (120 simulated days, `tests/test_economy.gd`)
+## Results (120 simulated days, `tests/test_economy.gd`, with terrain, roads and ships)
 
-- Prices: about 98% within -33.3%..+66.6%. Two thirds sit between +10% and +66% (things are a little short and rationed in most places), a fifth between -33% and -10% (where they are made).
-- Food needs met: 84% to 97% depending on the people (rationing included).
-- Caravans: median about 9,000 silver of trading profit, all of them in profit, 414,000 sent home, about 3,000 trips, 17 bailouts.
-- Most traded by value: gold, silver, incense, spices, grain, cloth, ivory, silk, gems, iron, wool.
-- Everyday goods: pottery and cloth are well stocked nearly everywhere, grain in 84% of places, livestock 69%, salt and timber about half. Tools, weapons and leather run short in most places, so they are worth carrying.
-- Cost: about 140 ms per simulated day on the test machine, spread over hourly slices.
+- Prices: about 98% within -33.3%..+66.6%. Most sit between +10% and +66% (a little short and rationed); about a fifth sit between -33% and -10%, where things are made.
+- Food needs met: 82% to 96% depending on the people.
+- Wagons: median about 4,700 silver of trading profit. Ships: about 3,300. 227,000 sent home in total.
+- Cost: about 250 ms per simulated day on the test machine, mostly route-finding, spread over hourly slices.
 
 ## Knobs
 

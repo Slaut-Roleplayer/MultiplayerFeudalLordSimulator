@@ -20,6 +20,7 @@ const MIN_STOCK := 4.0
 var db: EconomyDB
 var markets: Array[Market]
 var near: Array[PackedInt32Array] = []
+var near_harbour := {} # harbour slot -> the NEAR closest other harbours
 var sellers: Array[PackedInt32Array] = []
 var buyers: Array[PackedInt32Array] = []
 var routes: Array[Dictionary] = [] # {good, from, to, margin, score}
@@ -47,6 +48,24 @@ func _build_near() -> void:
 
 
 ## Rebuild everything (at setup).
+func build_near_harbour() -> void:
+	near_harbour.clear()
+	var hs: Array[Market] = []
+	for m in markets:
+		if m.harbour:
+			hs.append(m)
+	for a in hs:
+		var ds := []
+		for b in hs:
+			if a != b:
+				ds.append([a.pos.distance_squared_to(b.pos), b.slot])
+		ds.sort_custom(func(x, y): return x[0] < y[0])
+		var ids := PackedInt32Array()
+		for i in mini(NEAR, ds.size()):
+			ids.append(ds[i][1])
+		near_harbour[a.slot] = ids
+
+
 func refresh() -> void:
 	sellers.clear()
 	buyers.clear()
