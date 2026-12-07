@@ -22,10 +22,12 @@ uniform vec3 salt_col = vec3(0.58, 0.72, 0.72);
 uniform vec3 sea_shallow = vec3(0.30, 0.48, 0.58);
 uniform vec3 sea_deep = vec3(0.12, 0.25, 0.37);
 uniform vec3 ink = vec3(0.13, 0.12, 0.11);
-uniform float land_grow = 1.18; // how far a land patch reaches past its hex edge (1 = the edge)
-uniform float land_noise = 0.55; // how much its outline wobbles
-uniform float water_grow = 1.05;
-uniform float water_noise = 0.35;
+uniform float land_grow = 1.3; // how far a land patch reaches past its hex edge (1 = the edge)
+uniform float land_noise = 0.8; // how much its outline wobbles
+uniform float water_grow = 1.1;
+uniform float water_noise = 0.5;
+uniform float warp = 0.55; // smooth bending of the grid before painting, in hex widths
+uniform float blend = 0.22; // width of the soft blend between two lands
 
 varying vec2 wpos;
 
@@ -94,12 +96,15 @@ vec3 hex_colour(vec4 d, float id_hash, float elev) {
 		return salt_col;
 	}
 	int b = int(d.r * 255.0 + 0.5);
-	return palette[clamp(b, 0, 23)] * (0.97 + 0.06 * id_hash);
+	return palette[clamp(b, 0, 23)];
 }
 
 void fragment() {
 	vec2 us = wpos / unit; // squashed map units
-	vec2 u = vec2(us.x / squash, us.y); // unsquashed: hexes are regular here
+	vec2 u_true = vec2(us.x / squash, us.y); // unsquashed: hexes are regular here
+	// Bend the grid smoothly before painting, so patches become blobs, not hexagons.
+	vec2 u = u_true + (vec2(vnoise(u_true * 0.7), vnoise(u_true * 0.7 + vec2(5.2, 1.3))) - 0.5) * warp
+		+ (vec2(vnoise(u_true * 1.9 + 3.1), vnoise(u_true * 1.9 + vec2(7.7, 2.9))) - 0.5) * warp * 0.4;
 	ivec2 h0 = hex_at(u);
 
 	// Find the patch on top at this pixel, and the one just under it.
@@ -119,7 +124,7 @@ void fragment() {
 			float hh = hash2(vec2(c) * 0.731 + 4.17);
 			float n = hex_norm(u - hex_centre(c));
 			// each patch's own wobbly outline: broad lobes plus fine brush texture
-			float wob = (vnoise(u * 2.3 + hh * 41.0) - 0.5) + 0.5 * (vnoise(u * 6.1 + hh * 13.0) - 0.5) + 0.25 * (vnoise(u * 17.0 + hh * 7.0) - 0.5);
+			float wob = (vnoise(u * 2.3 + hh * 41.0) - 0.5) + 0.5 * (vnoise(u * 6.1 + hh * 13.0) - 0.5) + 0.12 * (vnoise(u * 17.0 + hh * 7.0) - 0.5);
 			float reach = is_water ? water_grow + water_noise * wob : land_grow + land_noise * wob;
 			// its own hex always shows where no other patch reaches
 			if (c == h0) {
@@ -144,6 +149,21 @@ void fragment() {
 		}
 	}
 
+	// Near the centre of its true hex, a hex always shows itself: settlements stand on their
+	// land and rivers end in their water.
+	ivec2 ht = hex_at(u_true);
+	if (ht.x >= 0 && ht.y >= 0 && ht.x < int(grid.x) && ht.y < int(grid.y) && ht != best_h) {
+		float nt = hex_norm(u_true - hex_centre(ht));
+		bool water_t = texelFetch(hexdata, ht, 0).g > 0.002;
+		bool water_w = texelFetch(hexdata, best_h, 0).g > 0.002;
+		if (nt < 0.55 && water_t != water_w) {
+			second_h = best_h;
+			second_p = best_p;
+			best_h = ht;
+			best_margin = 0.55 - nt;
+		}
+	}
+
 	float elev = elevation(us);
 	vec4 db = texelFetch(hexdata, best_h, 0);
 	vec4 ds = texelFetch(hexdata, second_h, 0);
@@ -154,9 +174,11 @@ void fragment() {
 	bool water_b = db.g > 0.002;
 	bool water_s = ds.g > 0.002;
 
-	// soft, antialiased edge between the top patch and the one under it
+	// edge between the top patch and the one under it: crisp at coasts, a soft blend
+	// between two kinds of land
 	float aa = max(fwidth(best_margin), 0.0001);
-	float t = smoothstep(0.0, aa * 1.5, best_margin);
+	float soft = (water_b || water_s) ? aa * 1.5 : max(blend, aa * 1.5);
+	float t = smoothstep(0.0, soft, best_margin);
 	vec3 col = second_p > -9.0 ? mix(col_s, col_b, t) : col_b;
 
 	// relief on land: light from the north-west
@@ -179,12 +201,12 @@ void fragment() {
 	if (second_p > -9.0 && water_b != water_s) {
 		float line = 1.0 - smoothstep(aa * 0.5, aa * 2.5, best_margin);
 		col = mix(col, ink, 0.8 * line);
-	} else if (second_p > -9.0 && db.r != ds.r) {
-		float line = 1.0 - smoothstep(aa * 0.5, aa * 2.0, best_margin);
-		col = mix(col, col * 0.8, 0.5 * line); // a faint stroke between different lands
 	}
 
-	// paper
+	// broad, smooth variations of tone on land (not per hex), and paper on everything
+	if (!water_b) {
+		col *= 0.95 + 0.1 * vnoise(us * 0.35 + 11.0);
+	}
 	col *= 0.97 + 0.06 * vnoise(us * 0.6);
 	COLOR = vec4(col, 1.0);
 }

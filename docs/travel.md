@@ -16,12 +16,13 @@ Every hex has a **centre point with a fixed random offset**: the same every time
 
 No picture of the map is stored. The game paints it live, for every pixel on screen, from the hex data (`src/campaign/hex_map.gdshader`), so it is sharp at any zoom (up to 8x) and shows exactly the hexes the game moves on:
 
-- Each hex is a **patch of its biome's colour**, a little bigger than the hex (1.18x), with a **noisy outline** (broad lobes plus fine brush texture, different for every hex), so neighbours overlap like brushstrokes. Each hex's colour varies slightly.
-- **Land patches lie over water patches**, in a random order fixed per hex; water patches are noisy too, so coasts wander both ways. A hex always shows its own colour around its centre, so settlements and river mouths are always where they should be.
-- An **ink line** follows the visible edge wherever land meets water, and a faint stroke marks where two different lands meet.
-- **Relief** shades the land (light from the north-west, highlands paler) from a smoothed elevation raster; the **sea** darkens with depth and shows depth contours. A faint paper texture covers everything.
+- Each hex is a **patch of its biome's colour**, larger than the hex (1.3x), with a **noisy outline** (broad lobes plus a little brush texture, different for every hex), so neighbours overlap.
+- Before painting, the grid is **bent by smooth noise** (about half a hex), so patches come out as irregular blobs rather than hexagons.
+- **Land patches lie over water patches**, in a random order fixed per hex; water patches are noisy too, so coasts wander both ways. Near the centre of its true hex, a hex always shows its own land or water, so settlements stand on land and river mouths are in water.
+- Two kinds of land **blend softly** into each other. Where land meets water the edge is crisp, with an **ink line**.
+- **Relief** shades the land (light from the north-west, highlands paler) from a smoothed elevation raster; broad, smooth variations of tone break up large areas. The **sea** darkens with depth and shows depth contours. A faint paper texture covers everything.
 
-**Rivers** are lines drawn over the map (`src/campaign/river_layer.gd`), through the centre points of their hexes, smoothed. Each ends at the very centre of the lake or sea hex it flows into, which is always inside the water, and takes that water's exact colour, with the same paper texture. A tributary takes the colour of the river it joins. So a river and its lake are one colour and the join can't be seen.
+**Rivers** are thin lines drawn over the map (`src/campaign/river_layer.gd`): 0.5 to 1.3 map pixels wide by size (a hex is about 6), never under one screen pixel, through the centre points of their hexes, smoothed. At 8 km a hex, the source world often runs a river along a shore for several hexes; here a river ends at the first hex where it touches its sea or lake, and travel counts river hexes the same way. Each ends at the very centre of that water hex, which is always inside the water, and takes the water's exact colour, with the same paper texture. A tributary takes the colour of the river it joins. So a river and its lake are one colour and the join can't be seen.
 
 ## Moving
 
@@ -58,7 +59,7 @@ Roads are planned hex by hex from settlement to settlement, where:
 
 A road is a chain of neighbouring hexes through their offset centre points. Where it crosses a river hex, a bridge is built (drawn as two short rails).
 
-`tools/roads/build_roads.gd` grows the starting network: it runs the world 210 days from no roads and saves `roads.json`. The game loads it and keeps building roads every season while you play. Starting network: about 150 roads through 1,540 hexes, 8,800 km, 73 bridges.
+`tools/roads/build_roads.gd` grows the starting network: it runs the world 210 days from no roads and saves `roads.json`. The game loads it and keeps building roads every season while you play. Starting network: about 150 roads through 1,340 hexes, 7,500 km, 71 bridges.
 
 ```
 godot --headless --script res://tools/roads/build_roads.gd -- --days=210

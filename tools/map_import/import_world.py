@@ -239,9 +239,18 @@ def relief_raster(geo, wu, hu, cols, rows):
     return np.clip(e + 10000.0, 0, 65535).astype(np.uint16), w, h
 
 
+def hex_neighbours(i, cols, rows):
+    q, r = i % cols, i // cols
+    offs = ((1, 0), (1, -1), (0, -1), (-1, 0), (0, 1), (1, 1)) if r & 1 else ((1, 0), (0, -1), (-1, -1), (-1, 0), (-1, 1), (0, 1))
+    return [(r + dr) * cols + (q + dq) for dq, dr in offs if 0 <= q + dq < cols and 0 <= r + dr < rows]
+
+
 def river_chains(geo, cols):
     """Rivers of class 2 and up as chains of hexes, source to mouth. Each chain says how it
-    ends: in the sea, in a lake, in another river (with that river's hex), or on land."""
+    ends: in the sea, in a lake, in another river (with that river's hex), or on land.
+    A river ends as soon as it touches its sea or lake: at 8 km a hex the source world
+    often runs rivers along a shore for a while, which looks wrong up close."""
+    rows = geo["river"].shape[0]
     river = geo["river"].ravel()
     down = geo["downstream"].ravel()
     sea = geo["sea"].ravel()
@@ -252,11 +261,26 @@ def river_chains(geo, cols):
     starts = [i for i in sources if i not in has_up]
     done = set()
     out = []
+    def water_next_to(i):
+        """A sea or lake hex next to hex i, preferring the downstream side; or -1."""
+        best = -1
+        for n in hex_neighbours(i, cols, rows):
+            if sea[n] or lake[n] or int(biome[n]) in (0, 1, 2, 3):
+                if n == int(down[i]):
+                    return n
+                best = n
+        return best
+
     for s in sorted(starts, key=lambda i: -int(river[i])):
         chain = [s]
         i = s
         end = "land"
         while True:
+            w = water_next_to(i) if len(chain) > 1 else -1
+            if w >= 0:
+                chain.append(w)
+                end = "sea" if (sea[w] or int(biome[w]) in (0, 1)) else "lake"
+                break
             j = int(down[i])
             if j < 0:
                 break
@@ -307,6 +331,11 @@ def main():
     hcost, hriver, hwater, hbiome = hex_nav(geo, cols, rows)
     relief, rw, rh = relief_raster(geo, wu, hu, cols, rows)
     rivers = river_chains(geo, cols)
+    # Travel sees a river exactly where the map draws one.
+    drawn = {h for r in rivers for h in r["hexes"]}
+    for i in range(hriver.size):
+        if hriver[i] >= 2 and i not in drawn:
+            hriver[i] = 0
     (out / "rivers.json").write_text(json.dumps({
         "note": "rivers as chains of hex ids (r * cols + q), source to mouth, with the river class of each hex; ends: sea, lake, river (joins the river through its last hex) or land",
         "rivers": rivers}), encoding="utf-8")

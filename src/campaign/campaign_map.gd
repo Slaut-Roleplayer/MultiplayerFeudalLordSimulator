@@ -25,6 +25,7 @@ var camera: Camera2D
 var layer: SettlementLayer
 var group_layer: GroupLayer
 var road_layer: RoadLayer
+var river_layer: RiverLayer
 var party: PartyToken
 var map_size := Vector2.ZERO
 var hours := 8.0 # day 1, 08:00
@@ -51,6 +52,7 @@ func _ready() -> void:
 	var rivers := RiverLayer.new()
 	add_child(rivers)
 	rivers.setup(world)
+	river_layer = rivers
 
 	layer = SettlementLayer.new()
 	layer.world = world
@@ -203,6 +205,7 @@ func _set_zoom(z: float) -> void:
 	layer.zoom = z
 	party.zoom = z
 	road_layer.zoom = z
+	river_layer.zoom = z
 	group_layer.zoom = z
 	group_layer.queue_redraw()
 	_clamp_camera()

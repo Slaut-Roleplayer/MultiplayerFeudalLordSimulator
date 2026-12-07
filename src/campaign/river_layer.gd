@@ -4,9 +4,14 @@ extends Node2D
 ## centre of the lake or sea hex it flows into, and has that water's exact colour, so the
 ## join can't be seen. A tributary takes the colour of the river it joins.
 
-const WIDTH := {2: 1.1, 3: 1.8, 4: 2.6} # map pixels, by river class
+const WIDTH := {2: 0.5, 3: 0.85, 4: 1.3} # map pixels, by river class (a hex is about 6 wide)
+const MIN_SCREEN := 1.0 # never thinner than this many screen pixels
 
 var world: WorldData
+var zoom := 1.0:
+	set(v):
+		zoom = v
+		queue_redraw()
 var rivers: Array = [] # {points: PackedVector2Array, classes: PackedByteArray, colour: Color}
 
 
@@ -55,7 +60,7 @@ func setup(p_world: WorldData) -> void:
 		var cls := PackedByteArray()
 		for v in chains[i]["classes"]:
 			cls.append(int(v))
-		var smooth := _chaikin(pts, 3)
+		var smooth := _chaikin(pts, 4)
 		rivers.append({"points": smooth, "classes": cls, "n": pts.size(), "colour": colours[i] if colours[i] != null else MapLayer.LAKE})
 	queue_redraw()
 
@@ -73,7 +78,7 @@ func _draw() -> void:
 			if b != a or i == pts.size() - 1:
 				var run := pts.slice(start, i + 1)
 				if run.size() >= 2:
-					draw_polyline(run, r["colour"], WIDTH.get(a, 1.1), true)
+					draw_polyline(run, r["colour"], maxf(WIDTH.get(a, 0.5), MIN_SCREEN / zoom), true)
 				start = i
 
 
