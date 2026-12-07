@@ -2,8 +2,9 @@ class_name WorldData
 extends RefCounted
 ## The campaign world as loaded from data/campaign (made by tools/map_import).
 ##
-## Positions are in map pixels. The navigation grid has one cell per map unit
-## (cell_px pixels); each cell stores a movement cost x10, 0 meaning impassable.
+## Positions are in map pixels. Travel happens on the source world's hex grid (HexGrid):
+## each hex stores its terrain cost, its river and its water, and groups move from hex
+## centre to hex centre. A map unit is cell_px pixels (one hex column before the squash).
 
 const WORLD_PATH := "res://data/campaign/world.json"
 const ROADS_PATH := "res://data/campaign/roads.json"
@@ -15,10 +16,11 @@ var factions := {} # id -> {id, name, colour: Color}
 var clans := {} # id -> {id, name, kind, faction}
 var settlements: Array[Dictionary] = []
 var by_id := {} # int -> settlement
-var nav_size := Vector2i.ZERO
-var cell_px := 10.0
-var costs := PackedByteArray()
-var astar := AStarGrid2D.new()
+var cell_px := 10.0 # pixels per map unit (speeds are in map units per day)
+var hex := HexGrid.new()
+var costs := PackedByteArray() # per hex: terrain cost x10, 0 on water
+var land := AStar2D.new() # land hexes, weighted by off-road cost
+var water_graph := AStar2D.new() # hexes boats can sail
 
 
 static func load_default() -> WorldData:
@@ -81,145 +83,129 @@ func capital_of(faction: String) -> Dictionary:
 # --- navigation ----------------------------------------------------------------
 #
 # Movement costs are travel-time factors: 1.0 is open grassland, 2.0 takes twice as long.
-# Off-road, a cell costs its terrain (biome x relief, from the source world) plus a penalty if
-# a river runs through it: fording is slow. On a road, a cell costs ROAD_BASE plus a little
+# Off-road, a hex costs its terrain (biome x relief, from the source world) plus a penalty if
+# a river runs through it: fording is slow. On a road, a hex costs ROAD_BASE plus a little
 # for rough terrain, and rivers are bridged. On water, boats pay WATER_COST.
 
-const RIVER_PENALTY := {2: 2.0, 3: 4.0, 4: 8.0} # added to the cost of a river cell, off-road
+const RIVER_PENALTY := {2: 2.0, 3: 4.0, 4: 8.0} # added to a river hex's cost, off-road
 const ROAD_BASE := 0.45
 const ROAD_TERRAIN := 0.08 # extra road cost per unit of terrain cost above 1
 const WATER_COST := {1: 1.0, 2: 1.0, 3: 1.2} # sea, lake, salt lake
 const RIVER_BOAT_COST := 1.5 # boats on navigable rivers
-const ROAD_REACH := 8 # cells: how far a traveller looks for a road to join
+const ROAD_REACH := 6 # hexes: how far a traveller looks for a road to join
 
 enum { MODE_LAND, MODE_ROAD, MODE_WATER }
 
-var terrain := PackedFloat32Array() # off-road cost per cell, 0 = water
+var terrain := PackedFloat32Array() # off-road cost per hex, 0 = water
 var river := PackedByteArray()
 var water := PackedByteArray()
-var water_astar := AStarGrid2D.new()
 var roads := RoadNetwork.new()
 var harbours := {} # settlement id -> dock point on navigable water
+var settlement_hex := {} # settlement id -> hex id
 
 
 func _load_nav(nav: Dictionary) -> void:
-	nav_size = Vector2i(int(nav["width"]), int(nav["height"]))
-	cell_px = float(nav["cell_px"])
+	cell_px = float(nav["px_per_unit"])
+	hex.setup(int(nav["cols"]), int(nav["rows"]), cell_px, float(nav["squash"]), float(nav["row_height"]))
 	costs = Marshalls.base64_to_raw(nav["cost"])
-	river = Marshalls.base64_to_raw(nav.get("river", ""))
-	water = Marshalls.base64_to_raw(nav.get("water", ""))
-	var n := nav_size.x * nav_size.y
-	if river.size() != n:
-		river.resize(n)
-		river.fill(0)
-	if water.size() != n:
-		water.resize(n)
-		for i in n:
-			water[i] = 1 if costs[i] == 0 else 0
+	river = Marshalls.base64_to_raw(nav["river"])
+	water = Marshalls.base64_to_raw(nav["water"])
+	var n := hex.count()
+	# A settlement's hex is centred on the settlement itself.
+	for s in settlements:
+		var h := int(s.get("hex", -1))
+		if h < 0:
+			h = hex.id_at(s["pos"])
+		settlement_hex[s["id"]] = h
+		hex.set_centre(h, s["pos"])
 	terrain.resize(n)
 	for i in n:
-		var c := costs[i]
-		terrain[i] = 0.0 if c == 0 else c / 10.0 + RIVER_PENALTY.get(int(river[i]), 0.0)
-	for grid in [astar, water_astar]:
-		grid.region = Rect2i(Vector2i.ZERO, nav_size)
-		grid.cell_size = Vector2(cell_px, cell_px)
-		grid.offset = Vector2(cell_px, cell_px) * 0.5
-		grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-		grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
-		grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
-		grid.update()
-	for y in nav_size.y:
-		for x in nav_size.x:
-			var i := y * nav_size.x + x
-			var p := Vector2i(x, y)
-			if terrain[i] == 0.0:
-				astar.set_point_solid(p, true)
-			else:
-				astar.set_point_weight_scale(p, terrain[i])
-			var wc := boat_cost_cell(i)
-			if wc == 0.0:
-				water_astar.set_point_solid(p, true)
-			else:
-				water_astar.set_point_weight_scale(p, wc)
-	roads.setup(nav_size.x, cell_px)
+		terrain[i] = 0.0 if costs[i] == 0 else costs[i] / 10.0 + RIVER_PENALTY.get(int(river[i]), 0.0)
+	for i in n:
+		if terrain[i] > 0.0:
+			land.add_point(i, hex.centre(i), terrain[i])
+		var wc := boat_cost(i)
+		if wc > 0.0:
+			water_graph.add_point(i, hex.centre(i), wc)
+	for i in n:
+		var on_land := terrain[i] > 0.0
+		var on_water := water_graph.has_point(i)
+		if not on_land and not on_water:
+			continue
+		for j in hex.neighbours(i):
+			if j < i:
+				continue # each pair once
+			if on_land and terrain[j] > 0.0:
+				land.connect_points(i, j)
+			if on_water and water_graph.has_point(j):
+				water_graph.connect_points(i, j)
+	roads.setup(hex)
 	_find_harbours()
 
 
-## Settlements within two cells of navigable water have a harbour; boats dock there.
+## Settlements within two hexes of navigable water have a harbour; boats dock there.
 func _find_harbours() -> void:
 	for s in settlements:
-		var c := cell_of(s["pos"])
-		var best := Vector2i(-1, -1)
+		var best := -1
 		var best_d := INF
-		for dy in range(-2, 3):
-			for dx in range(-2, 3):
-				var p := c + Vector2i(dx, dy)
-				if not water_astar.is_in_boundsv(p) or water_astar.is_point_solid(p):
-					continue
-				var d := (Vector2(p) + Vector2(0.5, 0.5)) * cell_px - (s["pos"] as Vector2)
-				if d.length_squared() < best_d:
-					best_d = d.length_squared()
-					best = p
-		if best.x >= 0:
-			harbours[s["id"]] = (Vector2(best) + Vector2(0.5, 0.5)) * cell_px
+		for h in hex.within(settlement_hex[s["id"]], 2):
+			if water_graph.has_point(h):
+				var d := hex.centre(h).distance_squared_to(s["pos"])
+				if d < best_d:
+					best_d = d
+					best = h
+		if best >= 0:
+			harbours[s["id"]] = hex.centre(best)
 
 
-func cell_of(p: Vector2) -> Vector2i:
-	return Vector2i(clampi(int(p.x / cell_px), 0, nav_size.x - 1), clampi(int(p.y / cell_px), 0, nav_size.y - 1))
-
-
-func cell_index(p: Vector2) -> int:
-	var c := cell_of(p)
-	return c.y * nav_size.x + c.x
+func hex_at(p: Vector2) -> int:
+	var h := hex.id_at(p)
+	return h if h >= 0 else 0
 
 
 ## Off-road travel-time factor at a point (water counts as 1, so nobody gets stuck on a shore).
 func cost_at(p: Vector2) -> float:
-	var t := terrain[cell_index(p)]
+	var t := terrain[hex_at(p)]
 	return 1.0 if t == 0.0 else t
 
 
 func is_land(p: Vector2) -> bool:
-	return terrain[cell_index(p)] > 0.0
+	return terrain[hex_at(p)] > 0.0
 
 
-## Cost of a road cell: fast, a little slower in rough country, rivers bridged.
-func road_cost_cell(i: int) -> float:
-	var t := costs[i] / 10.0 if costs[i] > 0 else 1.0
+## Cost of a road hex: fast, a little slower in rough country, rivers bridged.
+func road_cost(h: int) -> float:
+	var t := costs[h] / 10.0 if costs[h] > 0 else 1.0
 	return minf(1.0, ROAD_BASE + ROAD_TERRAIN * maxf(0.0, t - 1.0))
 
 
 ## Cost for boats; 0 where boats can't go.
-func boat_cost_cell(i: int) -> float:
-	if water[i] > 0:
-		return WATER_COST.get(int(water[i]), 1.0)
-	if river[i] >= 3:
+func boat_cost(h: int) -> float:
+	if water[h] > 0:
+		return WATER_COST.get(int(water[h]), 1.0)
+	if river[h] >= 3:
 		return RIVER_BOAT_COST
 	return 0.0
 
 
-## Travel-time factor for a segment moved in `mode` at point p.
+## Travel-time factor for moving in `mode` at point p.
 func mode_cost(mode: int, p: Vector2) -> float:
-	var i := cell_index(p)
+	var h := hex_at(p)
 	match mode:
 		MODE_ROAD:
-			return road_cost_cell(i)
+			return road_cost(h)
 		MODE_WATER:
-			var w := boat_cost_cell(i)
+			var w := boat_cost(h)
 			return w if w > 0.0 else 1.0
 	return cost_at(p)
 
 
-## A route from `from` to `to`: {points, modes (one per segment), cost (time factor x px)}.
-## Land routes compare going cross-country with joining the nearest roads; boats sail
+## A route from `from` to `to` through hex centres: {points, modes (one per segment), cost}.
+## Land routes compare joining the nearest roads with going cross-country; boats sail
 ## between harbours. Empty points if there is no way.
 func find_route(from: Vector2, to: Vector2, naval := false) -> Dictionary:
 	if naval:
-		return _water_route(from, to)
-	var a := _nearest_open(cell_of(from))
-	var b := _nearest_open(cell_of(to))
-	if a.x < 0 or b.x < 0:
-		return {"points": PackedVector2Array(), "modes": PackedByteArray(), "cost": INF}
+		return _leg(water_graph, from, to, MODE_WATER)
 	# Try the roads first: if a road carries most of the journey, take it without also
 	# working out the whole cross-country path (that search is the expensive one).
 	var ra := roads.nearest(from, ROAD_REACH)
@@ -228,62 +214,48 @@ func find_route(from: Vector2, to: Vector2, naval := false) -> Dictionary:
 	if ra >= 0 and rb >= 0 and ra != rb:
 		var ids := roads.route(ra, rb)
 		if ids.size() >= 2:
-			var pa := roads.node_pos(ra)
-			var pb := roads.node_pos(rb)
-			var leg1 := _land_leg(from, pa, a, _nearest_open(cell_of(pa)))
-			var leg3 := _land_leg(pb, to, _nearest_open(cell_of(pb)), b)
+			var leg1 := _leg(land, from, roads.node_pos(ra), MODE_LAND)
+			var leg3 := _leg(land, roads.node_pos(rb), to, MODE_LAND)
 			var road_pts := PackedVector2Array()
-			var road_cost := 0.0
+			var road_cost_total := 0.0
 			var road_len := 0.0
 			for i in ids.size():
 				road_pts.append(roads.node_pos(ids[i]))
 				if i > 0:
 					var seg := road_pts[i - 1].distance_to(road_pts[i])
 					road_len += seg
-					road_cost += seg * road_cost_cell(ids[i])
+					road_cost_total += seg * road_cost(ids[i])
 			if not leg1["points"].is_empty() and not leg3["points"].is_empty():
-				via_road = _join([leg1, {"points": road_pts, "modes": _modes(road_pts.size(), MODE_ROAD), "cost": road_cost}, leg3])
+				via_road = _join([leg1, {"points": road_pts, "modes": _modes(road_pts.size(), MODE_ROAD), "cost": road_cost_total}, leg3])
 				var straight := from.distance_to(to)
 				if road_len >= straight * 0.6 and road_len <= straight * 1.6:
 					return via_road
-	var best := _land_leg(from, to, a, b)
+	var best := _leg(land, from, to, MODE_LAND)
 	if not via_road.is_empty() and float(via_road["cost"]) < float(best["cost"]):
 		return via_road
 	return best
 
 
-func _land_leg(from: Vector2, to: Vector2, a: Vector2i, b: Vector2i) -> Dictionary:
-	if a == b:
-		var pts := PackedVector2Array([from, to])
-		return {"points": pts, "modes": _modes(2, MODE_LAND), "cost": from.distance_to(to) * cost_at(from)}
-	var path := astar.get_point_path(a, b)
-	if path.is_empty():
-		return {"points": PackedVector2Array(), "modes": PackedByteArray(), "cost": INF}
-	path[0] = from
-	path[path.size() - 1] = to
-	var cost := 0.0
-	for i in range(1, path.size()):
-		cost += path[i - 1].distance_to(path[i]) * cost_at((path[i - 1] + path[i]) * 0.5)
-	path = _simplify(path)
-	return {"points": path, "modes": _modes(path.size(), MODE_LAND), "cost": cost}
-
-
-func _water_route(from: Vector2, to: Vector2) -> Dictionary:
+## A path on one hex graph from a point to a point, through hex centres.
+func _leg(graph: AStar2D, from: Vector2, to: Vector2, mode: int) -> Dictionary:
 	var none := {"points": PackedVector2Array(), "modes": PackedByteArray(), "cost": INF}
-	var a := _nearest_water(cell_of(from))
-	var b := _nearest_water(cell_of(to))
-	if a.x < 0 or b.x < 0:
-		return none
-	var path := water_astar.get_point_path(a, b)
-	if path.is_empty():
+	var a := _nearest_on(graph, from)
+	var b := _nearest_on(graph, to)
+	if a < 0 or b < 0:
 		return none
 	var pts := PackedVector2Array([from])
-	pts.append_array(_simplify(path))
-	pts.append(to)
 	var cost := 0.0
-	for i in range(1, pts.size()):
-		cost += pts[i - 1].distance_to(pts[i]) * mode_cost(MODE_WATER, (pts[i - 1] + pts[i]) * 0.5)
-	return {"points": pts, "modes": _modes(pts.size(), MODE_WATER), "cost": cost}
+	if a != b:
+		var ids := graph.get_id_path(a, b)
+		if ids.is_empty():
+			return none
+		for i in ids.size():
+			pts.append(hex.centre(ids[i]))
+			if i > 0:
+				cost += hex.centre(ids[i - 1]).distance_to(hex.centre(ids[i])) * graph.get_point_weight_scale(ids[i])
+	pts.append(to)
+	cost += from.distance_to(pts[1]) + pts[pts.size() - 2].distance_to(to)
+	return {"points": pts, "modes": _modes(pts.size(), mode), "cost": cost}
 
 
 static func _modes(n_points: int, mode: int) -> PackedByteArray:
@@ -316,40 +288,23 @@ func find_path(from: Vector2, to: Vector2) -> PackedVector2Array:
 	return find_route(from, to)["points"]
 
 
-func _nearest_open(c: Vector2i) -> Vector2i:
-	return _nearest_in(astar, c)
-
-
-func _nearest_water(c: Vector2i) -> Vector2i:
-	return _nearest_in(water_astar, c)
-
-
-static func _nearest_in(grid: AStarGrid2D, c: Vector2i) -> Vector2i:
-	if grid.is_in_boundsv(c) and not grid.is_point_solid(c):
-		return c
-	for r in range(1, 25):
-		for dy in range(-r, r + 1):
-			for dx in range(-r, r + 1):
-				if absi(dx) != r and absi(dy) != r:
-					continue
-				var p := c + Vector2i(dx, dy)
-				if grid.is_in_boundsv(p) and not grid.is_point_solid(p):
-					return p
-	return Vector2i(-1, -1)
-
-
-## Drops points that continue in the same direction.
-static func _simplify(path: PackedVector2Array) -> PackedVector2Array:
-	if path.size() < 3:
-		return path
-	var out := PackedVector2Array([path[0]])
-	for i in range(1, path.size() - 1):
-		var d1 := (path[i] - out[out.size() - 1]).normalized()
-		var d2 := (path[i + 1] - path[i]).normalized()
-		if d1.dot(d2) < 0.999:
-			out.append(path[i])
-	out.append(path[path.size() - 1])
-	return out
+## The hex of a graph nearest to a point: its own hex if on the graph, else the closest
+## within a few rings.
+func _nearest_on(graph: AStar2D, p: Vector2) -> int:
+	var h := hex.id_at(p)
+	if h < 0:
+		return graph.get_closest_point(p)
+	if graph.has_point(h):
+		return h
+	var best := -1
+	var best_d := INF
+	for c in hex.within(h, 4):
+		if graph.has_point(c):
+			var d := hex.centre(c).distance_squared_to(p)
+			if d < best_d:
+				best_d = d
+				best = c
+	return best if best >= 0 else graph.get_closest_point(p)
 
 
 static func _read_json(path: String) -> Variant:

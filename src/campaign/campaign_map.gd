@@ -7,7 +7,8 @@ extends Node2D
 ## Command-line options (after "--"), for automated checks:
 ##   --zoom=Z  --at=SETTLEMENT_ID  --goto=SETTLEMENT_ID  --hours=H  --screenshot=PATH
 
-const SPEEDS := [0.0, 6.0, 18.0, 48.0] # game hours per real second
+## Game hours per real second: Normal about 96 s a day, Fast about 53 s, Fastest about 34 s.
+const SPEEDS := [0.0, 0.25, 0.45, 0.7]
 const SPEED_NAMES := ["Paused", "Normal", "Fast", "Fastest"]
 const MIN_ZOOM := 0.22
 const MAX_ZOOM := 3.0
@@ -138,6 +139,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_set_speed(3)
 			KEY_F:
 				camera.position = party.position
+			KEY_G:
+				road_layer.show_grid = not road_layer.show_grid
+				_update_view_rect()
+				status_label.text = "Hex grid shown (zoom in to see it)." if road_layer.show_grid else ""
 			KEY_T:
 				road_layer.show_traffic = not road_layer.show_traffic
 				status_label.text = "Traffic shown: amber where groups travel, blue where they ford rivers." if road_layer.show_traffic else ""
@@ -204,6 +209,16 @@ func _set_zoom(z: float) -> void:
 
 func _clamp_camera() -> void:
 	camera.position = camera.position.clamp(Vector2.ZERO, map_size)
+	_update_view_rect()
+
+
+func _update_view_rect() -> void:
+	if road_layer == null:
+		return
+	var half := get_viewport_rect().size * 0.5 / camera.zoom.x
+	road_layer.view_rect = Rect2(camera.position - half, half * 2.0)
+	if road_layer.show_grid:
+		road_layer.queue_redraw()
 
 
 # --- Time ----------------------------------------------------------------------
@@ -251,7 +266,7 @@ func _build_hud() -> void:
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(status_label)
-	row.add_child(_label("Click: travel   Right-drag: pan   Wheel: zoom   Space: pause   F: find party   T: traffic", MUTED, 13))
+	row.add_child(_label("Click: travel   Right-drag: pan   Wheel: zoom   Space: pause   F: find party   T: traffic   G: hexes", MUTED, 13))
 
 	info_panel = PanelContainer.new()
 	info_panel.add_theme_stylebox_override("panel", _box(PANEL, 8))
@@ -459,6 +474,9 @@ func _run_cli() -> void:
 		_refresh_date()
 	if args.has("traffic"):
 		road_layer.show_traffic = true
+	if args.has("grid"):
+		road_layer.show_grid = true
+		_update_view_rect()
 	if args.has("show"):
 		var best: Group = null
 		for g in sim.groups:

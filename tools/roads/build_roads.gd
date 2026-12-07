@@ -17,7 +17,7 @@ func _init() -> void:
 	var world := WorldData.load_default()
 	if not keep:
 		world.roads = RoadNetwork.new()
-		world.roads.setup(world.nav_size.x, world.cell_px)
+		world.roads.setup(world.hex)
 	var sim := WorldSim.new()
 	sim.setup(world)
 	var t0 := Time.get_ticks_msec()
@@ -25,7 +25,7 @@ func _init() -> void:
 	for d in days:
 		sim.advance(24.0)
 		if sim.roads_built != last:
-			print("day %3d: %d roads, %d road cells, %d km of road, %d bridges" % [sim.day, sim.roads_built, world.roads.node_count(), int(world.roads.length_px / world.cell_px * 8.0), world.roads.bridges.size()])
+			print("day %3d: %d roads, %d road hexes, %d km of road, %d bridges" % [sim.day, sim.roads_built, world.roads.node_count(), int(world.roads.length_px / world.cell_px * 8.0), world.roads.bridges.size()])
 			last = sim.roads_built
 	var err := sim.save_roads(WorldData.ROADS_PATH)
 	print("simulated %d days in %d s; saved %s: %s" % [days, (Time.get_ticks_msec() - t0) / 1000, WorldData.ROADS_PATH, error_string(err)])
@@ -33,7 +33,7 @@ func _init() -> void:
 	c.sort_custom(func(x, y): return sim.crossings[x] > sim.crossings[y])
 	var line := PackedStringArray()
 	for i in mini(8, c.size()):
-		var cell: int = c[i]
-		line.append("(%d,%d) %dh%s" % [cell % world.nav_size.x, cell / world.nav_size.x, int(sim.crossings[cell]), " bridged" if world.roads.bridges.has(cell) else ""])
+		var h: int = c[i]
+		line.append("hex %d,%d %dh%s" % [h % world.hex.cols, h / world.hex.cols, int(sim.crossings[h]), " bridged" if world.roads.bridges.has(h) else ""])
 	print("most forded river spots: ", ", ".join(line))
 	quit()

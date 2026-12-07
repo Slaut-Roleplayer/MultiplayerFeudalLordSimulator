@@ -190,11 +190,11 @@ static func travel_days(sim: WorldSim, c: Group, from: Market, to: Market) -> fl
 		var total := 0.0
 		for i in 8:
 			var p := a.lerp(b, (i + 0.5) / 8.0)
-			total += w.cost_at(p) if w.is_land(p) else 2.0 # water in the way: a detour
+			total += w.cost_at(p) if w.is_land(p) else 2.0 # hexes sampled on the way; water: a detour
 		factor = 0.6 * total / 8.0 + 0.4 # real paths go around the worst ground
 		if from.on_road and to.on_road:
 			factor = minf(factor, 0.75)
-		factor *= 1.6 # winding paths, fords, detours: measured over long runs
+		factor *= 1.25 # winding paths, fords, detours: measured over long runs
 	return dist * factor / (c.speed * w.cell_px) + 0.3
 
 

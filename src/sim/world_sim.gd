@@ -45,9 +45,9 @@ var unreachable_by_boat := {}
 
 # traffic, for roads
 var od := {} # Vector2i(slot a, slot b), a < b -> how much people travel between them
-var heat := PackedFloat32Array() # hours spent by groups in each nav cell
-var crossings := {} # nav cell with a river -> hours spent fording it
-var _plan := AStarGrid2D.new() # road planning grid
+var heat := PackedFloat32Array() # hours spent by land groups in each hex
+var crossings := {} # river hex -> hours spent fording it
+var _plan := AStar2D.new() # road planning: the land hexes, weighted by what a road costs to build
 var roads_built := 0
 var trip_ratio := [0.0, 0.0] # sum of actual / estimated trip time, count (wagons)
 var trip_ratio_naval := [0.0, 0.0]
@@ -79,7 +79,7 @@ func setup(p_world: WorldData, seed := 1500) -> void:
 	index.build_near_harbour()
 	_build_pairs()
 	_build_peddler_pairs()
-	heat.resize(world.nav_size.x * world.nav_size.y)
+	heat.resize(world.hex.count())
 	heat.fill(0.0)
 	_setup_road_planning()
 	_mark_roads()
@@ -207,6 +207,11 @@ func _spawn_ships() -> void:
 			continue
 		var c := _make_caravan(m, m.settlement["clan"], true)
 		c.naval = true
+		# a crew of sailors and a few marines, no outriders
+		c.troops = {}
+		c.add_troops(units.recruit_of(m.culture), rng.randi_range(4, 7))
+		c.add_troops("caravan_guard", rng.randi_range(2, 4))
+		c.items = {"iron_spear": 2, "round_shield": 2}
 		c.speed = Group.BOAT_SPEED
 		c.capacity = BOAT_CAPACITY
 		c.name = "%s's ship" % c.leader().name
@@ -244,10 +249,11 @@ func _move(h: float) -> void:
 			continue
 		if c.is_moving():
 			var arrived := c.advance(h, world)
-			var cell := world.cell_index(c.pos)
-			heat[cell] += h
-			if c.mode == WorldData.MODE_LAND and world.river[cell] >= 2:
-				crossings[cell] = crossings.get(cell, 0.0) + h
+			if not c.naval: # no roads on the sea: only land travel counts as traffic
+				var hx := world.hex_at(c.pos)
+				heat[hx] += h
+				if c.mode == WorldData.MODE_LAND and world.river[hx] >= 2:
+					crossings[hx] = crossings.get(hx, 0.0) + h
 			if arrived:
 				CaravanAI.on_arrival(self, c)
 		elif c.target == -1:
@@ -435,23 +441,24 @@ func record_trip(c: Group, from_slot: int, to_slot: int) -> void:
 
 
 func _setup_road_planning() -> void:
-	var size := world.nav_size
-	_plan.region = Rect2i(Vector2i.ZERO, size)
-	_plan.cell_size = Vector2(world.cell_px, world.cell_px)
-	_plan.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	_plan.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
-	_plan.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
-	_plan.update()
-	for y in size.y:
-		for x in size.x:
-			var i := y * size.x + x
-			if world.costs[i] == 0:
-				_plan.set_point_solid(Vector2i(x, y), true)
-			else:
-				var w: float = world.costs[i] / 10.0 + BRIDGE_COST.get(int(world.river[i]), 0.0)
-				if world.roads.has_node(i):
-					w *= ROAD_REUSE
-				_plan.set_point_weight_scale(Vector2i(x, y), w)
+	var hx := world.hex
+	for i in hx.count():
+		if world.terrain[i] > 0.0:
+			_plan.add_point(i, hx.centre(i), _plan_weight(i))
+	for i in hx.count():
+		if not _plan.has_point(i):
+			continue
+		for j in hx.neighbours(i):
+			if j > i and _plan.has_point(j):
+				_plan.connect_points(i, j)
+
+
+## What it costs to build a road through a hex: its terrain, a bridge over a river (bridges
+## are expensive, so roads share crossings), and much less where a road already runs.
+func _plan_weight(i: int) -> float:
+	if world.roads.has_node(i):
+		return world.costs[i] / 10.0 * ROAD_REUSE
+	return world.costs[i] / 10.0 + BRIDGE_COST.get(int(world.river[i]), 0.0)
 
 
 ## The season's road building: the busiest journeys without a good road get one.
@@ -463,24 +470,26 @@ func build_roads() -> int:
 	for key in keys:
 		if built >= ROADS_PER_SEASON or spent >= ROAD_BUDGET_PX or od[key] < ROAD_MIN_TRAFFIC:
 			break
-		var a := markets[key.x].pos
-		var b := markets[key.y].pos
-		if _served_by_road(a, b):
+		var a := markets[key.x]
+		var b := markets[key.y]
+		if _served_by_road(a.pos, b.pos):
 			continue
-		var cells := _plan.get_id_path(world.cell_of(a), world.cell_of(b))
-		if cells.size() < 2:
+		var ha: int = world.settlement_hex[a.id]
+		var hb: int = world.settlement_hex[b.id]
+		if not _plan.has_point(ha) or not _plan.has_point(hb):
 			continue
-		var ids := PackedInt32Array()
+		var hexes := _plan.get_id_path(ha, hb)
+		if hexes.size() < 2:
+			continue
 		var weights := PackedFloat32Array()
 		var rivers := PackedByteArray()
-		for c in cells:
-			var i: int = c.y * world.nav_size.x + c.x
-			ids.append(i)
-			weights.append(world.road_cost_cell(i))
-			rivers.append(world.river[i])
-			_plan.set_point_weight_scale(c, (world.costs[i] / 10.0) * ROAD_REUSE)
+		for h in hexes:
+			weights.append(world.road_cost(h))
+			rivers.append(world.river[h])
 		var before := world.roads.length_px
-		world.roads.add_path(ids, weights, rivers)
+		world.roads.add_path(hexes, weights, rivers)
+		for h in hexes:
+			_plan.set_point_weight_scale(h, _plan_weight(h))
 		spent += world.roads.length_px - before
 		built += 1
 	for key in od:
@@ -492,7 +501,7 @@ func build_roads() -> int:
 
 func _mark_roads() -> void:
 	for m in markets:
-		m.on_road = world.roads.nearest(m.pos, 3) >= 0
+		m.on_road = world.roads.nearest(m.pos, 2) >= 0
 
 
 func note_trip_time(c: Group, actual_days: float, estimate_days: float) -> void:
@@ -504,8 +513,8 @@ func note_trip_time(c: Group, actual_days: float, estimate_days: float) -> void:
 
 ## True if a road already links the two places without a long detour.
 func _served_by_road(a: Vector2, b: Vector2) -> bool:
-	var ra := world.roads.nearest(a, 3)
-	var rb := world.roads.nearest(b, 3)
+	var ra := world.roads.nearest(a, 2)
+	var rb := world.roads.nearest(b, 2)
 	if ra < 0 or rb < 0:
 		return false
 	if ra == rb:

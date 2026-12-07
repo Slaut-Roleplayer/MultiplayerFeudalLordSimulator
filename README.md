@@ -20,7 +20,7 @@ Built with **Godot 4.5** (GDScript, Compatibility renderer, 2D campaign map). Ir
 
 Open the folder in Godot 4.5 and press F5: the campaign map opens. The shield maker is `tools/shield_maker/shield_maker.tscn` (open it and press F6).
 
-On the map: left click to travel to a point or a settlement, right or middle drag to pan, wheel to zoom, WASD to pan, Space to pause, 1/2/3 for speed, F to find your party, T to show traffic.
+On the map: left click to travel to a point or a settlement, right or middle drag to pan, wheel to zoom, WASD to pan, Space to pause, 1/2/3 for speed (a game day lasts about 96, 53 or 34 seconds), F to find your party, T to show traffic, G to show the hex grid.
 
 Run the tests headless:
 
@@ -46,7 +46,8 @@ src/sim/             the simulation, no drawing: runs headless
   economy/           EconomyDB (data), Market (stock, prices, workshops), MarketIndex
   groups/            Group, Hero (named characters), UnitDB (units, items, names)
   ai/caravan_ai.gd   where a caravan goes and what it buys
-  nav/road_network.gd  roads as a graph, bridges
+  nav/hex_grid.gd    the hex grid: offset centre points, neighbours, point to hex
+  nav/road_network.gd  roads as chains of hexes, bridges
 data/campaign/       map.png, world.json, nav.json (tools/map_import), roads.json (tools/roads)
 data/economy/        goods, recipes, products of the world, what each people consumes
 data/units/          troops, equipment, names
@@ -98,7 +99,7 @@ The campaign world comes from a simulated continent (hex grid, 8 km per hex: tec
 - keeps about 560 of the 2,200 living settlements: **64 towns** (3 to 5 villages each), **86 castles** (1 to 3 villages each), **413 villages**. Each of the 10 peoples gets a share in proportion to the square root of its size, so small peoples still have a realm;
 - the 10 peoples are the factions and their realms are the clans that hold the towns and castles;
 - places each settlement at a random spot inside its hex, not on the hex centre;
-- writes `nav.json`: per cell, terrain cost (biome x relief), the river crossing it and the kind of water. Roads are not taken from the source world; they grow from traffic (see docs/travel.md).
+- writes `nav.json`: per hex of the source grid, terrain cost (biome x relief), river class and kind of water. Roads are not taken from the source world; they grow from traffic (see docs/travel.md).
 
 ```
 pip install numpy scipy pillow

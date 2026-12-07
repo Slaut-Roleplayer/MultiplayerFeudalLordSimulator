@@ -5,8 +5,9 @@
 Writes:
   map.png     the painted map (land, sea, relief, rivers), PX pixels per map unit
   world.json  factions, clans, settlements (towns, castles, villages bound to them), meta
-  nav.json    one cell per map unit (base64 bytes): land movement cost x10 (0 = water),
-              river class crossing the cell (0-4), water kind (0 land, 1 sea, 2 lake, 3 salt lake)
+  nav.json    one entry per hex of the source grid (base64 bytes, index r * cols + q):
+              land movement cost x10 (0 = water), river class (0-4), water kind
+              (0 land, 1 sea, 2 lake, 3 salt lake), matched to the painted coast
 
 Map units: one unit is one hex column in the source, so the source map is 500 units wide.
 The world is squashed horizontally by SQUASH so the continent is less stretched.
@@ -355,48 +356,33 @@ def draw_rivers(img, geo, cols):
     return lines
 
 
-def rasterize_rivers(lines, wu, hu):
-    """Marks every cell a drawn river passes through with the river's class."""
-    grid = np.zeros((hu, wu), dtype=np.uint8)
-    for pts, cls in lines:
-        for t in range(len(pts) - 1):
-            (x0, y0), (x1, y1) = pts[t], pts[t + 1]
-            steps = max(1, int(math.hypot(x1 - x0, y1 - y0) / 2.0))
-            for k in range(steps + 1):
-                x = x0 + (x1 - x0) * k / steps
-                y = y0 + (y1 - y0) * k / steps
-                cx, cy = int(x / PX), int(y / PX)
-                if 0 <= cx < wu and 0 <= cy < hu:
-                    grid[cy, cx] = max(grid[cy, cx], cls[t])
-    return grid
-
-
 # --- navigation grid -------------------------------------------------------------
 
-def nav_grid(geo, wu, hu, cols, rows, water_f, sea_f):
-    """Per cell: land movement cost x10 (0 on water) and water kind, sampled so that
-    land and water match the painted map exactly."""
+def hex_nav(geo, cols, rows, water_f, sea_f):
+    """Per hex: land movement cost x10 (0 on water), river class and water kind. A hex is
+    water if the painted map shows water at its centre, so play matches the picture."""
     biome = geo["biome"].ravel()
     relief = geo["relief"].ravel()
+    river = geo["river"].ravel()
     move = {int(k): v["move"] for k, v in json.loads(LEGEND)["biome"].items()}
-    xs = np.arange(wu) + 0.5
-    ys = np.arange(hu) + 0.5
-    X, Y = np.meshgrid(xs, ys)
-    idx = lookup(X, Y, cols, rows)
-    cost = np.zeros((hu, wu), dtype=np.uint8)
-    water = np.zeros((hu, wu), dtype=np.uint8)
-    for (yy, xx), i in np.ndenumerate(idx):
-        py, px = min(int((yy + 0.5) * PX), water_f.shape[0] - 1), min(int((xx + 0.5) * PX), water_f.shape[1] - 1)
+    n = rows * cols
+    cost = np.zeros(n, dtype=np.uint8)
+    water = np.zeros(n, dtype=np.uint8)
+    riv = np.zeros(n, dtype=np.uint8)
+    h, w = water_f.shape
+    for i in range(n):
+        q, r = i % cols, i // cols
+        x, y = hex_centre(q, r)
+        px, py = min(int(x * PX), w - 1), min(int(y * PX), h - 1)
         if water_f[py, px] >= 0.5:
-            b = int(biome[i]) if i >= 0 else 0
-            water[yy, xx] = 1 if sea_f[py, px] >= 0.5 else (3 if b == 3 else 2)
+            water[i] = 1 if sea_f[py, px] >= 0.5 else (3 if int(biome[i]) == 3 else 2)
             continue
-        m = move.get(int(biome[i])) if i >= 0 else None
+        m = move.get(int(biome[i]))
         if m is None:
-            m = 1.5  # painted as shore but the hex below is water: rough ground
-        c = m * RELIEF_COST.get(int(relief[i]) if i >= 0 else 1, 1.0) or 1.5
-        cost[yy, xx] = max(1, min(255, int(round(c * 10))))
-    return cost, water
+            m = 1.5  # painted as shore over a water hex: rough ground
+        cost[i] = max(1, min(255, int(round(m * RELIEF_COST.get(int(relief[i]), 1.0) * 10))) or 15)
+        riv[i] = int(river[i])
+    return cost, riv, water
 
 
 LEGEND = "{}"
@@ -428,7 +414,7 @@ def main():
     rgb = sea_and_coast(rgb, water_f, sea_f)
     rgb = paper(rgb, wu * PX, hu * PX)
     img = Image.fromarray((rgb * 255).astype(np.uint8))
-    river_lines = draw_rivers(img, geo, cols)
+    draw_rivers(img, geo, cols)
     img.save(out / "map.png", optimize=True)
     print("painted map.png")
 
@@ -436,14 +422,13 @@ def main():
     chosen = pick_settlements(sdata, civs)
     land = water_f < 0.5
     dist, (iy, ix) = ndimage.distance_transform_edt(~land, return_indices=True)
-    nav, water = nav_grid(geo, wu, hu, cols, rows, water_f, sea_f)
-    rivers = rasterize_rivers(river_lines, wu, hu)
-    rivers[water > 0] = 0
+    hcost, hriver, hwater = hex_nav(geo, cols, rows, water_f, sea_f)
     # Not on the hex centre: a random spot inside the hex, the same every import.
+    # (The game offsets every other hex's centre the same way.)
     for s in chosen:
         rng = np.random.default_rng(int(s["id"]) * 7919 + 17)
-        s["x"] += rng.uniform(-0.22, 0.22)
-        s["y"] += rng.uniform(-0.3, 0.3)
+        s["x"] += rng.uniform(-0.15, 0.15)
+        s["y"] += rng.uniform(-0.2, 0.2)
     for s in chosen:
         px, py = int(s["x"] * PX), int(s["y"] * PX)
         px, py = min(max(px, 0), wu * PX - 1), min(max(py, 0), hu * PX - 1)
@@ -451,12 +436,12 @@ def main():
             ly, lx = int(iy[py, px]), int(ix[py, px])
             # step a little further inland so the marker sits clear of the shore
             s["x"], s["y"] = (lx + (lx - px) * 0.3) / PX, (ly + (ly - py) * 0.3) / PX
-        # same rounding as world.json, so the game sees the same cell
-        cx = min(wu - 1, int(round(s["x"] * PX, 1) // PX))
-        cy = min(hu - 1, int(round(s["y"] * PX, 1) // PX))
-        if nav[cy, cx] == 0:
-            nav[cy, cx] = 10  # a settlement always stands on land
-            water[cy, cx] = 0
+        # the hex it stands in (same rounding as world.json), always dry land
+        hx = int(lookup(np.array([round(s["x"] * PX, 1) / PX]), np.array([round(s["y"] * PX, 1) / PX]), cols, rows, warp=False)[0])
+        s["hex"] = hx
+        if hx >= 0 and hcost[hx] == 0:
+            hcost[hx] = 10
+            hwater[hx] = 0
 
     groups = terr["config"]["groups"]
     factions = [{"id": g, "name": v["name"], "colour": v["colour"]} for g, v in groups.items()]
@@ -466,7 +451,7 @@ def main():
     for s in sorted(chosen, key=lambda s: s["id"]):
         settlements.append({
             "id": s["id"], "name": s["name"], "role": s["role"], "source_kind": s["kind"],
-            "x": round(s["x"] * PX, 1), "y": round(s["y"] * PX, 1),
+            "x": round(s["x"] * PX, 1), "y": round(s["y"] * PX, 1), "hex": s["hex"],
             "clan": s["civ"], "faction": s["group"], "population": s["population"],
             "defences": s.get("defences", ""), "livelihood": s.get("livelihood", ""),
             "note": s.get("note", ""),
@@ -484,11 +469,12 @@ def main():
     }
     (out / "world.json").write_text(json.dumps(world, ensure_ascii=False, indent=0), encoding="utf-8")
     (out / "nav.json").write_text(json.dumps({
-        "width": wu, "height": hu, "cell_px": PX,
-        "note": "cost: land movement cost x10, 0 on water. river: class of river through the cell (2 river, 3 navigable, 4 great). water: 0 land, 1 sea, 2 lake, 3 salt lake.",
-        "cost": base64.b64encode(nav.tobytes()).decode(),
-        "river": base64.b64encode(rivers.tobytes()).decode(),
-        "water": base64.b64encode(water.tobytes()).decode(),
+        "cols": cols, "rows": rows, "px_per_unit": PX, "squash": SQUASH, "row_height": ROW,
+        "layout": "pointy-top hexes, odd-r offset; index = r * cols + q; centre of hex (q, r) at x = (q + 0.5 * (r & 1)) * squash * px_per_unit, y = r * row_height * px_per_unit, before the game's random offset",
+        "note": "cost: land movement cost x10, 0 on water. river: river class in the hex (2 river, 3 navigable, 4 great). water: 0 land, 1 sea, 2 lake, 3 salt lake.",
+        "cost": base64.b64encode(hcost.tobytes()).decode(),
+        "river": base64.b64encode(hriver.tobytes()).decode(),
+        "water": base64.b64encode(hwater.tobytes()).decode(),
     }), encoding="utf-8")
     roles = [s["role"] for s in settlements]
     print(f"settlements: {roles.count('town')} towns, {roles.count('castle')} castles, {roles.count('village')} villages")
