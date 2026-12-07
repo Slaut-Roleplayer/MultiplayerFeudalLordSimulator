@@ -9,7 +9,7 @@ extends RefCounted
 const WORLD_PATH := "res://data/campaign/world.json"
 const ROADS_PATH := "res://data/campaign/roads.json"
 const NAV_PATH := "res://data/campaign/nav.json"
-const MAP_TEXTURE := "res://data/campaign/map.png"
+const RIVERS_PATH := "res://data/campaign/rivers.json"
 
 var meta := {}
 var factions := {} # id -> {id, name, colour: Color}
@@ -19,6 +19,11 @@ var by_id := {} # int -> settlement
 var cell_px := 10.0 # pixels per map unit (speeds are in map units per day)
 var hex := HexGrid.new()
 var costs := PackedByteArray() # per hex: terrain cost x10, 0 on water
+var biome := PackedByteArray() # per hex: biome id of the source world
+var relief := PackedFloat32Array() # elevation in metres on a raster of relief_res px per unit
+var relief_size := Vector2i.ZERO
+var relief_res := 2.0
+var map_size := Vector2.ZERO # the whole map, in pixels
 var land := AStar2D.new() # land hexes, weighted by off-road cost
 var water_graph := AStar2D.new() # hexes boats can sail
 
@@ -110,6 +115,15 @@ func _load_nav(nav: Dictionary) -> void:
 	costs = Marshalls.base64_to_raw(nav["cost"])
 	river = Marshalls.base64_to_raw(nav["river"])
 	water = Marshalls.base64_to_raw(nav["water"])
+	biome = Marshalls.base64_to_raw(nav["biome"])
+	map_size = Vector2(float(nav["units"][0]), float(nav["units"][1])) * cell_px
+	var rel: Dictionary = nav["relief"]
+	relief_res = float(rel["res_per_unit"])
+	relief_size = Vector2i(int(rel["size"][0]), int(rel["size"][1]))
+	var raw := Marshalls.base64_to_raw(rel["data"])
+	relief.resize(relief_size.x * relief_size.y)
+	for i in relief.size():
+		relief[i] = float(raw.decode_u16(i * 2)) - 10000.0
 	var n := hex.count()
 	# A settlement's hex is centred on the settlement itself.
 	for s in settlements:
@@ -156,6 +170,20 @@ func _find_harbours() -> void:
 					best = h
 		if best >= 0:
 			harbours[s["id"]] = hex.centre(best)
+
+
+## Elevation in metres at a map point (bilinear, like the map shader).
+func elevation_at(p: Vector2) -> float:
+	var x := clampf(p.x / cell_px * relief_res - 0.5, 0.0, relief_size.x - 1.001)
+	var y := clampf(p.y / cell_px * relief_res - 0.5, 0.0, relief_size.y - 1.001)
+	var x0 := int(x)
+	var y0 := int(y)
+	var fx := x - x0
+	var fy := y - y0
+	var w := relief_size.x
+	var a := lerpf(relief[y0 * w + x0], relief[y0 * w + x0 + 1], fx)
+	var b := lerpf(relief[(y0 + 1) * w + x0], relief[(y0 + 1) * w + x0 + 1], fx)
+	return lerpf(a, b, fy)
 
 
 func hex_at(p: Vector2) -> int:

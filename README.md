@@ -41,6 +41,8 @@ src/campaign/        the campaign map
   party_token.gd     a party: shield token, route, movement by terrain
   group_layer.gd     caravans, ships (and later every group) on the map
   road_layer.gd      roads, bridges and the traffic overlay
+  map_layer.gd       the map, painted live hex by hex by hex_map.gdshader
+  river_layer.gd     rivers as lines that end in their lake or sea
 src/sim/             the simulation, no drawing: runs headless
   world_sim.gd       markets, groups, clock, calibration, villagers and local dealers
   economy/           EconomyDB (data), Market (stock, prices, workshops), MarketIndex
@@ -48,11 +50,11 @@ src/sim/             the simulation, no drawing: runs headless
   ai/caravan_ai.gd   where a caravan goes and what it buys
   nav/hex_grid.gd    the hex grid: offset centre points, neighbours, point to hex
   nav/road_network.gd  roads as chains of hexes, bridges
-data/campaign/       map.png, world.json, nav.json (tools/map_import), roads.json (tools/roads)
+data/campaign/       world.json, nav.json, rivers.json (tools/map_import), roads.json (tools/roads)
 data/economy/        goods, recipes, products of the world, what each people consumes
 data/units/          troops, equipment, names
 docs/economy.md      how the economy works
-docs/travel.md       terrain, roads, rivers and ships
+docs/travel.md       the map, terrain, roads, rivers and ships
 tools/roads/         grows the starting road network from simulated traffic
 src/heraldry/        coats of arms: data, rules, drawing
   coat_of_arms.gd    CoatOfArms resource: code string, blazon, generator, cadet branches
@@ -95,14 +97,14 @@ Drop a white silhouette SVG into `assets/charges/`. Its file name becomes its id
 The campaign world comes from a simulated continent (hex grid, 8 km per hex: tectonics, climate, rivers, biomes, 1,500 years of history). `tools/map_import/import_world.py` turns it into game data:
 
 - squashes the map horizontally (0.6) so the continent is less stretched;
-- paints `map.png`: biome colours with organic borders, relief shading, coasts, rivers;
+- exports the hex grid: per hex terrain, biome, river and water, a smoothed relief raster, and rivers as chains of hexes. The game paints the map from this itself (see docs/travel.md);
 - keeps about 560 of the 2,200 living settlements: **64 towns** (3 to 5 villages each), **86 castles** (1 to 3 villages each), **413 villages**. Each of the 10 peoples gets a share in proportion to the square root of its size, so small peoples still have a realm;
 - the 10 peoples are the factions and their realms are the clans that hold the towns and castles;
 - places each settlement at a random spot inside its hex, not on the hex centre;
 - writes `nav.json`: per hex of the source grid, terrain cost (biome x relief), river class and kind of water. Roads are not taken from the source world; they grow from traffic (see docs/travel.md).
 
 ```
-pip install numpy scipy pillow
+pip install numpy scipy
 python tools/map_import/import_world.py D:/Roleplay/ClaudeTooling/worlds/map
 ```
 

@@ -11,7 +11,7 @@ extends Node2D
 const SPEEDS := [0.0, 0.25, 0.45, 0.7]
 const SPEED_NAMES := ["Paused", "Normal", "Fast", "Fastest"]
 const MIN_ZOOM := 0.22
-const MAX_ZOOM := 3.0
+const MAX_ZOOM := 8.0 # the map is painted live, so it stays sharp this close
 const BG := Color("1b1815")
 const PANEL := Color(0.16, 0.14, 0.12, 0.94)
 const TEXT := Color("efe3c8")
@@ -44,12 +44,13 @@ func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color("27485f"))
 	world = WorldData.load_default()
 
-	var tex: Texture2D = load(WorldData.MAP_TEXTURE)
-	var map := Sprite2D.new()
-	map.texture = tex
-	map.centered = false
+	var map := MapLayer.new()
 	add_child(map)
-	map_size = tex.get_size()
+	map.setup(world)
+	map_size = world.map_size
+	var rivers := RiverLayer.new()
+	add_child(rivers)
+	rivers.setup(world)
 
 	layer = SettlementLayer.new()
 	layer.world = world
@@ -60,7 +61,7 @@ func _ready() -> void:
 	road_layer = RoadLayer.new()
 	road_layer.sim = sim
 	add_child(road_layer)
-	move_child(road_layer, map.get_index() + 1) # above the map, below the settlements
+	move_child(road_layer, rivers.get_index() + 1) # above map and rivers, below the settlements
 	group_layer = GroupLayer.new()
 	group_layer.sim = sim
 	add_child(group_layer)

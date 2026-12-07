@@ -1,4 +1,4 @@
-# Travel: terrain, roads, rivers and ships
+# The map and travel: hexes, terrain, roads, rivers and ships
 
 Code: `src/campaign/world_data.gd` (costs and routing), `src/sim/nav/road_network.gd` (roads), `src/sim/world_sim.gd` (traffic and road building), `src/campaign/road_layer.gd` (drawing). Data: `data/campaign/nav.json` (from the importer) and `data/campaign/roads.json` (grown by `tools/roads/build_roads.gd`).
 
@@ -8,9 +8,20 @@ Travel happens on the source world's own hex grid: 500 x 290 pointy-top hexes, "
 
 - a **terrain cost**: the biome's movement cost x the relief's (flat 1, hills 1.5, mountains 2.5, high mountains 5). Open grassland is 1.0; a forested hill 2.25; snowy high mountains 25;
 - its **river** class (2 river, 3 navigable river, 4 great river), straight from the source world;
-- its **water** kind (sea, lake, salt lake). A hex counts as water if the painted map shows water at its centre, so play matches the picture.
+- its **water** kind (sea, lake, salt lake) and its **biome**.
 
 Every hex has a **centre point with a fixed random offset**: the same every time, never the geometric centre. A settlement's hex uses the settlement's own position as its centre point. Groups move from centre point to centre point, and roads are chains of them, so neither looks like a grid. Press **G** on the map to see the hexes and their centre points.
+
+## How the map is painted
+
+No picture of the map is stored. The game paints it live, for every pixel on screen, from the hex data (`src/campaign/hex_map.gdshader`), so it is sharp at any zoom (up to 8x) and shows exactly the hexes the game moves on:
+
+- Each hex is a **patch of its biome's colour**, a little bigger than the hex (1.18x), with a **noisy outline** (broad lobes plus fine brush texture, different for every hex), so neighbours overlap like brushstrokes. Each hex's colour varies slightly.
+- **Land patches lie over water patches**, in a random order fixed per hex; water patches are noisy too, so coasts wander both ways. A hex always shows its own colour around its centre, so settlements and river mouths are always where they should be.
+- An **ink line** follows the visible edge wherever land meets water, and a faint stroke marks where two different lands meet.
+- **Relief** shades the land (light from the north-west, highlands paler) from a smoothed elevation raster; the **sea** darkens with depth and shows depth contours. A faint paper texture covers everything.
+
+**Rivers** are lines drawn over the map (`src/campaign/river_layer.gd`), through the centre points of their hexes, smoothed. Each ends at the very centre of the lake or sea hex it flows into, which is always inside the water, and takes that water's exact colour, with the same paper texture. A tributary takes the colour of the river it joins. So a river and its lake are one colour and the join can't be seen.
 
 ## Moving
 

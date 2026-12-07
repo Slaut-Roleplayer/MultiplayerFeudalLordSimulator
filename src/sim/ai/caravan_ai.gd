@@ -194,7 +194,7 @@ static func travel_days(sim: WorldSim, c: Group, from: Market, to: Market) -> fl
 		factor = 0.6 * total / 8.0 + 0.4 # real paths go around the worst ground
 		if from.on_road and to.on_road:
 			factor = minf(factor, 0.75)
-		factor *= 1.25 # winding paths, fords, detours: measured over long runs
+		factor *= 1.6 # winding paths, lakes, fords, detours: measured over long runs
 	return dist * factor / (c.speed * w.cell_px) + 0.3
 
 

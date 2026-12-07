@@ -41,7 +41,7 @@ func _draw() -> void:
 		return
 	var roads := sim.world.roads
 	var k := 1.0 / zoom
-	var w := maxf(2.2, 1.3 * k)
+	var w := clampf(2.0 * k, 0.8, 4.0) # about 2 px on screen, thinner than a hex close up
 	if show_traffic:
 		_draw_traffic(k)
 	if show_grid and zoom >= 0.5:
@@ -58,7 +58,7 @@ func _draw() -> void:
 				var mid := roads.node_pos(id)
 				var dir := (b - a).normalized()
 				var side := Vector2(-dir.y, dir.x) * (w * 0.9 + 1.0 * k)
-				var half := dir * 4.0
+				var half := dir * clampf(5.0 * k, 1.5, 6.0)
 				draw_line(mid - half + side, mid + half + side, BRIDGE, 1.2 * k, true)
 				draw_line(mid - half - side, mid + half - side, BRIDGE, 1.2 * k, true)
 

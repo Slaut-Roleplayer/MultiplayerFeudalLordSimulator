@@ -3,16 +3,16 @@
     python tools/map_import/import_world.py <worlds/map folder> [--out data/campaign]
 
 Writes:
-  map.png     the painted map (land, sea, relief, rivers), PX pixels per map unit
+  nav.json    one entry per hex of the source grid (index r * cols + q): terrain cost, river
+              class, water kind and biome, plus a smoothed relief raster for shading.
+              The game paints the map itself from this, hex by hex.
+  rivers.json rivers as chains of hexes, each saying where it ends (sea, lake, another river)
   world.json  factions, clans, settlements (towns, castles, villages bound to them), meta
-  nav.json    one entry per hex of the source grid (base64 bytes, index r * cols + q):
-              land movement cost x10 (0 = water), river class (0-4), water kind
-              (0 land, 1 sea, 2 lake, 3 salt lake), matched to the painted coast
 
 Map units: one unit is one hex column in the source, so the source map is 500 units wide.
 The world is squashed horizontally by SQUASH so the continent is less stretched.
 
-Needs numpy, scipy and Pillow.
+Needs numpy and scipy.
 """
 import argparse
 import base64
@@ -21,11 +21,11 @@ import math
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage
 
 SQUASH = 0.6          # horizontal compression of the source map
-PX = 10               # pixels per map unit in map.png
+PX = 10               # game pixels per map unit
+RELIEF_RES = 2        # relief raster: pixels per map unit
 ROW = math.sqrt(3) / 2  # vertical distance between hex rows, in units
 WARP = 0.6           # how far coasts and biome edges wander from the hex grid, in units
 SEED = 3
@@ -199,190 +199,85 @@ def pick_settlements(data, civs):
     return kept
 
 
-# --- painting ----------------------------------------------------------------
+# --- terrain for the game ------------------------------------------------------
 
-def _soft(img, mask, sigma):
-    """Blur img inside mask only, so colours don't bleed across the coast."""
-    m = ndimage.gaussian_filter(mask.astype(np.float32), sigma) + 1e-4
-    out = np.empty_like(img)
-    for ch in range(img.shape[2]):
-        out[..., ch] = ndimage.gaussian_filter(img[..., ch] * mask, sigma) / m
-    return out
+WATER_KIND = {0: 1, 1: 1, 2: 2, 3: 3}  # biome -> 1 sea, 2 lake, 3 salt lake
 
 
-def paint(geo, wu, hu, cols, rows):
-    """Biome colours with organic edges: each pixel takes the biome that dominates
-    a blurred neighbourhood, so hex outlines turn into rounded, wandering borders."""
-    biome = geo["biome"].ravel()
-    sea = geo["sea"].ravel()
-    fw, fh = wu * PX, hu * PX
-    b = np.zeros((fh, fw), dtype=np.int16)
-    seamask = np.zeros((fh, fw), dtype=bool)
-    xs = (np.arange(fw) + 0.5) / PX
-    for y0 in range(0, fh, 400):
-        y1 = min(fh, y0 + 400)
-        ys = (np.arange(y0, y1) + 0.5) / PX
-        X, Y = np.meshgrid(xs, ys)
-        idx = lookup(X, Y, cols, rows)
-        b[y0:y1] = np.where(idx >= 0, biome[np.maximum(idx, 0)], 0)
-        seamask[y0:y1] = (idx < 0) | sea[np.maximum(idx, 0)]
-
-    sigma = PX * 0.55
-    best = np.full((fh, fw), -1.0, dtype=np.float32)
-    cls = np.zeros((fh, fw), dtype=np.int16)
-    for c in np.unique(b):
-        m = ndimage.gaussian_filter((b == c).astype(np.float32), sigma)
-        better = m > best
-        best[better] = m[better]
-        cls[better] = c
-
-    # coast: a smooth water field, thresholded with a little noise for a hand-drawn line
-    water_p = ndimage.gaussian_filter(np.isin(b, WATER_BIOMES).astype(np.float32), sigma)
-    water_f = np.clip((water_p - 0.5) * 3.0 + 0.5, 0, 1)
-    sea_f = ndimage.gaussian_filter(seamask.astype(np.float32), sigma)
-
-    rgb_table = np.array([BIOME_RGB.get(int(i), (255, 0, 255)) for i in range(32)], dtype=np.float32) / 255.0
-    col = rgb_table[cls]
-    land = (water_f < 0.5).astype(np.float32)
-    land_col = _soft(col, land, PX * 0.35)
-    water_col = _soft(col, 1 - land, PX * 0.35)
-    rgb = land_col * (1 - water_f[..., None]) + water_col * water_f[..., None]
-    return rgb, water_f, sea_f
-
-
-def shade(rgb, geo, wu, hu, cols, rows, water_f):
-    fw, fh = wu * PX, hu * PX
-    elev = geo["elevation"].ravel()
-    xs = (np.arange(fw) + 0.5) / PX
-    ys = (np.arange(fh) + 0.5) / PX
-    X, Y = np.meshgrid(xs, ys)
-    idx = lookup(X, Y, cols, rows)
-    e = np.where(idx >= 0, elev[np.maximum(idx, 0)], 0.0).astype(np.float32)
-    e = np.maximum(e, 0.0)
-    e = ndimage.gaussian_filter(e, sigma=PX * 0.8)
-    gy, gx = np.gradient(e)
-    # light from the north-west
-    light = (-gx * 0.7 - gy * 0.7) / (PX * 12.0)
-    s = np.clip(1.0 + light, 0.45, 1.45)
-    land = 1.0 - water_f
-    rgb = rgb * (1.0 + (s[..., None] - 1.0) * land[..., None])
-    # altitude tint: highlands a little paler
-    alt = np.clip(e / 3500.0, 0, 1)
-    rgb = rgb * (1 - 0.18 * alt[..., None] * land[..., None]) + 0.18 * alt[..., None] * land[..., None] * np.array([0.93, 0.92, 0.88])
-    return np.clip(rgb, 0, 1)
-
-
-def sea_and_coast(rgb, water_f, sea_f):
-    land = water_f < 0.5
-    dist = ndimage.distance_transform_edt(~land).astype(np.float32)  # distance into water
-    sea = sea_f > 0.5
-    # deeper water darker, shallows lighter, classic ripple lines along the coast
-    shallow = np.clip(1.0 - dist / (PX * 3.5), 0, 1)
-    tint = np.array([0.36, 0.55, 0.64], dtype=np.float32)
-    rgb = np.where(sea[..., None], rgb * (1 - 0.35 * shallow[..., None]) + tint * 0.35 * shallow[..., None], rgb)
-    for d, a in ((PX * 0.55, 0.32), (PX * 1.1, 0.22), (PX * 1.8, 0.13)):
-        line = np.clip(1.0 - np.abs(dist - d) / 0.9, 0, 1) * sea
-        rgb = rgb * (1 - a * line[..., None]) + a * line[..., None] * np.array([0.82, 0.88, 0.86])
-    # dark ink coastline (sea and lakes)
-    landf = 1.0 - water_f
-    edge = np.clip(1.0 - np.abs(landf - 0.5) * 2.2, 0, 1)
-    edge = ndimage.gaussian_filter(edge, 0.6)
-    ink = np.array([0.16, 0.17, 0.16])
-    rgb = rgb * (1 - 0.75 * edge[..., None]) + 0.75 * edge[..., None] * ink
-    return rgb
-
-
-def paper(rgb, fw, fh):
-    rng = np.random.default_rng(SEED)
-    grain = ndimage.gaussian_filter(rng.normal(0, 1, (fh, fw)).astype(np.float32), 1.2)
-    grain = grain / (np.abs(grain).max() + 1e-6)
-    blot = fbm(*np.meshgrid(np.arange(fw) / PX, np.arange(fh) / PX), SEED + 99, freq=0.05, octaves=3)
-    return np.clip(rgb * (1 + 0.035 * grain[..., None] + 0.05 * blot[..., None]), 0, 1)
-
-
-def draw_rivers(img, geo, cols):
-    """Draws rivers of class 2+ and returns them as [(points in px, [class per point])]."""
-    river = geo["river"].ravel()
-    down = geo["downstream"].ravel()
-    sea = geo["sea"].ravel()
-    lake = geo["lake"].ravel()
-    draw = ImageDraw.Draw(img, "RGBA")
-    width = {1: 0.9, 2: 1.6, 3: 2.6, 4: 3.6}
-    colour = (52, 92, 120, 235)
-    lines = []
-    sources = [i for i in range(river.size) if river[i] >= 2]
-    has_up = set(int(down[i]) for i in sources if down[i] >= 0)
-    starts = [i for i in sources if i not in has_up]
-    done = set()
-    for s in starts:
-        chain = [s]
-        i = s
-        while True:
-            j = int(down[i])
-            if j < 0 or j in done:
-                if j >= 0:
-                    chain.append(j)
-                break
-            chain.append(j)
-            if sea[j] or lake[j]:
-                break
-            done.add(j)
-            i = j
-        pts = []
-        for k in chain:
-            q, r = k % cols, k // cols
-            x, y = hex_centre(q, r)
-            pts.append((x * PX, y * PX))
-        if len(pts) > 4:  # drop every other hex centre: removes the hex zigzag
-            pts = pts[:1] + pts[1:-1:2] + pts[-1:]
-        # Chaikin smoothing
-        for _ in range(4):
-            if len(pts) < 3:
-                break
-            sm = [pts[0]]
-            for a, b in zip(pts[:-1], pts[1:]):
-                sm.append((0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]))
-                sm.append((0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]))
-            sm.append(pts[-1])
-            pts = sm
-        # width grows downstream: draw segment by segment
-        cls = [int(river[k]) for k in chain]
-        n = len(pts)
-        lines.append((pts, [cls[min(len(cls) - 1, int(t / max(1, n - 1) * len(cls)))] for t in range(n)]))
-        for t in range(n - 1):
-            c = cls[min(len(cls) - 1, int(t / max(1, n - 1) * len(cls)))]
-            wpx = max(1, int(round(width.get(c, 1.0) * PX / 10 * 1.4)))
-            draw.line([pts[t], pts[t + 1]], fill=colour, width=wpx, joint="curve")
-    return lines
-
-
-# --- navigation grid -------------------------------------------------------------
-
-def hex_nav(geo, cols, rows, water_f, sea_f):
-    """Per hex: land movement cost x10 (0 on water), river class and water kind. A hex is
-    water if the painted map shows water at its centre, so play matches the picture."""
-    biome = geo["biome"].ravel()
+def hex_nav(geo, cols, rows):
+    """Per hex, straight from the source world: land movement cost x10 (0 on water), river
+    class, water kind and biome."""
+    biome = geo["biome"].ravel().astype(np.int64)
     relief = geo["relief"].ravel()
     river = geo["river"].ravel()
+    sea = geo["sea"].ravel()
     move = {int(k): v["move"] for k, v in json.loads(LEGEND)["biome"].items()}
     n = rows * cols
     cost = np.zeros(n, dtype=np.uint8)
     water = np.zeros(n, dtype=np.uint8)
     riv = np.zeros(n, dtype=np.uint8)
-    h, w = water_f.shape
     for i in range(n):
-        q, r = i % cols, i // cols
-        x, y = hex_centre(q, r)
-        px, py = min(int(x * PX), w - 1), min(int(y * PX), h - 1)
-        if water_f[py, px] >= 0.5:
-            water[i] = 1 if sea_f[py, px] >= 0.5 else (3 if int(biome[i]) == 3 else 2)
+        b = int(biome[i])
+        if sea[i] or b in WATER_KIND:
+            water[i] = 1 if (sea[i] or b in (0, 1)) else WATER_KIND[b]
             continue
-        m = move.get(int(biome[i]))
-        if m is None:
-            m = 1.5  # painted as shore over a water hex: rough ground
-        cost[i] = max(1, min(255, int(round(m * RELIEF_COST.get(int(relief[i]), 1.0) * 10))) or 15)
+        m = move.get(b) or 1.5
+        cost[i] = max(1, min(255, int(round(m * RELIEF_COST.get(int(relief[i]), 1.0) * 10))))
         riv[i] = int(river[i])
-    return cost, riv, water
+    return cost, riv, water, biome.astype(np.uint8)
+
+
+def relief_raster(geo, wu, hu, cols, rows):
+    """Elevation in metres (sea floor below 0) on a raster of RELIEF_RES pixels per map
+    unit, smoothed: the game shades hills and sea depth from it."""
+    elev = geo["elevation"].ravel()
+    w, h = wu * RELIEF_RES, hu * RELIEF_RES
+    X, Y = np.meshgrid((np.arange(w) + 0.5) / RELIEF_RES, (np.arange(h) + 0.5) / RELIEF_RES)
+    idx = lookup(X, Y, cols, rows, warp=False)
+    e = np.where(idx >= 0, elev[np.maximum(idx, 0)], -3000.0).astype(np.float32)
+    e = ndimage.gaussian_filter(e, 0.9)
+    return np.clip(e + 10000.0, 0, 65535).astype(np.uint16), w, h
+
+
+def river_chains(geo, cols):
+    """Rivers of class 2 and up as chains of hexes, source to mouth. Each chain says how it
+    ends: in the sea, in a lake, in another river (with that river's hex), or on land."""
+    river = geo["river"].ravel()
+    down = geo["downstream"].ravel()
+    sea = geo["sea"].ravel()
+    lake = geo["lake"].ravel()
+    biome = geo["biome"].ravel()
+    sources = [i for i in range(river.size) if river[i] >= 2]
+    has_up = set(int(down[i]) for i in sources if down[i] >= 0)
+    starts = [i for i in sources if i not in has_up]
+    done = set()
+    out = []
+    for s in sorted(starts, key=lambda i: -int(river[i])):
+        chain = [s]
+        i = s
+        end = "land"
+        while True:
+            j = int(down[i])
+            if j < 0:
+                break
+            if sea[j] or int(biome[j]) in (0, 1):
+                chain.append(j)
+                end = "sea"
+                break
+            if lake[j] or int(biome[j]) in (2, 3):
+                chain.append(j)
+                end = "lake"
+                break
+            if j in done:
+                chain.append(j)
+                end = "river"
+                break
+            chain.append(j)
+            done.add(j)
+            i = j
+        done.add(s)
+        out.append({"hexes": chain, "classes": [int(max(2, river[k])) for k in chain], "ends": end})
+    return out
 
 
 LEGEND = "{}"
@@ -407,41 +302,28 @@ def main():
 
     wu = int(math.ceil((cols + 0.5) * SQUASH))
     hu = int(math.ceil(rows * ROW + 1))
-    print(f"map: {wu} x {hu} units, {wu * PX} x {hu * PX} px")
+    print(f"map: {wu} x {hu} units, {cols} x {rows} hexes")
 
-    rgb, water_f, sea_f = paint(geo, wu, hu, cols, rows)
-    rgb = shade(rgb, geo, wu, hu, cols, rows, water_f)
-    rgb = sea_and_coast(rgb, water_f, sea_f)
-    rgb = paper(rgb, wu * PX, hu * PX)
-    img = Image.fromarray((rgb * 255).astype(np.uint8))
-    draw_rivers(img, geo, cols)
-    img.save(out / "map.png", optimize=True)
-    print("painted map.png")
+    hcost, hriver, hwater, hbiome = hex_nav(geo, cols, rows)
+    relief, rw, rh = relief_raster(geo, wu, hu, cols, rows)
+    rivers = river_chains(geo, cols)
+    (out / "rivers.json").write_text(json.dumps({
+        "note": "rivers as chains of hex ids (r * cols + q), source to mouth, with the river class of each hex; ends: sea, lake, river (joins the river through its last hex) or land",
+        "rivers": rivers}), encoding="utf-8")
+    for old in list(out.glob("map*.png")) + list(out.glob("map*.png.import")):
+        old.unlink()  # the map is painted by the game now
 
-    # Settlements, moved onto dry land if the wandering coast put them in the water.
+    # Settlements: in their own hex, but not on its centre: a random spot inside it,
+    # the same every import. (The game offsets every other hex's centre the same way.)
     chosen = pick_settlements(sdata, civs)
-    land = water_f < 0.5
-    dist, (iy, ix) = ndimage.distance_transform_edt(~land, return_indices=True)
-    hcost, hriver, hwater = hex_nav(geo, cols, rows, water_f, sea_f)
-    # Not on the hex centre: a random spot inside the hex, the same every import.
-    # (The game offsets every other hex's centre the same way.)
     for s in chosen:
         rng = np.random.default_rng(int(s["id"]) * 7919 + 17)
         s["x"] += rng.uniform(-0.15, 0.15)
         s["y"] += rng.uniform(-0.2, 0.2)
-    for s in chosen:
-        px, py = int(s["x"] * PX), int(s["y"] * PX)
-        px, py = min(max(px, 0), wu * PX - 1), min(max(py, 0), hu * PX - 1)
-        if not land[py, px]:
-            ly, lx = int(iy[py, px]), int(ix[py, px])
-            # step a little further inland so the marker sits clear of the shore
-            s["x"], s["y"] = (lx + (lx - px) * 0.3) / PX, (ly + (ly - py) * 0.3) / PX
-        # the hex it stands in (same rounding as world.json), always dry land
-        hx = int(lookup(np.array([round(s["x"] * PX, 1) / PX]), np.array([round(s["y"] * PX, 1) / PX]), cols, rows, warp=False)[0])
-        s["hex"] = hx
-        if hx >= 0 and hcost[hx] == 0:
-            hcost[hx] = 10
-            hwater[hx] = 0
+        s["hex"] = int(s["r"]) * cols + int(s["q"])
+        if hcost[s["hex"]] == 0:  # a settlement always stands on land
+            hcost[s["hex"]] = 10
+            hwater[s["hex"]] = 0
 
     groups = terr["config"]["groups"]
     factions = [{"id": g, "name": v["name"], "colour": v["colour"]} for g, v in groups.items()]
@@ -471,8 +353,13 @@ def main():
     (out / "nav.json").write_text(json.dumps({
         "cols": cols, "rows": rows, "px_per_unit": PX, "squash": SQUASH, "row_height": ROW,
         "layout": "pointy-top hexes, odd-r offset; index = r * cols + q; centre of hex (q, r) at x = (q + 0.5 * (r & 1)) * squash * px_per_unit, y = r * row_height * px_per_unit, before the game's random offset",
+        "units": [wu, hu],
         "note": "cost: land movement cost x10, 0 on water. river: river class in the hex (2 river, 3 navigable, 4 great). water: 0 land, 1 sea, 2 lake, 3 salt lake.",
         "cost": base64.b64encode(hcost.tobytes()).decode(),
+        "biome": base64.b64encode(hbiome.tobytes()).decode(),
+        "biome_names": {k: v["name"] for k, v in json.loads(LEGEND)["biome"].items()},
+        "relief": {"res_per_unit": RELIEF_RES, "size": [rw, rh], "encoding": "uint16 little-endian, metres + 10000",
+                   "data": base64.b64encode(relief.astype("<u2").tobytes()).decode()},
         "river": base64.b64encode(hriver.tobytes()).decode(),
         "water": base64.b64encode(hwater.tobytes()).decode(),
     }), encoding="utf-8")
