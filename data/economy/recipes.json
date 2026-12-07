@@ -1,0 +1,280 @@
+{
+  "_doc": "Town workshops. A workshop turns inputs into output each day, up to rate x population/1000 units of output. variants are tried in order: the first whose inputs are in stock is used. A variant with no inputs stands for materials the map doesn't trade (clay, sand, mulberry, local flax) and yields less.",
+  "recipes": [
+    {
+      "id": "smithy",
+      "output": "tools",
+      "rate": 0.12,
+      "variants": [
+        {
+          "inputs": {
+            "iron": 0.5,
+            "charcoal": 0.3
+          },
+          "yield": 1.0
+        },
+        {
+          "inputs": {
+            "iron": 0.5,
+            "timber": 0.4
+          },
+          "yield": 0.9
+        }
+      ]
+    },
+    {
+      "id": "weaponsmith",
+      "output": "weapons",
+      "rate": 0.09,
+      "variants": [
+        {
+          "inputs": {
+            "iron": 1.5,
+            "charcoal": 0.6
+          },
+          "yield": 1.0
+        },
+        {
+          "inputs": {
+            "iron": 1.5,
+            "timber": 0.8
+          },
+          "yield": 0.9
+        },
+        {
+          "inputs": {
+            "copper": 1.5,
+            "tin": 0.25
+          },
+          "yield": 0.8
+        }
+      ]
+    },
+    {
+      "id": "armourer",
+      "output": "armour",
+      "rate": 0.054,
+      "variants": [
+        {
+          "inputs": {
+            "iron": 2.0,
+            "leather": 0.5
+          },
+          "yield": 1.0
+        },
+        {
+          "inputs": {
+            "copper": 2.0,
+            "tin": 0.35,
+            "leather": 0.5
+          },
+          "yield": 1.0
+        },
+        {
+          "inputs": {
+            "leather": 2.5
+          },
+          "yield": 0.5
+        }
+      ]
+    },
+    {
+      "id": "steelworks",
+      "output": "steel",
+      "rate": 0.06,
+      "variants": [
+        {
+          "inputs": {
+            "iron": 2.0,
+            "charcoal": 1.5
+          },
+          "yield": 1.0
+        }
+      ]
+    },
+    {
+      "id": "foundry",
+      "output": "bronzeware",
+      "rate": 0.16,
+      "variants": [
+        {
+          "inputs": {
+            "copper": 0.8,
+            "tin": 0.15
+          },
+          "yield": 1.0
+        },
+        {
+          "inputs": {
+            "copper": 1.0
+          },
+          "yield": 0.7
+        }
+      ]
+    },
+    {
+      "id": "potters",
+      "output": "pottery",
+      "rate": 0.6,
+      "variants": [
+        {
+          "inputs": {
+            "charcoal": 0.1
+          },
+          "yield": 1.0
+        },
+        {
+          "inputs": {
+            "timber": 0.12
+          },
+          "yield": 1.0
+        },
+        {
+          "inputs": {},
+          "yield": 0.4
+        }
+      ]
+    },
+    {
+      "id": "weavers",
+      "output": "cloth",
+      "rate": 0.4,
+      "variants": [
+        {
+          "inputs": {
+            "wool": 1.5
+          },
+          "yield": 1.0
+        },
+        {
+          "inputs": {},
+          "yield": 0.35
+        }
+      ]
+    },
+    {
+      "id": "tannery",
+      "output": "leather",
+      "rate": 0.2,
+      "variants": [
+        {
+          "inputs": {
+            "hides": 1.5,
+            "salt": 0.1
+          },
+          "yield": 1.0
+        },
+        {
+          "inputs": {
+            "hides": 1.5
+          },
+          "yield": 0.8
+        }
+      ]
+    },
+    {
+      "id": "carpet_looms",
+      "output": "carpets",
+      "rate": 0.04,
+      "variants": [
+        {
+          "inputs": {
+            "wool": 2.0,
+            "dye": 0.05
+          },
+          "yield": 1.0
+        },
+        {
+          "inputs": {
+            "wool": 2.0
+          },
+          "yield": 0.8
+        }
+      ]
+    },
+    {
+      "id": "perfumers",
+      "output": "perfume",
+      "rate": 0.072,
+      "variants": [
+        {
+          "inputs": {
+            "oil": 1.0,
+            "incense": 0.4
+          },
+          "yield": 1.0
+        },
+        {
+          "inputs": {
+            "oil": 1.5
+          },
+          "yield": 0.5
+        }
+      ]
+    },
+    {
+      "id": "goldsmiths",
+      "output": "jewellery",
+      "rate": 0.04,
+      "variants": [
+        {
+          "inputs": {
+            "gold": 0.5,
+            "gems": 0.3
+          },
+          "yield": 1.0
+        },
+        {
+          "inputs": {
+            "gold": 0.7
+          },
+          "yield": 0.8
+        },
+        {
+          "inputs": {
+            "silver": 1.2
+          },
+          "yield": 0.7
+        },
+        {
+          "inputs": {
+            "amber": 2.0
+          },
+          "yield": 0.5
+        }
+      ]
+    },
+    {
+      "id": "glassworks",
+      "output": "glass",
+      "rate": 0.04,
+      "variants": [
+        {
+          "inputs": {
+            "charcoal": 0.5
+          },
+          "yield": 1.0
+        },
+        {
+          "inputs": {
+            "timber": 0.6
+          },
+          "yield": 0.8
+        }
+      ]
+    },
+    {
+      "id": "brewery",
+      "output": "beer",
+      "rate": 0.96,
+      "variants": [
+        {
+          "inputs": {
+            "grain": 1.6
+          },
+          "yield": 1.0
+        }
+      ]
+    }
+  ]
+}

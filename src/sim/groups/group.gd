@@ -1,0 +1,118 @@
+class_name Group
+extends RefCounted
+## Anything that moves on the map: a caravan, a lord's warband, bandits, the player.
+##
+## A group belongs to a faction (a people) and, if it has one, a clan. It is "landed" when
+## that clan holds towns or castles; merchant houses, mercenaries and bandits are landless.
+## It carries named heroes, generic troops (unit id -> count), equipment items
+## (item id -> count) and trade goods (one float per good, see EconomyDB).
+
+const DEFAULT_SPEED := 16.0 # map units per day, fixed for now
+
+var id := 0
+var name := ""
+var kind := "party" # caravan, party, warband, bandits
+var faction := ""
+var clan := ""
+var landed := false
+var home := 0 # settlement id
+var heroes: Array[Hero] = []
+var troops := {} # unit id -> count
+var items := {} # item id -> count
+var cargo := PackedFloat32Array()
+var basis := PackedFloat32Array() # average price paid per unit of cargo
+var gold := 0.0
+var capacity := 300.0 # weight units
+var speed := DEFAULT_SPEED
+
+# movement
+var pos := Vector2.ZERO
+var path := PackedVector2Array()
+var at := -1 # market slot we're in, or -1 on the road
+var target := -1 # market slot we're heading to
+var plan := {} # what the AI meant to do there
+var wait := 0.0 # hours before it sets off
+
+# history, for the AI and for reports
+var visited: Array[int] = []
+var trips := 0
+var profit := 0.0
+var sent_home := 0.0
+
+
+func leader() -> Hero:
+	return heroes[0] if not heroes.is_empty() else null
+
+
+func troop_count() -> int:
+	var n := 0
+	for u in troops:
+		n += int(troops[u])
+	return n
+
+
+func add_troops(unit_id: String, n: int) -> void:
+	troops[unit_id] = int(troops.get(unit_id, 0)) + n
+
+
+func wages(units: UnitDB) -> float:
+	var w := 0.0
+	for u in troops:
+		w += units.wage(u) * int(troops[u])
+	return w
+
+
+func strength(units: UnitDB) -> float:
+	var s := 0.0
+	for u in troops:
+		s += units.strength(u) * int(troops[u])
+	return s + heroes.size() * 20.0
+
+
+func cargo_weight(db: EconomyDB) -> float:
+	var w := 0.0
+	for g in cargo.size():
+		w += cargo[g] * db.weight[g]
+	return w
+
+
+func cargo_value(db: EconomyDB) -> float:
+	var v := 0.0
+	for g in cargo.size():
+		v += cargo[g] * db.base_price[g]
+	return v
+
+
+func is_moving() -> bool:
+	return not path.is_empty()
+
+
+## Moves along the path at the group's fixed speed. Returns true on arrival.
+func advance(hours: float, px_per_unit: float) -> bool:
+	if path.is_empty():
+		return false
+	var step := speed * px_per_unit / 24.0 * hours
+	while step > 0.0 and not path.is_empty():
+		var next := path[0]
+		var d := pos.distance_to(next)
+		if d <= step:
+			pos = next
+			step -= d
+			path.remove_at(0)
+		else:
+			pos += (next - pos) / d * step
+			step = 0.0
+	return path.is_empty()
+
+
+## Best-known goods first, for tooltips.
+func top_cargo(db: EconomyDB, n: int) -> Array:
+	var list := []
+	for g in cargo.size():
+		if cargo[g] >= 1.0:
+			list.append([cargo[g] * db.base_price[g], g])
+	list.sort_custom(func(a, b): return a[0] > b[0])
+	var out := []
+	for i in mini(n, list.size()):
+		out.append([list[i][1], cargo[list[i][1]]])
+	return out

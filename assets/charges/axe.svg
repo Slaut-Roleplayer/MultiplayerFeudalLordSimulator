@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 100 100">
+  <!-- Example drop-in charge: a white silhouette, tinted by the game. Original art, CC0. -->
+  <rect x="44" y="6" width="10" height="90" rx="2" fill="#fff"/>
+  <path d="M53 16 C72 14 88 28 91 48 C87 62 73 70 53 66 Z" fill="#fff"/>
+  <path d="M45 24 L32 30 L45 38 Z" fill="#fff"/>
+</svg>

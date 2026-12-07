@@ -1,0 +1,207 @@
+{
+  "_doc": "What each people consumes, in units per day per 1000 people. food is the staple basket (people eat about 10 units a day per 1000). needs are everything else. Goods a people doesn't list are exotic to them: towns still buy luxuries in small amounts (exotic_luxury), villages don't. A brewery or winery is added to towns of peoples that drink. Villages brew and press their own drink, so beer and wine are bought by towns and castles only; villages also make some cloth and pottery at home.",
+  "common_needs": {
+    "salt": 0.08,
+    "cloth": 0.12,
+    "tools": 0.03,
+    "pottery": 0.1,
+    "timber": 0.1,
+    "leather": 0.03
+  },
+  "exotic_luxury": 0.002,
+  "town_extra": 1.6,
+  "cultures": {
+    "torc": {
+      "food": {
+        "grain": 5,
+        "livestock": 4,
+        "fish": 1
+      },
+      "needs": {
+        "beer": 0.35,
+        "wine": 0.06,
+        "horses": 0.02,
+        "weapons": 0.012,
+        "jewellery": 0.005,
+        "amber": 0.006,
+        "gold": 0.002,
+        "iron": 0.01
+      }
+    },
+    "reindeer": {
+      "food": {
+        "livestock": 7,
+        "fish": 3
+      },
+      "needs": {
+        "tools": 0.05,
+        "weapons": 0.008,
+        "furs": 0.02,
+        "salt": 0.15,
+        "iron": 0.01
+      }
+    },
+    "thalassoi": {
+      "food": {
+        "grain": 5,
+        "fish": 3.6,
+        "oil": 0.4,
+        "livestock": 1
+      },
+      "needs": {
+        "wine": 0.3,
+        "pottery": 0.15,
+        "bronzeware": 0.05,
+        "timber": 0.3,
+        "tar": 0.015,
+        "perfume": 0.01,
+        "dye": 0.01,
+        "jewellery": 0.01,
+        "incense": 0.01,
+        "armour": 0.004,
+        "copper": 0.05,
+        "tin": 0.01,
+        "marble": 0.02,
+        "silver": 0.01,
+        "amber": 0.005
+      }
+    },
+    "irami": {
+      "food": {
+        "grain": 7,
+        "livestock": 2,
+        "fish": 1
+      },
+      "needs": {
+        "beer": 0.3,
+        "wine": 0.2,
+        "glass": 0.01,
+        "carpets": 0.015,
+        "perfume": 0.015,
+        "incense": 0.03,
+        "gems": 0.0025,
+        "gold": 0.0025,
+        "horses": 0.03,
+        "armour": 0.008,
+        "weapons": 0.012,
+        "oil": 0.08,
+        "camels": 0.01,
+        "marble": 0.02,
+        "ivory": 0.005,
+        "silver": 0.01,
+        "furs": 0.005
+      }
+    },
+    "varangar": {
+      "food": {
+        "grain": 3,
+        "fish": 4,
+        "livestock": 3
+      },
+      "needs": {
+        "beer": 0.35,
+        "wine": 0.03,
+        "furs": 0.03,
+        "silver": 0.01,
+        "amber": 0.008,
+        "weapons": 0.016,
+        "armour": 0.008,
+        "tar": 0.015,
+        "timber": 0.3,
+        "iron": 0.01
+      }
+    },
+    "ulus": {
+      "food": {
+        "livestock": 9,
+        "grain": 1
+      },
+      "needs": {
+        "horses": 0.1,
+        "weapons": 0.016,
+        "armour": 0.004,
+        "gold": 0.005,
+        "silk": 0.01,
+        "tools": 0.03,
+        "wine": 0.02,
+        "iron": 0.01,
+        "furs": 0.02
+      }
+    },
+    "vagari": {
+      "food": {
+        "livestock": 8,
+        "grain": 2
+      },
+      "needs": {
+        "horses": 0.1,
+        "weapons": 0.02,
+        "armour": 0.006,
+        "gold": 0.0075,
+        "wine": 0.05,
+        "jewellery": 0.005,
+        "iron": 0.01
+      }
+    },
+    "tianxia": {
+      "food": {
+        "grain": 8,
+        "fish": 1,
+        "livestock": 1
+      },
+      "needs": {
+        "beer": 0.2,
+        "silk": 0.03,
+        "paper": 0.03,
+        "lacquerware": 0.02,
+        "bronzeware": 0.04,
+        "jade": 0.002,
+        "steel": 0.004,
+        "pottery": 0.15,
+        "weapons": 0.016,
+        "iron": 0.02,
+        "copper": 0.05,
+        "tin": 0.01,
+        "marble": 0.01,
+        "ivory": 0.01,
+        "furs": 0.01
+      }
+    },
+    "varnai": {
+      "food": {
+        "grain": 7,
+        "fish": 2,
+        "livestock": 1
+      },
+      "needs": {
+        "spices": 0.05,
+        "gems": 0.0025,
+        "ivory": 0.01,
+        "perfume": 0.01,
+        "steel": 0.004,
+        "elephants": 0.002,
+        "cloth": 0.25,
+        "pearls": 0.004,
+        "iron": 0.01,
+        "obsidian": 0.005
+      }
+    },
+    "ndari": {
+      "food": {
+        "grain": 6,
+        "livestock": 3,
+        "fish": 1
+      },
+      "needs": {
+        "beer": 0.3,
+        "tools": 0.08,
+        "copper": 0.02,
+        "gold": 0.0025,
+        "weapons": 0.012,
+        "ivory": 0.005,
+        "iron": 0.01,
+        "obsidian": 0.01
+      }
+    }
+  }
+}

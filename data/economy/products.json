@@ -1,0 +1,340 @@
+{
+  "_doc": "What each 'produces' entry of the source world means in the game. good + rate: direct production, units per day per 1000 people. workshop: the town runs that recipe. Entries not listed here (slaves, ships, tolls...) are not trade goods yet.",
+  "products": {
+    "horses": {
+      "good": "horses",
+      "rate": 0.15
+    },
+    "timber": {
+      "good": "timber",
+      "rate": 2.0
+    },
+    "furs": {
+      "good": "furs",
+      "rate": 0.3
+    },
+    "hides": {
+      "good": "hides",
+      "rate": 1.2
+    },
+    "ivory": {
+      "good": "ivory",
+      "rate": 0.05
+    },
+    "walrus ivory": {
+      "good": "ivory",
+      "rate": 0.05
+    },
+    "tortoiseshell": {
+      "good": "ivory",
+      "rate": 0.05
+    },
+    "smoked fish": {
+      "good": "fish",
+      "rate": 3.0
+    },
+    "dried fish": {
+      "good": "fish",
+      "rate": 3.0
+    },
+    "iron": {
+      "good": "iron",
+      "rate": 1.0
+    },
+    "copper": {
+      "good": "copper",
+      "rate": 1.0
+    },
+    "copper ingots": {
+      "good": "copper",
+      "rate": 1.2
+    },
+    "tin": {
+      "good": "tin",
+      "rate": 0.5
+    },
+    "salt": {
+      "good": "salt",
+      "rate": 4.0
+    },
+    "silver": {
+      "good": "silver",
+      "rate": 0.1
+    },
+    "gold": {
+      "good": "gold",
+      "rate": 0.3
+    },
+    "gems": {
+      "good": "gems",
+      "rate": 0.3
+    },
+    "jade": {
+      "good": "jade",
+      "rate": 0.3
+    },
+    "pearls": {
+      "good": "pearls",
+      "rate": 0.08
+    },
+    "amber": {
+      "good": "amber",
+      "rate": 0.25
+    },
+    "incense": {
+      "good": "incense",
+      "rate": 0.25
+    },
+    "purple": {
+      "good": "dye",
+      "rate": 0.08
+    },
+    "marble": {
+      "good": "marble",
+      "rate": 0.6
+    },
+    "obsidian": {
+      "good": "obsidian",
+      "rate": 0.6
+    },
+    "tar": {
+      "good": "tar",
+      "rate": 2.0
+    },
+    "charcoal": {
+      "good": "charcoal",
+      "rate": 6.0
+    },
+    "wool": {
+      "good": "wool",
+      "rate": 1.2
+    },
+    "felt": {
+      "good": "cloth",
+      "rate": 0.3
+    },
+    "reindeer": {
+      "good": "livestock",
+      "rate": 1.5
+    },
+    "cattle": {
+      "good": "livestock",
+      "rate": 1.5
+    },
+    "cheese": {
+      "good": "livestock",
+      "rate": 1.0
+    },
+    "camels": {
+      "good": "camels",
+      "rate": 0.1
+    },
+    "war elephants": {
+      "good": "elephants",
+      "rate": 0.01
+    },
+    "seal oil": {
+      "good": "oil",
+      "rate": 0.6
+    },
+    "olive oil": {
+      "good": "oil",
+      "rate": 1.5
+    },
+    "wine": {
+      "good": "wine",
+      "rate": 2.0
+    },
+    "silk": {
+      "good": "silk",
+      "rate": 0.15
+    },
+    "paper": {
+      "good": "paper",
+      "rate": 0.3
+    },
+    "lacquerware": {
+      "good": "lacquerware",
+      "rate": 0.12
+    },
+    "pepper and spices": {
+      "good": "spices",
+      "rate": 0.2
+    },
+    "cut gems": {
+      "workshop": "goldsmiths"
+    },
+    "gold torcs and brooches": {
+      "workshop": "goldsmiths"
+    },
+    "iron tools": {
+      "workshop": "smithy"
+    },
+    "ironwork": {
+      "workshop": "smithy"
+    },
+    "iron hoes and spears": {
+      "workshop": "smithy"
+    },
+    "mail and swords": {
+      "workshop": "weaponsmith"
+    },
+    "crossbows": {
+      "workshop": "weaponsmith"
+    },
+    "horn bows": {
+      "workshop": "weaponsmith"
+    },
+    "chariots": {
+      "workshop": "weaponsmith"
+    },
+    "bronze armour": {
+      "workshop": "armourer"
+    },
+    "cataphract armour": {
+      "workshop": "armourer"
+    },
+    "saddles and leather": {
+      "workshop": "tannery"
+    },
+    "crucible steel": {
+      "workshop": "steelworks"
+    },
+    "bronze vessels": {
+      "workshop": "foundry"
+    },
+    "enamelled bronze": {
+      "workshop": "foundry"
+    },
+    "painted pottery": {
+      "workshop": "potters"
+    },
+    "mud-brick and glazed tile": {
+      "workshop": "potters"
+    },
+    "woollen cloth": {
+      "workshop": "weavers"
+    },
+    "cotton cloth": {
+      "workshop": "weavers"
+    },
+    "dyed cloth": {
+      "workshop": "weavers"
+    },
+    "sailcloth": {
+      "workshop": "weavers"
+    },
+    "carpets": {
+      "workshop": "carpet_looms"
+    },
+    "perfumed oils": {
+      "workshop": "perfumers"
+    },
+    "perfume": {
+      "workshop": "perfumers"
+    },
+    "glass": {
+      "workshop": "glassworks"
+    }
+  },
+  "livelihood_food": {
+    "_doc": "Keywords in a settlement's livelihood -> share of its own food it grows as each staple.",
+    "farming": {
+      "grain": 1.0
+    },
+    "fields": {
+      "grain": 0.6
+    },
+    "slash-and-burn": {
+      "grain": 0.6
+    },
+    "gathering": {
+      "grain": 0.4
+    },
+    "herding": {
+      "livestock": 1.0
+    },
+    "herds": {
+      "livestock": 0.8
+    },
+    "yak": {
+      "livestock": 1.0
+    },
+    "reindeer": {
+      "livestock": 1.0
+    },
+    "swine": {
+      "livestock": 0.6
+    },
+    "hunting": {
+      "livestock": 0.4
+    },
+    "trapping": {
+      "livestock": 0.3
+    },
+    "fishing": {
+      "fish": 1.0
+    },
+    "sealing": {
+      "fish": 0.6
+    },
+    "date palms": {
+      "grain": 0.6,
+      "oil": 0.2
+    }
+  },
+  "food_status": {
+    "_doc": "Food grown as a share of what the settlement eats.",
+    "feeds itself": 1.08,
+    "sells grain": 1.6,
+    "imports food": 0.45
+  },
+  "livelihood_goods": {
+    "_doc": "By-products of a livelihood, units per day per 1000 people.",
+    "herding": {
+      "wool": 0.5,
+      "hides": 0.3,
+      "horses": 0.03
+    },
+    "herds": {
+      "wool": 0.3,
+      "hides": 0.2,
+      "horses": 0.02
+    },
+    "yak": {
+      "wool": 0.4,
+      "hides": 0.3
+    },
+    "reindeer": {
+      "hides": 0.4,
+      "furs": 0.05
+    },
+    "hunting": {
+      "hides": 0.3,
+      "furs": 0.04
+    },
+    "trapping": {
+      "furs": 0.15,
+      "hides": 0.2
+    },
+    "swine": {
+      "hides": 0.2
+    },
+    "charcoal burning": {
+      "charcoal": 1.2
+    },
+    "tar burning": {
+      "tar": 0.6
+    },
+    "sealing": {
+      "oil": 0.4,
+      "hides": 0.2
+    },
+    "date palms": {
+      "oil": 0.3
+    },
+    "irrigated": {
+      "grain": 1.0
+    }
+  }
+}

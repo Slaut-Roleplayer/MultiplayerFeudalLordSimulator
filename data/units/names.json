@@ -1,0 +1,15 @@
+{
+  "_doc": "Personal names per people, for generated characters. Invented in the style of each people.",
+  "names": {
+    "torc": {"m": ["Bran", "Cathal", "Drust", "Eoghan", "Fergus", "Gwion", "Idris", "Lorcan", "Madoc", "Niall", "Owain", "Rhun", "Talorc", "Ultan", "Cadoc", "Brennos"], "f": ["Aine", "Brigid", "Cerys", "Deirdre", "Enid", "Fionnuala", "Gwen", "Maeve", "Nia", "Rhian", "Sorcha", "Tegan"]},
+    "reindeer": {"m": ["Aslak", "Biret", "Joret", "Mikkal", "Nilla", "Ovllá", "Piera", "Sámmol", "Uvlla", "Ánde"], "f": ["Ánne", "Biehta", "Elle", "Gáijá", "Máret", "Risten", "Sárá", "Inga"]},
+    "thalassoi": {"m": ["Agathon", "Damon", "Eurymedon", "Glaukos", "Hipparchos", "Kleon", "Lykos", "Melanthios", "Nikias", "Phormion", "Sostratos", "Theron"], "f": ["Agariste", "Chryseis", "Eunike", "Kallisto", "Melitta", "Phaedra", "Theano", "Xanthe"]},
+    "irami": {"m": ["Adad-nirari", "Belshunu", "Enlil-bani", "Hammu", "Iddin-Sin", "Kurigal", "Marduk-zakir", "Nabu-ahhe", "Shalim", "Tukulti", "Ur-Ninurta", "Zimri"], "f": ["Amat-Ishtar", "Beltani", "Ennatum", "Ishara", "Ninsun", "Shala", "Tabni", "Zakutu"]},
+    "varangar": {"m": ["Arnbjorn", "Bersi", "Eyvind", "Gizur", "Hallvard", "Ketil", "Ormr", "Ragnvald", "Sigtrygg", "Thorvald", "Ulf", "Vemund"], "f": ["Asa", "Bergljot", "Gudrun", "Hallgerd", "Ingrid", "Ragnhild", "Sigrid", "Thora"]},
+    "ulus": {"m": ["Arslan", "Batu", "Chagan", "Dorji", "Ganbold", "Jebe", "Khasar", "Mönke", "Sübe", "Temür", "Toghril", "Yesü"], "f": ["Altani", "Borte", "Checheyigen", "Khulan", "Oghul", "Sorqan", "Tolun", "Yesui"]},
+    "vagari": {"m": ["Ardagast", "Balamir", "Dengiz", "Ellak", "Kurt", "Madyes", "Oktar", "Saurmag", "Skilur", "Tarqan", "Uldin", "Zabergan"], "f": ["Amage", "Erekan", "Kreka", "Opia", "Tomyris", "Zarina"]},
+    "tianxia": {"m": ["Bai Qi", "Chen Wu", "Deng Ai", "Gao Shun", "Han Xin", "Li Mu", "Meng Tian", "Sun Bin", "Wei Yan", "Xu Huang", "Yue Yi", "Zhou Tai"], "f": ["Ban Zhao", "Diao Ling", "Fu Hao", "Lü Xu", "Mei Lan", "Wang Rong", "Xi Shi", "Zhen Ji"]},
+    "varnai": {"m": ["Aditya", "Chera", "Elangovan", "Karikalan", "Maran", "Nedunj", "Pari", "Rajasinga", "Senguttuvan", "Tiru", "Vallal", "Vikrama"], "f": ["Avvai", "Kannagi", "Madhavi", "Nachchi", "Sembiyan", "Uma", "Valli", "Velli"]},
+    "ndari": {"m": ["Bwana", "Kasongo", "Dumisa", "Kabelo", "Lumbe", "Mbita", "Nkosi", "Ruga", "Sekou", "Tembo", "Wamba", "Zwide"], "f": ["Amara", "Chiku", "Imani", "Lindiwe", "Nandi", "Nomsa", "Thandi", "Zola"]}
+  }
+}

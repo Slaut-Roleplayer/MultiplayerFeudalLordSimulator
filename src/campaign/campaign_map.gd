@@ -1,0 +1,472 @@
+extends Node2D
+## The campaign map: the world, its settlements, your warband, and the clock.
+##
+## Controls: left click to travel (to a point or a settlement), right or middle drag
+## to pan, wheel to zoom, WASD/arrows to pan, Space to pause, 1/2/3 for speed.
+##
+## Command-line options (after "--"), for automated checks:
+##   --zoom=Z  --at=SETTLEMENT_ID  --goto=SETTLEMENT_ID  --hours=H  --screenshot=PATH
+
+const SPEEDS := [0.0, 6.0, 18.0, 48.0] # game hours per real second
+const SPEED_NAMES := ["Paused", "Normal", "Fast", "Fastest"]
+const MIN_ZOOM := 0.22
+const MAX_ZOOM := 3.0
+const BG := Color("1b1815")
+const PANEL := Color(0.16, 0.14, 0.12, 0.94)
+const TEXT := Color("efe3c8")
+const MUTED := Color("a99a80")
+const START_FACTION := "torc"
+const PLAYER_ARMS := "plain.sa.or.chevron.or.mullet.3.ar"
+
+var world: WorldData
+var sim: WorldSim
+var camera: Camera2D
+var layer: SettlementLayer
+var group_layer: GroupLayer
+var party: PartyToken
+var map_size := Vector2.ZERO
+var hours := 8.0 # day 1, 08:00
+var speed := 0
+var _last_speed := 1
+
+# HUD
+var date_label: Label
+var speed_buttons: Array[Button] = []
+var status_label: Label
+var info_panel: PanelContainer
+var info_title: Label
+var info_body: RichTextLabel
+
+
+func _ready() -> void:
+	RenderingServer.set_default_clear_color(Color("27485f"))
+	world = WorldData.load_default()
+
+	var tex: Texture2D = load(WorldData.MAP_TEXTURE)
+	var map := Sprite2D.new()
+	map.texture = tex
+	map.centered = false
+	add_child(map)
+	map_size = tex.get_size()
+
+	layer = SettlementLayer.new()
+	layer.world = world
+	add_child(layer)
+
+	sim = WorldSim.new()
+	sim.setup(world)
+	group_layer = GroupLayer.new()
+	group_layer.sim = sim
+	add_child(group_layer)
+
+	party = PartyToken.new()
+	party.world = world
+	party.arms = CoatOfArms.from_code(PLAYER_ARMS)
+	party.arrived.connect(_on_arrived)
+	add_child(party)
+
+	camera = Camera2D.new()
+	add_child(camera)
+	camera.make_current()
+
+	_build_hud()
+
+	var start := world.capital_of(START_FACTION)
+	party.position = start.get("pos", map_size * 0.5) + Vector2(14, 10)
+	camera.position = party.position
+	_set_zoom(0.55)
+	_set_speed(0)
+	_refresh_date()
+	status_label.text = "Near %s. Click anywhere to march." % start.get("name", "the coast")
+
+	await _run_cli()
+
+
+func _process(delta: float) -> void:
+	_keyboard_pan(delta)
+	if speed > 0:
+		var dh: float = delta * SPEEDS[speed]
+		hours += dh
+		party.advance(dh)
+		sim.advance(dh)
+		group_layer.queue_redraw()
+		if group_layer.hovered != null:
+			_show_group(group_layer.hovered)
+		_refresh_date()
+
+
+# --- Input -------------------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		match event.button_index:
+			MOUSE_BUTTON_WHEEL_UP:
+				_zoom_at(1.15, event.position)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				_zoom_at(1.0 / 1.15, event.position)
+			MOUSE_BUTTON_LEFT:
+				_travel_to(get_global_mouse_position())
+	elif event is InputEventMouseMotion:
+		if event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE):
+			camera.position -= event.relative / camera.zoom.x
+			_clamp_camera()
+		var g := group_layer.pick(get_global_mouse_position())
+		if g != group_layer.hovered:
+			group_layer.hovered = g
+			group_layer.queue_redraw()
+		if g != null:
+			layer.set_hovered({})
+			_show_group(g)
+		else:
+			var s := layer.pick(get_global_mouse_position())
+			layer.set_hovered(s)
+			_show_info(s if not s.is_empty() else layer.selected)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_SPACE:
+				_set_speed(0 if speed > 0 else _last_speed)
+			KEY_1:
+				_set_speed(1)
+			KEY_2:
+				_set_speed(2)
+			KEY_3:
+				_set_speed(3)
+			KEY_F:
+				camera.position = party.position
+
+
+func _keyboard_pan(delta: float) -> void:
+	var v := Vector2.ZERO
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		v.x -= 1
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		v.x += 1
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		v.y -= 1
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		v.y += 1
+	if v != Vector2.ZERO:
+		camera.position += v.normalized() * 700.0 * delta / camera.zoom.x
+		_clamp_camera()
+
+
+func _travel_to(point: Vector2) -> void:
+	var s := layer.pick(point)
+	var dest: Vector2 = s["pos"] if not s.is_empty() else point
+	if not party.go_to(dest, s):
+		status_label.text = "No way to get there over land."
+		return
+	layer.set_selected(s)
+	status_label.text = "Marching to %s." % (s["name"] if not s.is_empty() else "the marked spot")
+	if speed == 0:
+		_set_speed(_last_speed)
+
+
+func _on_arrived(target: Dictionary) -> void:
+	if target.is_empty():
+		status_label.text = "Arrived. The warband makes camp."
+	else:
+		status_label.text = "Arrived at %s." % target["name"]
+		layer.set_selected(target)
+		_show_info(target)
+	_set_speed(0)
+
+
+# --- Camera ------------------------------------------------------------------
+
+func _zoom_at(factor: float, screen_pos: Vector2) -> void:
+	var half := get_viewport_rect().size * 0.5
+	var before := camera.position + (screen_pos - half) / camera.zoom.x
+	_set_zoom(camera.zoom.x * factor)
+	var after := camera.position + (screen_pos - half) / camera.zoom.x
+	camera.position += before - after
+	_clamp_camera()
+
+
+func _set_zoom(z: float) -> void:
+	z = clampf(z, MIN_ZOOM, MAX_ZOOM)
+	camera.zoom = Vector2(z, z)
+	layer.zoom = z
+	party.zoom = z
+	group_layer.zoom = z
+	group_layer.queue_redraw()
+	_clamp_camera()
+
+
+func _clamp_camera() -> void:
+	camera.position = camera.position.clamp(Vector2.ZERO, map_size)
+
+
+# --- Time ----------------------------------------------------------------------
+
+func _set_speed(s: int) -> void:
+	speed = s
+	if s > 0:
+		_last_speed = s
+	for i in speed_buttons.size():
+		speed_buttons[i].button_pressed = i == s
+
+
+func _refresh_date() -> void:
+	var day := int(hours / 24.0) + 1
+	var h := int(hours) % 24
+	var season: String = ["Spring", "Summer", "Autumn", "Winter"][int((day - 1) / 21) % 4]
+	date_label.text = "%s, day %d   %02d:00" % [season, day, h]
+
+
+# --- HUD -----------------------------------------------------------------------
+
+func _build_hud() -> void:
+	var hud := CanvasLayer.new()
+	add_child(hud)
+
+	var top := PanelContainer.new()
+	top.add_theme_stylebox_override("panel", _box(PANEL, 0))
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	hud.add_child(top)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	top.add_child(row)
+	date_label = _label("", TEXT, 17)
+	date_label.custom_minimum_size.x = 210
+	row.add_child(date_label)
+	for i in SPEED_NAMES.size():
+		var b := Button.new()
+		b.text = SPEED_NAMES[i]
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(_set_speed.bind(i))
+		row.add_child(b)
+		speed_buttons.append(b)
+	status_label = _label("", MUTED, 14)
+	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(status_label)
+	row.add_child(_label("Click: travel   Right-drag: pan   Wheel: zoom   Space: pause   F: find party", MUTED, 13))
+
+	info_panel = PanelContainer.new()
+	info_panel.add_theme_stylebox_override("panel", _box(PANEL, 8))
+	info_panel.anchor_left = 1.0
+	info_panel.anchor_right = 1.0
+	info_panel.offset_left = -330
+	info_panel.offset_right = -14
+	info_panel.offset_top = 56
+	info_panel.visible = false
+	hud.add_child(info_panel)
+	var iv := VBoxContainer.new()
+	info_panel.add_child(iv)
+	info_title = _label("", TEXT, 22)
+	iv.add_child(info_title)
+	info_body = RichTextLabel.new()
+	info_body.bbcode_enabled = true
+	info_body.fit_content = true
+	info_body.scroll_active = false
+	info_body.custom_minimum_size = Vector2(300, 0)
+	info_body.add_theme_color_override("default_color", TEXT)
+	info_body.add_theme_font_size_override("normal_font_size", 14)
+	iv.add_child(info_body)
+
+	var legend := PanelContainer.new()
+	legend.add_theme_stylebox_override("panel", _box(PANEL, 8))
+	legend.anchor_top = 1.0
+	legend.anchor_bottom = 1.0
+	legend.offset_left = 14
+	legend.offset_bottom = -14
+	legend.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hud.add_child(legend)
+	var lv := VBoxContainer.new()
+	lv.add_theme_constant_override("separation", 3)
+	legend.add_child(lv)
+	lv.add_child(_label("Peoples", TEXT, 15))
+	for id in world.factions:
+		var f: Dictionary = world.factions[id]
+		var h := HBoxContainer.new()
+		var sw := ColorRect.new()
+		sw.color = f["colour"]
+		sw.custom_minimum_size = Vector2(14, 14)
+		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(sw)
+		h.add_child(_label(f["name"], TEXT, 13))
+		lv.add_child(h)
+
+
+func _show_info(s: Dictionary) -> void:
+	if s.is_empty():
+		info_panel.visible = false
+		return
+	info_panel.visible = true
+	info_title.text = s["name"]
+	var role: String = s["role"]
+	var kind := role.capitalize()
+	if s["source_kind"] == "camp":
+		kind = "Great camp" if role == "town" else ("Camp" if role == "castle" else "Camp (village)")
+	elif s["source_kind"] in ["port"]:
+		kind = "Port town"
+	elif s["source_kind"] in ["outpost"]:
+		kind = "Walled outpost"
+	elif s["source_kind"] == "mine":
+		kind = "Mine"
+	var col := world.faction_colour(s["faction"]).to_html(false)
+	var lines := PackedStringArray()
+	lines.append("[color=#a99a80]%s[/color]" % kind)
+	lines.append("[color=#%s]■[/color] %s  ·  %s (%s)" % [col, _esc(world.faction_name(s["faction"])), _esc(world.clan_name(s["clan"])), world.clan_kind(s["clan"])])
+	lines.append("Population %s" % _thousands(s["population"]))
+	if s["defences"] != "" and s["defences"] != "none":
+		lines.append("Defences: %s" % _esc(s["defences"]))
+	if s["note"] != "":
+		lines.append("[color=#a99a80][i]%s[/i][/color]" % _esc(s["note"]))
+	if role == "village":
+		var c: Dictionary = world.by_id.get(s["bound_to"], {})
+		if not c.is_empty():
+			lines.append("Bound to %s" % _esc(c["name"]))
+	else:
+		var names := PackedStringArray()
+		for vid in s["villages"]:
+			names.append(_esc(world.by_id[vid]["name"]))
+		lines.append("Villages: %s" % (", ".join(names) if not names.is_empty() else "none"))
+	lines.append_array(_market_lines(sim.market_of(s["id"])))
+	var dist := party.position.distance_to(s["pos"]) / world.cell_px
+	lines.append("[color=#a99a80]About %d km away[/color]" % int(dist * 8.0))
+	info_body.text = "\n".join(lines)
+
+
+## Prices: what is cheap here, what is wanted, what the workshops make.
+func _market_lines(m: Market) -> PackedStringArray:
+	var db := sim.db
+	var cheap := []
+	var dear := []
+	for g in db.count():
+		var k := m.price(g) / db.base_price[g]
+		if m.stock[g] >= 1.0 and k <= 0.85:
+			cheap.append([k, g])
+		if m.desired[g] > 0.01 and k >= 1.35:
+			dear.append([-k, g])
+	cheap.sort_custom(func(a, b): return a[0] < b[0])
+	dear.sort_custom(func(a, b): return a[0] < b[0])
+	var out := PackedStringArray()
+	out.append("")
+	out.append("[b]Market[/b]  ·  food needs met %d%%  ·  %s silver" % [int(m.food_filled * 100.0), _thousands(int(m.gold))])
+	if not cheap.is_empty():
+		out.append("[color=#9fd08a]Cheap:[/color] " + _goods_list(m, cheap))
+	if not dear.is_empty():
+		out.append("[color=#f0a04b]Wanted:[/color] " + _goods_list(m, dear))
+	if not m.workshops.is_empty():
+		var made := PackedStringArray()
+		for w in m.workshops:
+			made.append(db.good_name(db.recipes[w["recipe"]]["output"]))
+		out.append("Workshops make " + ", ".join(made))
+	return out
+
+
+func _goods_list(m: Market, list: Array) -> String:
+	var parts := PackedStringArray()
+	for i in mini(5, list.size()):
+		var g: int = list[i][1]
+		parts.append("%s %d" % [sim.db.good_name(g), int(round(m.price(g)))])
+	return ", ".join(parts)
+
+
+func _show_group(g: Group) -> void:
+	info_panel.visible = true
+	info_title.text = g.name
+	var db := sim.db
+	var lines := PackedStringArray()
+	var col := world.faction_colour(g.faction).to_html(false)
+	var owner := "Free traders" if g.clan == "" else "Caravan of %s" % _esc(world.clan_name(g.clan))
+	lines.append("[color=#%s]■[/color] %s  ·  %s%s" % [col, owner, _esc(world.faction_name(g.faction)), "" if g.landed else "  ·  landless"])
+	var boss := g.leader()
+	if boss != null:
+		lines.append("Led by %s, %d (trade %d; %s)" % [_esc(boss.name), boss.age, boss.skill("trade"), ", ".join(boss.traits)])
+	var troops := PackedStringArray()
+	for u in g.troops:
+		troops.append("%d %s" % [g.troops[u], sim.units.unit(u).get("name", u)])
+	lines.append("Guards: " + ", ".join(troops))
+	lines.append("Silver %s  ·  wages %d a day" % [_thousands(int(g.gold)), int(g.wages(sim.units))])
+	var cargo := PackedStringArray()
+	for c in g.top_cargo(db, 5):
+		cargo.append("%d %s" % [int(c[1]), db.good_name(c[0])])
+	lines.append("Carrying: " + (", ".join(cargo) if not cargo.is_empty() else "nothing"))
+	if g.target >= 0:
+		lines.append("Heading to %s (%s)" % [_esc(sim.markets[g.target].settlement["name"]), g.plan.get("why", "")])
+	lines.append("[color=#a99a80]%d trips, %s silver made trading[/color]" % [g.trips, _thousands(int(g.profit))])
+	info_body.text = "\n".join(lines)
+
+
+# --- helpers -----------------------------------------------------------------
+
+static func _esc(t: String) -> String:
+	return t.replace("[", "[lb]")
+
+
+static func _thousands(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return s + out
+
+
+func _box(c: Color, radius: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = c
+	sb.set_corner_radius_all(radius)
+	sb.set_content_margin_all(10)
+	return sb
+
+
+func _label(text: String, color: Color, size_px: int) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_font_size_override("font_size", size_px)
+	return l
+
+
+func _run_cli() -> void:
+	var args := {}
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--"):
+			var kv := a.substr(2).split("=", true, 1)
+			args[kv[0]] = kv[1] if kv.size() > 1 else ""
+	if args.has("at"):
+		var s: Dictionary = world.by_id.get(int(args["at"]), {})
+		if not s.is_empty():
+			party.position = s["pos"] + Vector2(14, 10)
+			camera.position = party.position
+	if args.has("zoom"):
+		_set_zoom(float(args["zoom"]))
+	if args.has("goto"):
+		var t: Dictionary = world.by_id.get(int(args["goto"]), {})
+		if not t.is_empty():
+			party.go_to(t["pos"], t)
+			layer.set_selected(t)
+			_show_info(t)
+	if args.has("days"):
+		sim.advance(float(args["days"]) * 24.0)
+		hours += float(args["days"]) * 24.0
+		group_layer.queue_redraw()
+		_refresh_date()
+	if args.has("show"):
+		var best: Group = null
+		for g in sim.groups:
+			if g.target >= 0 and (best == null or g.pos.distance_to(camera.position) < best.pos.distance_to(camera.position)):
+				best = g
+		if args["show"] == "caravan" and best != null:
+			group_layer.hovered = best
+			_show_group(best)
+		elif args["show"].is_valid_int():
+			var st: Dictionary = world.by_id.get(int(args["show"]), {})
+			if not st.is_empty():
+				layer.set_hovered(st)
+				_show_info(st)
+	if args.has("hours"):
+		party.advance(float(args["hours"]))
+		hours += float(args["hours"])
+		_refresh_date()
+	if args.has("screenshot"):
+		for i in 4:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(args["screenshot"])
+		get_tree().quit()
