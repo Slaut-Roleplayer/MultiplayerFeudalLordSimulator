@@ -254,7 +254,9 @@ func find_route(from: Vector2, to: Vector2, naval := false) -> Dictionary:
 					road_len += seg
 					road_cost_total += seg * road_cost(ids[i])
 			if not leg1["points"].is_empty() and not leg3["points"].is_empty():
-				via_road = _join([leg1, {"points": road_pts, "modes": _modes(road_pts.size(), MODE_ROAD), "cost": road_cost_total}, leg3])
+				# follow the road's smoothed line, as it is drawn
+				var curve := RoadNetwork.smooth(road_pts, 3)
+				via_road = _join([leg1, {"points": curve, "modes": _modes(curve.size(), MODE_ROAD), "cost": road_cost_total}, leg3])
 				var straight := from.distance_to(to)
 				if road_len >= straight * 0.6 and road_len <= straight * 1.6:
 					return via_road

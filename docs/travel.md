@@ -99,3 +99,13 @@ Ships run long voyages for thin margins for now; they need their own tuning.
 - Rivers are fordable everywhere, as asked; forbidding fords except at bridges means removing river hexes from the land graph once the network is in place.
 - A simulated day costs about 0.5 s of computing on the test machine, mostly route-finding on the hex graphs. At about 34 s per game day on Fastest, that is under 2% of the time.
 - Loading takes about 2 s (building the hex graphs).
+
+## Map drawing notes
+
+- Roads are drawn as smoothed curves from junction to junction (`RoadNetwork.polylines`), and
+  travellers on a road follow the same smoothed line, so what you see is the path taken.
+- A river that flows out of a lake starts inside that lake. A river that would leave a lake only to
+  come back into it, or whose spring sits on the shore of the water it ends in, starts where it
+  actually leaves the shore instead. Springs are drawn thinner.
+- Rivers have the same ink banks as coastlines (`river_ink.gdshader`), erased over water so the
+  ink runs on into the coastline at the mouth.

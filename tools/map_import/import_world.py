@@ -271,12 +271,40 @@ def river_chains(geo, cols):
                 best = n
         return best
 
+    def is_water(n):
+        return bool(sea[n] or lake[n] or int(biome[n]) in (0, 1, 2, 3))
+
+    # Which body of water each water hex belongs to (a river must not leave a lake only
+    # to flow back into the same lake).
+    body = np.full(river.size, -1, dtype=np.int64)
+    nb = 0
+    for i0 in range(river.size):
+        if body[i0] >= 0 or not is_water(i0):
+            continue
+        stack = [i0]
+        body[i0] = nb
+        while stack:
+            x = stack.pop()
+            for n in hex_neighbours(x, cols, rows):
+                if body[n] < 0 and is_water(n):
+                    body[n] = nb
+                    stack.append(n)
+        nb += 1
+
     for s in sorted(starts, key=lambda i: -int(river[i])):
         chain = [s]
         i = s
         end = "land"
+        # A river flowing out of a lake (between two lakes, say) starts in it.
+        start = "land"
+        up = [n for n in hex_neighbours(s, cols, rows) if is_water(n) and not sea[n] and int(biome[n]) not in (0, 1)]
+        if up:
+            chain.insert(0, up[0])
+            start = "lake"
         while True:
-            w = water_next_to(i) if len(chain) > 1 else -1
+            w = water_next_to(i) if len(chain) > (2 if start != "land" else 1) else -1
+            if w >= 0 and start != "land" and w == chain[0]:
+                w = -1  # don't flow straight back into the lake we came from
             if w >= 0:
                 chain.append(w)
                 end = "sea" if (sea[w] or int(biome[w]) in (0, 1)) else "lake"
@@ -300,7 +328,15 @@ def river_chains(geo, cols):
             done.add(j)
             i = j
         done.add(s)
-        out.append({"hexes": chain, "classes": [int(max(2, river[k])) for k in chain], "ends": end})
+        if start == "lake" and end in ("sea", "lake") and body[chain[0]] == body[chain[-1]]:
+            chain.pop(0)  # flows back into the lake it touched: it doesn't come from there
+            start = "land"
+        if end in ("sea", "lake") and start == "land":
+            # a source right on the shore of the water it will end in: start where it leaves
+            target = body[chain[-1]]
+            while len(chain) > 3 and any(body[n] == target for n in hex_neighbours(chain[0], cols, rows)):
+                chain.pop(0)
+        out.append({"hexes": chain, "classes": [int(max(2, river[k])) for k in chain], "starts": start, "ends": end})
     return out
 
 
@@ -337,7 +373,7 @@ def main():
         if hriver[i] >= 2 and i not in drawn:
             hriver[i] = 0
     (out / "rivers.json").write_text(json.dumps({
-        "note": "rivers as chains of hex ids (r * cols + q), source to mouth, with the river class of each hex; ends: sea, lake, river (joins the river through its last hex) or land",
+        "note": "rivers as chains of hex ids (r * cols + q), source to mouth, with the river class of each hex; starts: land, or the lake or sea it flows out of (its first hex); ends: sea, lake, river (joins the river through its last hex) or land",
         "rivers": rivers}), encoding="utf-8")
     for old in list(out.glob("map*.png")) + list(out.glob("map*.png.import")):
         old.unlink()  # the map is painted by the game now

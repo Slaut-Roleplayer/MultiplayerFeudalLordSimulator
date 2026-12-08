@@ -18,6 +18,7 @@ const SEA_SHALLOW := Color(0.30, 0.48, 0.58)
 const SEA_DEEP := Color(0.12, 0.25, 0.37)
 
 var world: WorldData
+var params := {} # shader parameters: the hex data and the map's look
 
 
 func setup(p_world: WorldData) -> void:
@@ -30,25 +31,32 @@ func setup(p_world: WorldData) -> void:
 	for y in world.relief_size.y:
 		for x in world.relief_size.x:
 			rel.set_pixel(x, y, Color((world.relief[y * world.relief_size.x + x] + 10000.0) / 20000.0, 0, 0))
-	var mat := ShaderMaterial.new()
-	mat.shader = load("res://src/campaign/hex_map.gdshader")
-	mat.set_shader_parameter("hexdata", ImageTexture.create_from_image(data))
-	mat.set_shader_parameter("relief", ImageTexture.create_from_image(rel))
-	mat.set_shader_parameter("grid", Vector2(hx.cols, hx.rows))
-	mat.set_shader_parameter("unit", hx.unit)
-	mat.set_shader_parameter("squash", hx.squash)
-	mat.set_shader_parameter("row_h", hx.row_h)
-	mat.set_shader_parameter("relief_px", Vector2(world.relief_size))
-	mat.set_shader_parameter("relief_res", world.relief_res)
+	params["hexdata"] = ImageTexture.create_from_image(data)
+	params["relief"] = ImageTexture.create_from_image(rel)
+	params["grid"] = Vector2(hx.cols, hx.rows)
+	params["unit"] = hx.unit
+	params["squash"] = hx.squash
+	params["row_h"] = hx.row_h
+	params["relief_px"] = Vector2(world.relief_size)
+	params["relief_res"] = world.relief_res
 	var pal := PackedVector3Array()
 	for c in PALETTE:
 		pal.append(Vector3(c.r, c.g, c.b))
-	mat.set_shader_parameter("palette", pal)
+	params["palette"] = pal
 	for k in [["lake_col", LAKE], ["salt_col", SALT], ["sea_shallow", SEA_SHALLOW], ["sea_deep", SEA_DEEP]]:
 		var c: Color = k[1]
-		mat.set_shader_parameter(k[0], Vector3(c.r, c.g, c.b))
-	material = mat
+		params[k[0]] = Vector3(c.r, c.g, c.b)
+	material = make_material("res://src/campaign/hex_map.gdshader")
 	queue_redraw()
+
+
+## A material for any shader that includes hex_common.gdshaderinc, with the map's data.
+func make_material(shader_path: String) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = load(shader_path)
+	for k in params:
+		mat.set_shader_parameter(k, params[k])
+	return mat
 
 
 func _draw() -> void:

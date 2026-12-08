@@ -24,6 +24,7 @@ var show_grid := false:
 		queue_redraw()
 var view_rect := Rect2() # visible part of the map, for the grid
 var _drawn_roads := -1
+var _lines: Array[PackedVector2Array] = []
 var _since := 0.0
 
 
@@ -31,6 +32,8 @@ func _process(delta: float) -> void:
 	# redraw when a road season added roads, and now and then while traffic is shown
 	_since += delta
 	if sim != null and (sim.roads_built != _drawn_roads or (show_traffic and _since > 1.0)):
+		if sim.roads_built != _drawn_roads or _lines.is_empty():
+			_lines = sim.world.roads.polylines()
 		_drawn_roads = sim.roads_built
 		_since = 0.0
 		queue_redraw()
@@ -46,10 +49,12 @@ func _draw() -> void:
 		_draw_traffic(k)
 	if show_grid and zoom >= 0.5:
 		_draw_grid(k)
-	for e in roads.edges:
-		draw_line(roads.node_pos(e.x), roads.node_pos(e.y), ROAD_EDGE, w + 1.6 * k, true)
-	for e in roads.edges:
-		draw_line(roads.node_pos(e.x), roads.node_pos(e.y), ROAD, w, true)
+	if _lines.is_empty() and roads.node_count() > 0:
+		_lines = roads.polylines()
+	for line in _lines:
+		draw_polyline(line, ROAD_EDGE, w + 1.6 * k, true)
+	for line in _lines:
+		draw_polyline(line, ROAD, w, true)
 	for e in roads.edges:
 		for id in [e.x, e.y]:
 			if roads.bridges.has(id):

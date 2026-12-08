@@ -51,7 +51,7 @@ func _ready() -> void:
 	map_size = world.map_size
 	var rivers := RiverLayer.new()
 	add_child(rivers)
-	rivers.setup(world)
+	rivers.setup(world, map)
 	river_layer = rivers
 
 	layer = SettlementLayer.new()
