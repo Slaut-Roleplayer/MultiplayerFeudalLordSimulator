@@ -85,6 +85,7 @@ func setup(p_world: WorldData, seed := 1500) -> void:
 	_mark_roads()
 	_spawn_caravans()
 	_spawn_ships()
+	_spawn_garrisons()
 
 
 # --- Calibration ------------------------------------------------------------
@@ -182,9 +183,7 @@ func _make_caravan(home: Market, clan: String, landed: bool) -> Group:
 	boss.clan = clan
 	c.heroes.append(boss)
 	c.name = "%s's caravan" % boss.name
-	c.add_troops("caravan_guard", rng.randi_range(5, 9))
-	c.add_troops("caravan_rider", rng.randi_range(1, 3))
-	c.add_troops(units.recruit_of(home.culture), rng.randi_range(2, 5))
+	c.add_all(units.raise(rng, home.culture, "caravan_guard", rng.randi_range(9, 15)))
 	c.items = {"iron_spear": 4, "round_shield": 4, "horse": 2}
 	c.cargo = db.zeros()
 	c.basis = db.zeros()
@@ -192,7 +191,7 @@ func _make_caravan(home: Market, clan: String, landed: bool) -> Group:
 	c.pos = home.pos
 	c.at = home.slot
 	c.wait = rng.randf_range(0.0, 24.0) # don't all leave at dawn
-	c.apply_skills(Group.DEFAULT_SPEED, Group.DEFAULT_CAPACITY)
+	c.apply_skills(Group.DEFAULT_SPEED, Group.DEFAULT_CAPACITY, units)
 	return c
 
 
@@ -210,13 +209,65 @@ func _spawn_ships() -> void:
 		c.naval = true
 		# a crew of sailors and a few marines, no outriders
 		c.troops = {}
-		c.add_troops(units.recruit_of(m.culture), rng.randi_range(4, 7))
-		c.add_troops("caravan_guard", rng.randi_range(2, 4))
+		c.add_all(units.raise(rng, m.culture, "crew", rng.randi_range(6, 11)))
 		c.items = {"iron_spear": 2, "round_shield": 2}
-		c.apply_skills(Group.BOAT_SPEED, BOAT_CAPACITY)
+		c.apply_skills(Group.BOAT_SPEED, BOAT_CAPACITY) # at sea, armour and horses don't set the pace
 		c.name = "%s's ship" % c.leader().name
 		c.pos = world.harbours[m.id]
 		groups.append(c)
+
+
+## Every settlement keeps soldiers at home: a garrison under a captain in towns and castles,
+## a militia of villagers in villages. Bigger and better walled places keep more.
+const DEFENCE_FACTOR := {"none": 0.6, "thorn hedges": 0.8, "thorn hedge and a ditch": 0.9, "wagon ring": 0.9,
+	"ditch and palisade": 1.0, "palisade and a guard house": 1.0, "palisaded compound": 1.0,
+	"walled caravanserai": 1.1, "walls of stone or brick": 1.3, "walled compound and a fort over the shafts": 1.2,
+	"fortress on high ground": 1.4, "stone walls and a citadel": 1.5}
+
+var garrisons := {} # settlement id -> Group
+
+
+func _spawn_garrisons() -> void:
+	for m in markets:
+		var s: Dictionary = m.settlement
+		var pop := float(s["population"])
+		var g := Group.new()
+		g.id = _new_id()
+		g.kind = "garrison"
+		g.faction = m.culture
+		g.clan = s.get("clan", "")
+		g.landed = true
+		g.home = m.id
+		g.pos = m.pos
+		g.at = m.slot
+		var k: float = DEFENCE_FACTOR.get(s.get("defences", "none"), 1.0)
+		match s["role"]:
+			"town":
+				g.add_all(units.raise(rng, m.culture, "garrison", clampi(int((30 + pop / 400.0) * k), 20, 400)))
+			"castle":
+				g.add_all(units.raise(rng, m.culture, "garrison", clampi(int((25 + pop / 150.0) * k), 15, 200)))
+			_:
+				g.add_all(units.raise(rng, m.culture, "militia", clampi(int(pop / 150.0 * k), 5, 60)))
+		if s["role"] != "village":
+			var captain := Hero.generate(rng, units, _new_id(), m.culture, "warrior")
+			captain.clan = g.clan
+			g.heroes.append(captain)
+			g.name = "Garrison of %s" % s["name"]
+		else:
+			g.name = "Militia of %s" % s["name"]
+		garrisons[m.id] = g
+
+
+## A day of drill: every soldier gains a little experience, more under a hero with Drill.
+const DRILL_XP := 0.5 # per man per day, without a drillmaster
+const DRILL_PER_LEVEL := 0.6 # more per man per day, per level of the best Drill in the group
+
+
+func drill(g: Group) -> void:
+	var best := 0
+	for h in g.heroes:
+		best = maxi(best, h.skill("drill"))
+	g.train(DRILL_XP + DRILL_PER_LEVEL * best, units)
 
 
 func _new_id() -> int:
@@ -412,7 +463,10 @@ func _carry(from: Market, to: Market, g: int, amt: float) -> void:
 
 
 func _wages() -> void:
+	for g in garrisons.values():
+		drill(g)
 	for c in groups:
+		drill(c)
 		c.gold -= c.wages(units)
 		if c.gold > CARAVAN_KEEP:
 			var send := (c.gold - CARAVAN_KEEP) * 0.5

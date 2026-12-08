@@ -6,7 +6,7 @@ extends Node2D
 ##
 ## Command-line options (after "--"), for automated checks:
 ##   --zoom=Z  --at=SETTLEMENT_ID  --goto=SETTLEMENT_ID  --hours=H  --screenshot=PATH
-##   --xp=N (give the player experience)  --sheet (open the character sheet)
+##   --xp=N (give the player experience)  --sheet (open the character sheet)  --party (the party screen)
 
 ## Game hours per real second: Normal about 96 s a day, Fast about 53 s, Fastest about 34 s.
 const SPEEDS := [0.0, 0.25, 0.45, 0.7]
@@ -29,6 +29,8 @@ var road_layer: RoadLayer
 var river_layer: RiverLayer
 var party: PartyToken
 var player: Hero
+var player_group: Group
+var party_panel: PartyPanel
 var sheet: CharacterSheet
 var map_size := Vector2.ZERO
 var hours := 8.0 # day 1, 08:00
@@ -80,11 +82,22 @@ func _ready() -> void:
 	player.culture = START_FACTION
 	player.faction = START_FACTION
 	player.gold = float(CharacterRules.get_shared().data["start"]["gold"])
+	player_group = Group.new()
+	player_group.id = 1
+	player_group.kind = "party"
+	player_group.name = "Your warband"
+	player_group.faction = START_FACTION
+	player_group.heroes.append(player)
+	player_group.gold = player.gold
+	var start_rng := RandomNumberGenerator.new()
+	start_rng.seed = 42
+	player_group.add_all(sim.units.raise(start_rng, START_FACTION, "peasants", 6))
 	party = PartyToken.new()
 	party.world = world
 	party.arms = CoatOfArms.from_code(PLAYER_ARMS)
 	party.arrived.connect(_on_arrived)
 	add_child(party)
+	_on_player_changed()
 
 	camera = Camera2D.new()
 	add_child(camera)
@@ -107,7 +120,10 @@ func _process(delta: float) -> void:
 	_keyboard_pan(delta)
 	if speed > 0:
 		var dh: float = delta * SPEEDS[speed]
+		var before := int(hours / 24.0)
 		hours += dh
+		if int(hours / 24.0) != before:
+			_player_day()
 		party.advance(dh)
 		sim.advance(dh)
 		group_layer.queue_redraw()
@@ -156,6 +172,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				camera.position = party.position
 			KEY_C:
 				_toggle_sheet()
+			KEY_P:
+				_toggle_party()
 			KEY_G:
 				road_layer.show_grid = not road_layer.show_grid
 				_update_view_rect()
@@ -289,7 +307,19 @@ func _build_hud() -> void:
 	cb.focus_mode = Control.FOCUS_NONE
 	cb.pressed.connect(_toggle_sheet)
 	row.add_child(cb)
-	row.add_child(_label("Click: travel   Right-drag: pan   Wheel: zoom   Space: pause   F: find party   C: character   T: traffic   G: hexes", MUTED, 13))
+	var pb := Button.new()
+	pb.text = "Party"
+	pb.focus_mode = Control.FOCUS_NONE
+	pb.pressed.connect(_toggle_party)
+	row.add_child(pb)
+	row.add_child(_label("Click: travel   Right-drag: pan   Wheel: zoom   Space: pause   F: find party   C: character   P: party   T: traffic   G: hexes", MUTED, 13))
+
+	party_panel = PartyPanel.new()
+	party_panel.visible = false
+	party_panel.set_anchors_preset(Control.PRESET_CENTER)
+	party_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	party_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	hud.add_child(party_panel)
 
 	sheet = CharacterSheet.new()
 	sheet.visible = false
@@ -368,6 +398,12 @@ func _show_info(s: Dictionary) -> void:
 	lines.append("Population %s" % _thousands(s["population"]))
 	if s["defences"] != "" and s["defences"] != "none":
 		lines.append("Defences: %s" % _esc(s["defences"]))
+	var gar: Group = sim.garrisons.get(s["id"])
+	if gar != null:
+		var who := "Militia" if role == "village" else "Garrison"
+		if gar.leader() != null:
+			who += " under %s" % _esc(gar.leader().name)
+		lines.append("%s: %d men — %s" % [who, gar.troop_count(), _esc(gar.describe_troops(sim.units, 3))])
 	if s["note"] != "":
 		lines.append("[color=#a99a80][i]%s[/i][/color]" % _esc(s["note"]))
 	if role == "village":
@@ -432,10 +468,7 @@ func _show_group(g: Group) -> void:
 	var boss := g.leader()
 	if boss != null:
 		lines.append("Led by %s, %d, level %d (trade %d, wayfinding %d; %s)" % [_esc(boss.name), boss.age, boss.level, boss.skill("trade"), boss.skill("wayfinding"), ", ".join(boss.traits)])
-	var troops := PackedStringArray()
-	for u in g.troops:
-		troops.append("%d %s" % [g.troops[u], sim.units.unit(u).get("name", u)])
-	lines.append(("Crew: " if g.naval else "Guards: ") + ", ".join(troops))
+	lines.append(("Crew: " if g.naval else "Guards: ") + g.describe_troops(sim.units))
 	lines.append("Travelling %s" % ["across country", "by road", "by water"][g.mode])
 	lines.append("Silver %s  ·  wages %d a day" % [_thousands(int(g.gold)), int(g.wages(sim.units))])
 	var cargo := PackedStringArray()
@@ -463,7 +496,24 @@ static func _thousands(n: int) -> String:
 	return s + out
 
 
+## Midnight for the player's band: wages are paid and the men drill.
+func _player_day() -> void:
+	player_group.gold -= player_group.wages(sim.units)
+	player.gold = player_group.gold
+	sim.drill(player_group)
+	if party_panel.visible:
+		party_panel.refresh()
+
+
+func _toggle_party() -> void:
+	party_panel.visible = not party_panel.visible
+	sheet.visible = false
+	if party_panel.visible:
+		party_panel.show_group(player_group, sim.units)
+
+
 func _toggle_sheet() -> void:
+	party_panel.visible = false
 	sheet.visible = not sheet.visible
 	if sheet.visible:
 		sheet.show_hero(player)
@@ -471,7 +521,8 @@ func _toggle_sheet() -> void:
 
 ## The player's skills that show on the map: wayfinding speeds the march.
 func _on_player_changed() -> void:
-	party.speed_factor = 1.0 + 0.03 * player.skill("wayfinding")
+	player_group.apply_skills(PartyToken.BASE_UNITS_PER_DAY, Group.DEFAULT_CAPACITY, sim.units)
+	party.speed_factor = player_group.speed / PartyToken.BASE_UNITS_PER_DAY
 	party.display_name = "%s's warband" % player.name
 
 
@@ -541,6 +592,11 @@ func _run_cli() -> void:
 		player.add_xp(int(args["xp"]))
 	if args.has("sheet"):
 		_toggle_sheet()
+	if args.has("days"):
+		for d in int(args["days"]):
+			_player_day()
+	if args.has("party"):
+		_toggle_party()
 	if args.has("screenshot"):
 		for i in 4:
 			await get_tree().process_frame

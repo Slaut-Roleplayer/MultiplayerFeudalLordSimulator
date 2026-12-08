@@ -186,15 +186,11 @@ static func generate(rng: RandomNumberGenerator, units: UnitDB, p_id: int, p_cul
 	for i in rng.randi_range(1, 2):
 		var t: String = pool.pop_at(rng.randi_range(0, pool.size() - 1))
 		h.traits.append(t)
-	# Gear: borrow the kit of a mid-tier soldier of their people.
-	var kit_unit := ""
-	for uid in units.by_culture.get(p_culture, []):
-		if int(units.units[uid]["tier"]) == 2:
-			kit_unit = uid
-			break
-	if kit_unit == "":
-		kit_unit = "caravan_guard"
-	for item_id in units.units[kit_unit]["gear"]:
+	# Gear: the kit of a seasoned soldier of their people, mounted and armoured to match.
+	var kit := UnitDB.make_key(p_culture, "melee", true, role in ["lord", "warrior"], role != "healer", "seasoned")
+	if not units.is_unit(kit):
+		kit = UnitDB.make_key("torc", "melee", true, false, true, "seasoned")
+	for item_id in units.gear(kit):
 		h.equipment[units.item(item_id).get("slot", "weapon")] = item_id
 	return h
 

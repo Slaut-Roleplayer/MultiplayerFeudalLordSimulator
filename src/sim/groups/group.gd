@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## A group belongs to a faction (a people) and, if it has one, a clan. It is "landed" when
 ## that clan holds towns or castles; merchant houses, mercenaries and bandits are landless.
-## It carries named heroes, generic troops (unit id -> count), equipment items
+## It carries named heroes, generic troops (unit key -> count, see UnitDB), equipment items
 ## (item id -> count) and trade goods (one float per good, see EconomyDB).
 
 const DEFAULT_SPEED := 20.0 # map units per day on open grassland
@@ -19,7 +19,8 @@ var clan := ""
 var landed := false
 var home := 0 # settlement id
 var heroes: Array[Hero] = []
-var troops := {} # unit id -> count
+var troops := {} # unit key -> count
+var troop_xp := {} # unit key -> experience banked by that stack towards promotions
 var items := {} # item id -> count
 var cargo := PackedFloat32Array()
 var basis := PackedFloat32Array() # average price paid per unit of cargo
@@ -64,10 +65,19 @@ func party_skill(s: String) -> int:
 	return 0
 
 
-## Speed and carrying capacity from the party's skills: call after heroes join or leave.
-func apply_skills(base_speed: float, base_capacity: float) -> void:
-	speed = base_speed * (1.0 + 0.03 * party_skill("wayfinding"))
+## Speed and carrying capacity from the party's skills and soldiers: call after heroes or
+## troops join or leave. A group marches at the pace of its slowest soldiers.
+func apply_skills(base_speed: float, base_capacity: float, units: UnitDB = null) -> void:
+	speed = base_speed * (1.0 + 0.03 * party_skill("wayfinding")) * (troop_speed(units) if units != null else 1.0)
 	capacity = base_capacity * (1.0 + 0.06 * party_skill("logistics"))
+
+
+func troop_speed(units: UnitDB) -> float:
+	var f := INF
+	for k in troops:
+		if int(troops[k]) > 0:
+			f = minf(f, units.speed_factor(k))
+	return 1.0 if f == INF else f
 
 
 ## How many men the party may count: the leader's limit, plus the other heroes.
@@ -82,8 +92,40 @@ func troop_count() -> int:
 	return n
 
 
-func add_troops(unit_id: String, n: int) -> void:
-	troops[unit_id] = int(troops.get(unit_id, 0)) + n
+func add_troops(key: String, n: int) -> void:
+	troops[key] = int(troops.get(key, 0)) + n
+	if int(troops[key]) <= 0:
+		troops.erase(key)
+		troop_xp.erase(key)
+
+
+func add_all(mix: Dictionary) -> void:
+	for k in mix:
+		add_troops(k, int(mix[k]))
+
+
+## Gives every soldier `per_man` experience; stacks promote men as their banked experience
+## covers the step to the next level. Returns how many men were promoted.
+func train(per_man: float, units: UnitDB) -> int:
+	var promoted := 0
+	for k in troops.keys():
+		var u := units.unit(k)
+		if u.is_empty():
+			continue
+		var n := int(troops.get(k, 0))
+		var step := units.xp_to_next(u["level"])
+		if n <= 0 or step == INF:
+			continue
+		var bank := float(troop_xp.get(k, 0.0)) + per_man * n
+		var up := mini(n, int(bank / step))
+		bank -= up * step
+		troop_xp[k] = bank
+		if up > 0:
+			var nk := units.promoted(k)
+			add_troops(k, -up)
+			add_troops(nk, up)
+			promoted += up
+	return promoted
 
 
 func wages(units: UnitDB) -> float:
@@ -98,6 +140,22 @@ func strength(units: UnitDB) -> float:
 	for u in troops:
 		s += units.strength(u) * int(troops[u])
 	return s + heroes.size() * 20.0
+
+
+## Soldiers by name, biggest stacks first: "12 novice Torc light spearmen, 3 ...".
+func describe_troops(units: UnitDB, most := 4) -> String:
+	var keys := troops.keys()
+	keys.sort_custom(func(a: String, b: String) -> bool: return int(troops[a]) > int(troops[b]))
+	var parts := PackedStringArray()
+	for i in mini(most, keys.size()):
+		var n := int(troops[keys[i]])
+		parts.append("%d %s" % [n, units.name(keys[i], n > 1)])
+	if keys.size() > most:
+		var rest := 0
+		for i in range(most, keys.size()):
+			rest += int(troops[keys[i]])
+		parts.append("%d others" % rest)
+	return ", ".join(parts)
 
 
 func cargo_weight(db: EconomyDB) -> float:

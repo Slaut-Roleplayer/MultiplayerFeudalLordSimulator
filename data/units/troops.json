@@ -1,0 +1,602 @@
+{
+ "_doc": "Generic soldiers are not a fixed list: a unit is a combination of culture, weapon (polearm, melee, ranged), shield or not, armour (light, heavy), mounted or not, and experience. Its name, stats, wage and gear all follow from that. See docs/units.md.",
+ "experience": [
+  {
+   "id": "novice",
+   "name": "novice",
+   "xp": 0,
+   "power": 1.0,
+   "hp": 0,
+   "wage": 1.0
+  },
+  {
+   "id": "trained",
+   "name": "trained",
+   "xp": 60,
+   "power": 1.25,
+   "hp": 5,
+   "wage": 1.5
+  },
+  {
+   "id": "seasoned",
+   "name": "seasoned",
+   "xp": 180,
+   "power": 1.55,
+   "hp": 10,
+   "wage": 2.2
+  },
+  {
+   "id": "veteran",
+   "name": "veteran",
+   "xp": 420,
+   "power": 1.9,
+   "hp": 15,
+   "wage": 3.2
+  },
+  {
+   "id": "elite",
+   "name": "elite",
+   "xp": 900,
+   "power": 2.3,
+   "hp": 20,
+   "wage": 4.5
+  }
+ ],
+ "base": {
+  "hp": 60,
+  "atk": 6,
+  "def": 4,
+  "wage": 1.0
+ },
+ "weapon": {
+  "polearm": {
+   "atk": 3,
+   "def": 1,
+   "_doc": "reach: counts double against mounted units in battle, later"
+  },
+  "melee": {
+   "atk": 4,
+   "def": 0
+  },
+  "ranged": {
+   "atk": 3,
+   "def": -1,
+   "_doc": "shoots before the lines meet"
+  }
+ },
+ "shield": {
+  "def": 3,
+  "wage": 1.05
+ },
+ "armour": {
+  "light": {
+   "def": 2,
+   "wage": 1.0,
+   "speed": 1.0
+  },
+  "heavy": {
+   "def": 7,
+   "wage": 1.7,
+   "speed": 0.93
+  }
+ },
+ "mounted": {
+  "power": 1.4,
+  "wage": 2.0,
+  "speed": 1.15
+ },
+ "nouns": {
+  "_doc": "What a unit is called by weapon, and weapon+shield; peoples may override.",
+  "polearm": "pikeman",
+  "polearm+shield": "spearman",
+  "melee": "two-hander",
+  "melee+shield": "swordsman",
+  "ranged": "archer",
+  "ranged+shield": "skirmisher"
+ },
+ "cultures": {
+  "torc": {
+   "adjective": "Torc",
+   "ranged": "sling",
+   "mount": "horse",
+   "can_mount": true,
+   "can_heavy": true,
+   "nouns": {
+    "ranged": "slinger",
+    "melee+shield": "swordsman",
+    "melee": "axeman"
+   },
+   "gear": {
+    "polearm": [
+     "hunting_spear",
+     "iron_spear"
+    ],
+    "melee": [
+     "axe",
+     "long_sword"
+    ],
+    "ranged": [
+     "sling",
+     "javelins"
+    ],
+    "shield": [
+     "wicker_shield",
+     "oval_shield"
+    ],
+    "light": [
+     "tunic",
+     "leather_jerkin"
+    ],
+    "heavy": [
+     "mail_shirt",
+     "mail_shirt"
+    ],
+    "helmet": "iron_helm",
+    "mount": [
+     "horse",
+     "chariot"
+    ],
+    "mounted_polearm": "lance"
+   },
+   "mounted_share": 0.0
+  },
+  "reindeer": {
+   "adjective": "Reindeer-clan",
+   "ranged": "bow",
+   "mount": "reindeer",
+   "can_mount": true,
+   "can_heavy": false,
+   "nouns": {
+    "ranged": "hunter",
+    "melee": "axeman",
+    "melee+shield": "axeman"
+   },
+   "gear": {
+    "polearm": [
+     "hunting_spear",
+     "hunting_spear"
+    ],
+    "melee": [
+     "knife",
+     "axe"
+    ],
+    "ranged": [
+     "self_bow",
+     "self_bow"
+    ],
+    "shield": [
+     "hide_shield",
+     "hide_shield"
+    ],
+    "light": [
+     "hides_furs",
+     "hides_furs"
+    ],
+    "heavy": [
+     "leather_jerkin",
+     "leather_jerkin"
+    ],
+    "helmet": "leather_cap",
+    "mount": [
+     "reindeer_sled",
+     "reindeer_sled"
+    ],
+    "mounted_polearm": "hunting_spear"
+   },
+   "mounted_share": 0.2
+  },
+  "thalassoi": {
+   "adjective": "Thalassian",
+   "ranged": "javelin",
+   "mount": "horse",
+   "can_mount": true,
+   "can_heavy": true,
+   "nouns": {
+    "polearm+shield": "hoplite",
+    "ranged": "javelineer",
+    "ranged+shield": "peltast",
+    "melee+shield": "swordsman"
+   },
+   "gear": {
+    "polearm": [
+     "bronze_spear",
+     "bronze_spear"
+    ],
+    "melee": [
+     "knife",
+     "kopis"
+    ],
+    "ranged": [
+     "javelins",
+     "javelins"
+    ],
+    "shield": [
+     "wicker_shield",
+     "hoplon"
+    ],
+    "light": [
+     "tunic",
+     "linen_cuirass"
+    ],
+    "heavy": [
+     "bronze_cuirass",
+     "bronze_cuirass"
+    ],
+    "helmet": "crested_helm",
+    "mount": [
+     "horse",
+     "horse"
+    ],
+    "mounted_polearm": "lance"
+   },
+   "mounted_share": 0.0
+  },
+  "irami": {
+   "adjective": "Irami",
+   "ranged": "bow",
+   "mount": "horse",
+   "can_mount": true,
+   "can_heavy": true,
+   "nouns": {
+    "ranged": "archer",
+    "melee+shield": "swordsman"
+   },
+   "gear": {
+    "polearm": [
+     "iron_spear",
+     "iron_spear"
+    ],
+    "melee": [
+     "axe",
+     "sickle_sword"
+    ],
+    "ranged": [
+     "self_bow",
+     "composite_bow"
+    ],
+    "shield": [
+     "wicker_shield",
+     "tower_shield"
+    ],
+    "light": [
+     "tunic",
+     "leather_jerkin"
+    ],
+    "heavy": [
+     "scale_coat",
+     "cataphract_mail"
+    ],
+    "helmet": "iron_helm",
+    "mount": [
+     "horse",
+     "barded_horse"
+    ],
+    "mounted_polearm": "lance"
+   },
+   "mounted_share": 0.0
+  },
+  "varangar": {
+   "adjective": "Varangar",
+   "ranged": "bow",
+   "mount": "horse",
+   "can_mount": true,
+   "can_heavy": true,
+   "nouns": {
+    "ranged": "bowman",
+    "melee": "axeman",
+    "melee+shield": "axeman"
+   },
+   "gear": {
+    "polearm": [
+     "iron_spear",
+     "iron_spear"
+    ],
+    "melee": [
+     "axe",
+     "dane_axe"
+    ],
+    "ranged": [
+     "self_bow",
+     "self_bow"
+    ],
+    "shield": [
+     "round_shield",
+     "round_shield"
+    ],
+    "light": [
+     "tunic",
+     "leather_jerkin"
+    ],
+    "heavy": [
+     "mail_shirt",
+     "mail_shirt"
+    ],
+    "helmet": "spangen_helm",
+    "mount": [
+     "horse",
+     "horse"
+    ],
+    "mounted_polearm": "lance"
+   },
+   "mounted_share": 0.0
+  },
+  "ulus": {
+   "adjective": "Ulus",
+   "ranged": "bow",
+   "mount": "pony",
+   "can_mount": true,
+   "can_heavy": true,
+   "nouns": {
+    "ranged": "archer",
+    "melee": "sabreman",
+    "melee+shield": "sabreman"
+   },
+   "gear": {
+    "polearm": [
+     "iron_spear",
+     "lance"
+    ],
+    "melee": [
+     "knife",
+     "sabre"
+    ],
+    "ranged": [
+     "self_bow",
+     "composite_bow"
+    ],
+    "shield": [
+     "round_shield",
+     "round_shield"
+    ],
+    "light": [
+     "felt_coat",
+     "leather_jerkin"
+    ],
+    "heavy": [
+     "scale_coat",
+     "scale_coat"
+    ],
+    "helmet": "iron_helm",
+    "mount": [
+     "pony",
+     "warhorse"
+    ],
+    "mounted_polearm": "lance"
+   },
+   "mounted_share": 0.85
+  },
+  "vagari": {
+   "adjective": "Vagari",
+   "ranged": "bow",
+   "mount": "pony",
+   "can_mount": true,
+   "can_heavy": true,
+   "nouns": {
+    "ranged": "archer",
+    "melee": "sabreman",
+    "melee+shield": "sabreman"
+   },
+   "gear": {
+    "polearm": [
+     "iron_spear",
+     "lance"
+    ],
+    "melee": [
+     "axe",
+     "sabre"
+    ],
+    "ranged": [
+     "self_bow",
+     "composite_bow"
+    ],
+    "shield": [
+     "round_shield",
+     "tower_shield"
+    ],
+    "light": [
+     "felt_coat",
+     "leather_jerkin"
+    ],
+    "heavy": [
+     "scale_coat",
+     "scale_coat"
+    ],
+    "helmet": "iron_helm",
+    "mount": [
+     "pony",
+     "warhorse"
+    ],
+    "mounted_polearm": "lance"
+   },
+   "mounted_share": 0.5
+  },
+  "tianxia": {
+   "adjective": "Tianxia",
+   "ranged": "crossbow",
+   "mount": "horse",
+   "can_mount": true,
+   "can_heavy": true,
+   "nouns": {
+    "polearm": "halberdier",
+    "ranged": "crossbowman",
+    "melee+shield": "swordsman"
+   },
+   "gear": {
+    "polearm": [
+     "iron_spear",
+     "halberd"
+    ],
+    "melee": [
+     "knife",
+     "jian"
+    ],
+    "ranged": [
+     "crossbow",
+     "crossbow"
+    ],
+    "shield": [
+     "wicker_shield",
+     "round_shield"
+    ],
+    "light": [
+     "tunic",
+     "leather_jerkin"
+    ],
+    "heavy": [
+     "lamellar",
+     "lamellar"
+    ],
+    "helmet": "iron_helm",
+    "mount": [
+     "horse",
+     "warhorse"
+    ],
+    "mounted_polearm": "halberd"
+   },
+   "mounted_share": 0.0
+  },
+  "varnai": {
+   "adjective": "Varnai",
+   "ranged": "bow",
+   "mount": "elephant",
+   "can_mount": true,
+   "can_heavy": true,
+   "nouns": {
+    "ranged": "bowman",
+    "melee+shield": "swordsman"
+   },
+   "gear": {
+    "polearm": [
+     "iron_spear",
+     "iron_spear"
+    ],
+    "melee": [
+     "knife",
+     "wootz_blade"
+    ],
+    "ranged": [
+     "self_bow",
+     "composite_bow"
+    ],
+    "shield": [
+     "wicker_shield",
+     "round_shield"
+    ],
+    "light": [
+     "tunic",
+     "tunic"
+    ],
+    "heavy": [
+     "scale_coat",
+     "scale_coat"
+    ],
+    "helmet": "iron_helm",
+    "mount": [
+     "horse",
+     "elephant"
+    ],
+    "mounted_polearm": "lance"
+   },
+   "mounted_share": 0.0
+  },
+  "ndari": {
+   "adjective": "Ndari",
+   "ranged": "bow",
+   "mount": "horse",
+   "can_mount": true,
+   "can_heavy": false,
+   "nouns": {
+    "ranged": "archer",
+    "melee": "clubman",
+    "melee+shield": "warrior"
+   },
+   "gear": {
+    "polearm": [
+     "stabbing_spear",
+     "stabbing_spear"
+    ],
+    "melee": [
+     "club",
+     "stabbing_spear"
+    ],
+    "ranged": [
+     "self_bow",
+     "poison_arrows"
+    ],
+    "shield": [
+     "hide_shield",
+     "tower_shield"
+    ],
+    "light": [
+     "tunic",
+     "tunic"
+    ],
+    "heavy": [
+     "leather_jerkin",
+     "leather_jerkin"
+    ],
+    "helmet": "leather_cap",
+    "mount": [
+     "horse",
+     "horse"
+    ],
+    "mounted_polearm": "lance"
+   },
+   "mounted_share": 0.0
+  }
+ },
+ "templates": {
+  "_doc": "Mixes used to raise groups: weights of unit loadouts (weapon/shield/armour/mount) at an experience level.",
+  "peasants": {
+   "xp": "novice",
+   "mix": {
+    "polearm/shield/light/foot": 3,
+    "melee/noshield/light/foot": 3,
+    "ranged/noshield/light/foot": 2
+   }
+  },
+  "militia": {
+   "xp": "novice",
+   "mix": {
+    "polearm/shield/light/foot": 5,
+    "ranged/noshield/light/foot": 3,
+    "melee/shield/light/foot": 2
+   }
+  },
+  "caravan_guard": {
+   "xp": "trained",
+   "mix": {
+    "polearm/shield/light/foot": 5,
+    "ranged/noshield/light/foot": 2,
+    "melee/shield/light/mounted": 2
+   }
+  },
+  "garrison": {
+   "xp": "trained",
+   "mix": {
+    "polearm/shield/light/foot": 4,
+    "polearm/shield/heavy/foot": 2,
+    "ranged/noshield/light/foot": 3,
+    "melee/shield/heavy/foot": 1
+   }
+  },
+  "crew": {
+   "xp": "trained",
+   "mix": {
+    "melee/shield/light/foot": 3,
+    "ranged/noshield/light/foot": 1
+   }
+  },
+  "warband": {
+   "xp": "seasoned",
+   "mix": {
+    "polearm/shield/light/foot": 3,
+    "melee/shield/heavy/foot": 2,
+    "ranged/noshield/light/foot": 2,
+    "polearm/shield/heavy/mounted": 1,
+    "ranged/noshield/light/mounted": 1
+   }
+  }
+ },
+ "_doc_mounted_share": "cultures[x].mounted_share: share of foot soldiers in a raised group that ride instead (steppe peoples)."
+}
