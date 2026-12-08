@@ -65,6 +65,24 @@ func refresh() -> void:
 				refresh()))
 		_body.add_child(flow2)
 
+	# prisoners, sold as slaves where they are wanted
+	if me.prisoner_count() > 0:
+		_body.add_child(label("Prisoners", TEXT, 18))
+		if mer.buys_slaves():
+			var h := HBoxContainer.new()
+			h.add_child(label("You have %d. The village buys them as slaves at about %d each.   " % [me.prisoner_count(), mer.slave_price()], TEXT, 14))
+			h.add_child(button("Sell 1", func() -> void:
+				mer.sell_prisoners(me, 1)
+				changed.emit()
+				refresh()))
+			h.add_child(button("Sell all", func() -> void:
+				mer.sell_prisoners(me, me.prisoner_count())
+				changed.emit()
+				refresh()))
+			_body.add_child(h)
+		else:
+			_body.add_child(label("Nobody here buys slaves; villages do.", MUTED, 14))
+
 	# goods
 	_body.add_child(label("Goods", TEXT, 18))
 	var grid := GridContainer.new()

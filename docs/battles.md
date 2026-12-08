@@ -78,3 +78,10 @@ When a battle is won, the beaten leave behind the equipment in their inventory (
 includes their dead men's), half their silver and half their cargo; everything if they are
 wiped out (`battle.json` "loot"). AI winners take what they can carry; the player gets the
 **spoils** screen and takes piece by piece or everything, cargo up to what the band can carry.
+
+## Prisoners
+
+The beaten side's men wounded in the battle can't get away. After a win, the spoils screen
+offers them as prisoners; you can keep 10, plus 5 per level of your Prisoner Keeping
+(`battle.json` "prisoners"). Their equipment stays behind with the rest of the spoils. AI
+winners don't take prisoners for now. Prisoners are listed on the party screen.

@@ -96,5 +96,10 @@
   "heal_per_day": 0.1,
   "rider_loses_horse": 0.2,
   "horse_loses_rank": 0.2
+ },
+ "prisoners": {
+  "_doc": "The beaten side's men wounded in the battle can't get away: the winner may take them prisoner, up to base_limit + per_level \u00d7 the leader's Prisoner Keeping. Prisoners can be sold as slaves in villages.",
+  "base_limit": 10,
+  "per_level": 5
  }
 }

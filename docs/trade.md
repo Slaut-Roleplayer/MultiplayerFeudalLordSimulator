@@ -28,6 +28,14 @@ The settlement's market sells the goods it has in stock and **buys only goods it
 workshops use**, at its current prices (the same ones caravans trade at). What you can carry
 is limited by your band's capacity.
 
+## Prisoners and slaves
+
+Villages buy prisoners as slaves (Market → Prisoners). Slaves are a good of the economy
+(`goods.json`, category labour): villages take in 0.2 a day per 1000 people, towns and castles
+none, and nobody produces them, so a village pays the most (twice the base price of 60) when
+it has none and less as it fills up. Players sell them only from their prisoners; they are not
+in the goods list. The economy test leaves them out of its price statistics.
+
 ## Horses
 
 The horse dealer's horses are the market's own herd (the "horses" good caravans trade): each

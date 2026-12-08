@@ -728,6 +728,7 @@ func _run_cli() -> void:
 		player_group.add_item(UnitDB.horse(1), 1)
 		player_group.add_item(UnitDB.horse(3), 1)
 		player_group.add_item(sim.units.shield(), 2)
+		player_group.prisoners = {"irami/spearman/shield/trained": 4, "irami/archer/noshield/novice": 2}
 	if args.has("meet") or args.has("fight"):
 		var near: Group = null
 		for g in sim.groups:

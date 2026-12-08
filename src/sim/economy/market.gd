@@ -11,7 +11,7 @@ const BUFFER_DAYS := 20.0
 ## Only part of what people make and use goes through the market: most food is eaten
 ## where it grows, most cloth is woven at home. These shares keep market volumes at a
 ## size caravans can actually move.
-const MARKET_SHARE := {"food": 0.06, "drink": 0.15, "material": 0.3, "craft": 0.4, "animal": 0.5, "luxury": 1.0}
+const MARKET_SHARE := {"food": 0.06, "drink": 0.15, "material": 0.3, "craft": 0.4, "animal": 0.5, "luxury": 1.0, "labour": 0.5}
 const WORKSHOP_SHARE := 0.35
 const GOLD_DAYS := 30.0
 const STOCK_CAP_DAYS := 40.0
@@ -104,6 +104,9 @@ func _setup_consumption() -> void:
 		if role == "village" and db.goods[g]["cat"] == "drink":
 			n = 0.0
 		consume[g] = n * extra * pop_k
+		# Villages take in labour (slaves); towns and castles don't.
+		if db.goods[g].has("village_demand"):
+			consume[g] = float(db.goods[g]["village_demand"]) * pop_k if role == "village" else 0.0
 		# Towns buy a little of every luxury, even foreign ones; villages don't.
 		if role == "town" and db.is_luxury[g] == 1 and needs[g] == 0.0:
 			consume[g] = db.exotic_luxury * pop_k

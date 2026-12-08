@@ -92,7 +92,7 @@ func setup(p_world: WorldData, seed := 1500) -> void:
 # --- Calibration ------------------------------------------------------------
 
 ## Supply over demand that calibration aims for, by kind of good.
-const TARGET := {"food": 1.1, "drink": 1.15, "material": 1.25, "craft": 1.2, "animal": 1.1, "luxury": 0.95}
+const TARGET := {"food": 1.1, "drink": 1.15, "material": 1.25, "craft": 1.2, "animal": 1.1, "luxury": 0.95, "labour": 1.0}
 
 ## Scales total production and workshop capacity so that, over the whole map, each good
 ## is made at about TARGET times what is used. Where things are made doesn't change, only
@@ -145,6 +145,8 @@ func calibrate() -> void:
 		m.recompute()
 		for g in db.count():
 			m.stock[g] = m.desired[g] * 0.8 + m.produce[g] * 6.0
+			if db.goods[g]["cat"] == "labour":
+				m.stock[g] = 0.0 # only what is sold there from prisoners
 		m.gold = m.income * 10.0
 
 
@@ -305,14 +307,17 @@ func finish_battle(a: Group, b: Group, report: Dictionary, with_player: bool) ->
 	var w: int = report["winner"]
 	if w >= 0:
 		var loser: Group = [a, b][1 - w]
-		report["loot"] = loot_of(loser, loser in destroyed or loser.troop_count() == 0)
+		var hurt: Array = report.get("wounded", [0, 0])
+		report["loot"] = loot_of(loser, loser in destroyed or loser.troop_count() == 0, int(hurt[1 - w]))
 		if not with_player:
-			take_loot([a, b][w], loser, report["loot"]) # AI winners take everything they can
+			var plunder: Dictionary = report["loot"].duplicate()
+			plunder.erase("prisoners") # AI winners leave the wounded where they lie, for now
+			take_loot([a, b][w], loser, plunder) # and take everything else they can
 	return report
 
 
 ## What can be taken from a beaten group: {"items": {id: n}, "silver": x, "cargo": {good: units}}.
-func loot_of(loser: Group, wiped: bool) -> Dictionary:
+func loot_of(loser: Group, wiped: bool, wounded_now := 0) -> Dictionary:
 	var r: Dictionary = Battle.rules()["loot"]
 	var items := {}
 	for id in loser.items:
@@ -324,13 +329,38 @@ func loot_of(loser: Group, wiped: bool) -> Dictionary:
 		var q := loser.cargo[gi] * (1.0 if wiped else float(r["cargo"]))
 		if q >= 1.0:
 			cargo[gi] = floorf(q)
-	return {"items": items, "silver": floorf(loser.gold * (1.0 if wiped else float(r["silver"]))), "cargo": cargo}
+	return {"items": items, "silver": floorf(loser.gold * (1.0 if wiped else float(r["silver"]))), "cargo": cargo,
+		"prisoners": _captives(loser, wounded_now)}
+
+
+## Of the beaten side's wounded, those wounded in this battle can't get away: unit key -> count.
+func _captives(loser: Group, n: int) -> Dictionary:
+	var out := {}
+	for k in loser.wounded:
+		var m := mini(n, int(loser.wounded[k]))
+		if m > 0:
+			out[k] = m
+			n -= m
+	return out
 
 
 ## Moves loot from the beaten to the winner: all of `take` that the winner has room for.
 ## `take` has the shape of loot_of(); returns what was actually taken.
 func take_loot(winner: Group, loser: Group, take: Dictionary) -> Dictionary:
-	var got := {"items": {}, "silver": 0.0, "cargo": {}}
+	var got := {"items": {}, "silver": 0.0, "cargo": {}, "prisoners": {}}
+	# prisoners first: their equipment stays behind in the beaten side's inventory
+	var cells := winner.prisoner_limit() - winner.prisoner_count()
+	for k in take.get("prisoners", {}):
+		var n := mini(mini(int(take["prisoners"][k]), int(loser.wounded.get(k, 0))), cells)
+		if n <= 0:
+			continue
+		loser.wounded[k] = int(loser.wounded[k]) - n
+		if int(loser.wounded[k]) <= 0:
+			loser.wounded.erase(k)
+		loser.remove_men(units, k, n)
+		winner.prisoners[k] = int(winner.prisoners.get(k, 0)) + n
+		got["prisoners"][k] = n
+		cells -= n
 	for id in take.get("items", {}):
 		var n := mini(int(take["items"][id]), int(loser.items.get(id, 0)))
 		if n > 0:

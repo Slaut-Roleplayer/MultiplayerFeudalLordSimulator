@@ -132,7 +132,7 @@ func _spread(sim: WorldSim) -> float:
 	var n := 0
 	for m in sim.markets:
 		for g in sim.db.count():
-			if m.ref[g] > 0.01:
+			if m.ref[g] > 0.01 and sim.db.goods[g]["cat"] != "labour": # slaves: supplied only by players
 				t += absf(m.price(g) / sim.db.base_price[g] - 1.0)
 				n += 1
 	return t / maxi(1, n)
@@ -144,6 +144,8 @@ func _band(sim: WorldSim) -> Array:
 	var n := 0
 	for m in sim.markets:
 		for g in sim.db.count():
+			if sim.db.goods[g]["cat"] == "labour":
+				continue # slaves: nobody produces them, only players sell them
 			if m.ref[g] <= 0.01:
 				continue
 			var k := m.price(g) / sim.db.base_price[g]

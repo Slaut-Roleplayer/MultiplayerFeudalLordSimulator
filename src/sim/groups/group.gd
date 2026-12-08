@@ -24,6 +24,7 @@ var heroes: Array[Hero] = []
 var troops := {} # unit key -> count
 var troop_xp := {} # unit key -> experience banked by that stack towards promotions
 var wounded := {} # unit key -> how many of that stack are wounded (counted in troops, don't fight)
+var prisoners := {} # unit key -> count: enemies taken captive
 var gear := {} # unit key -> {item id: count}: what that stack holds and uses
 var items := {} # item id -> count: the spare inventory
 var cargo := PackedFloat32Array()
@@ -116,6 +117,19 @@ func fit_count() -> int:
 	for k in troops:
 		n += fit(k)
 	return n
+
+
+func prisoner_count() -> int:
+	var n := 0
+	for k in prisoners:
+		n += int(prisoners[k])
+	return n
+
+
+## How many prisoners the band can keep: a base, more with the leader's Prisoner Keeping.
+func prisoner_limit() -> int:
+	var r: Dictionary = Battle.rules()["prisoners"]
+	return int(r["base_limit"]) + int(r["per_level"]) * party_skill("prisoners")
 
 
 func wounded_count() -> int:

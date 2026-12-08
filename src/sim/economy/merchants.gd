@@ -180,11 +180,43 @@ func buy_item(g: Group, id: String) -> bool:
 ## Horses are not sold as goods to players: the horse dealer sells them one by one, out of the
 ## same herd the caravans trade.
 func sells_good(gi: int) -> bool:
-	return market.stock[gi] >= 1.0 and gi != _horses()
+	return market.stock[gi] >= 1.0 and gi != _horses() and gi != _slaves()
 
 
 func buys_good(gi: int) -> bool:
-	return market.desired[gi] > 0.0 and gi != _horses()
+	return market.desired[gi] > 0.0 and gi != _horses() and gi != _slaves()
+
+
+func _slaves() -> int:
+	return market.db.index["slaves"]
+
+
+## Does this market take prisoners, as slaves? (Villages do.)
+func buys_slaves() -> bool:
+	return market.desired[_slaves()] > 0.0
+
+
+func slave_price() -> float:
+	return roundf(market.price(_slaves()))
+
+
+## Sells up to `n` of the group's prisoners as slaves, at the market's price, as its silver
+## allows. Returns how many were sold.
+func sell_prisoners(g: Group, n: int) -> int:
+	if not buys_slaves():
+		return 0
+	var sold := 0
+	for k in g.prisoners.keys():
+		while sold < n and int(g.prisoners.get(k, 0)) > 0:
+			var r := market.buy_from_trader(_slaves(), 1.0, 0.0)
+			if r[0] < 1.0:
+				return sold
+			g.gold += r[1]
+			g.prisoners[k] = int(g.prisoners[k]) - 1
+			if int(g.prisoners[k]) <= 0:
+				g.prisoners.erase(k)
+			sold += 1
+	return sold
 
 
 ## The group buys `qty` of a good, as far as its silver and room allow. Returns units bought.

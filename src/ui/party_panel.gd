@@ -143,6 +143,16 @@ func refresh() -> void:
 			acts.add_child(_button("+ horse", func() -> void: group.give_horses(units, k, 1), spare_horse))
 		grid.add_child(acts)
 
+	if not group.prisoners.is_empty():
+		_body.add_child(_label("Prisoners (%d of %d)" % [group.prisoner_count(), group.prisoner_limit()], TEXT, 17))
+		var pr := PackedStringArray()
+		for k in group.prisoners:
+			var pn := int(group.prisoners[k])
+			pr.append("%d %s" % [pn, units.name(k, pn > 1)])
+		var pl := _label(", ".join(pr), MUTED, 14)
+		pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_body.add_child(pl)
+
 	_body.add_child(_label("Inventory", TEXT, 17))
 	if spare.is_empty():
 		_body.add_child(_label("Nothing spare: everything is in use.", MUTED, 14))
