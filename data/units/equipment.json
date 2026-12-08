@@ -1,0 +1,252 @@
+{
+ "_doc": "Weapons and armour. Each piece is a kind, a form (flavour), a material tier (5) and a quality (4). Power is material power + quality power; price is material price \u00d7 quality multiplier. An item is written kind/form/material/quality, e.g. polearm/spear/2/1 = a standard bronze spear. See docs/units.md.",
+ "qualities": [
+  {
+   "id": "crude",
+   "name": "crude",
+   "power": 0,
+   "price": 0.5
+  },
+  {
+   "id": "standard",
+   "name": "standard",
+   "power": 1,
+   "price": 1.0
+  },
+  {
+   "id": "good",
+   "name": "good",
+   "power": 2,
+   "price": 2.2
+  },
+  {
+   "id": "exceptional",
+   "name": "exceptional",
+   "power": 4,
+   "price": 6.0
+  }
+ ],
+ "kinds": {
+  "melee": {
+   "slot": "weapon",
+   "materials": [
+    {
+     "name": "stone",
+     "power": 3,
+     "price": 6
+    },
+    {
+     "name": "copper",
+     "power": 5,
+     "price": 20
+    },
+    {
+     "name": "bronze",
+     "power": 7,
+     "price": 45
+    },
+    {
+     "name": "iron",
+     "power": 9,
+     "price": 80
+    },
+    {
+     "name": "steel",
+     "power": 11,
+     "price": 180
+    }
+   ],
+   "forms": {
+    "sword": {
+     "noun": "swordsman",
+     "first": "club"
+    },
+    "axe": {
+     "noun": "axeman"
+    },
+    "mace": {
+     "noun": "maceman",
+     "first": "club"
+    },
+    "sabre": {
+     "noun": "sabreman",
+     "first": "club"
+    },
+    "sickle-sword": {
+     "noun": "swordsman",
+     "first": "club"
+    },
+    "knife": {
+     "noun": "knifeman"
+    },
+    "club": {
+     "noun": "clubman"
+    }
+   }
+  },
+  "polearm": {
+   "slot": "weapon",
+   "materials": [
+    {
+     "name": "bone-tipped",
+     "power": 3,
+     "price": 5
+    },
+    {
+     "name": "copper",
+     "power": 5,
+     "price": 16
+    },
+    {
+     "name": "bronze",
+     "power": 7,
+     "price": 36
+    },
+    {
+     "name": "iron",
+     "power": 9,
+     "price": 65
+    },
+    {
+     "name": "steel",
+     "power": 11,
+     "price": 150
+    }
+   ],
+   "forms": {
+    "spear": {
+     "noun": "spearman"
+    },
+    "pike": {
+     "noun": "pikeman"
+    },
+    "halberd": {
+     "noun": "halberdier",
+     "first": "spear"
+    },
+    "lance": {
+     "noun": "lancer"
+    }
+   }
+  },
+  "ranged": {
+   "slot": "ranged",
+   "materials": [
+    {
+     "name": "flint-tipped",
+     "power": 3,
+     "price": 8
+    },
+    {
+     "name": "copper-tipped",
+     "power": 5,
+     "price": 22
+    },
+    {
+     "name": "bronze-tipped",
+     "power": 7,
+     "price": 45
+    },
+    {
+     "name": "iron-tipped",
+     "power": 9,
+     "price": 80
+    },
+    {
+     "name": "steel-tipped",
+     "power": 11,
+     "price": 170
+    }
+   ],
+   "forms": {
+    "bow": {
+     "noun": "archer"
+    },
+    "sling": {
+     "noun": "slinger",
+     "materials": [
+      "river-stone",
+      "clay-shot",
+      "bronze-shot",
+      "lead-shot",
+      "lead-shot"
+     ]
+    },
+    "javelins": {
+     "noun": "javelineer"
+    },
+    "crossbow": {
+     "noun": "crossbowman"
+    }
+   }
+  },
+  "light": {
+   "slot": "armour",
+   "_doc": "Light armour: little weight, no slowing down.",
+   "materials": [
+    {
+     "name": "hide coat",
+     "power": 1,
+     "price": 8
+    },
+    {
+     "name": "quilted linen",
+     "power": 2,
+     "price": 25
+    },
+    {
+     "name": "hardened leather",
+     "power": 3,
+     "price": 55
+    },
+    {
+     "name": "bronze-studded leather",
+     "power": 4,
+     "price": 110
+    },
+    {
+     "name": "iron-scaled leather",
+     "power": 5,
+     "price": 220
+    }
+   ],
+   "forms": {
+    "armour": {}
+   }
+  },
+  "heavy": {
+   "slot": "armour",
+   "_doc": "Heavy armour, with a helmet: much better protection, slower on the map, more upkeep.",
+   "materials": [
+    {
+     "name": "rawhide lamellar",
+     "power": 3,
+     "price": 40
+    },
+    {
+     "name": "copper scale",
+     "power": 5,
+     "price": 110
+    },
+    {
+     "name": "bronze plate",
+     "power": 7,
+     "price": 230
+    },
+    {
+     "name": "iron mail",
+     "power": 9,
+     "price": 420
+    },
+    {
+     "name": "steel lamellar",
+     "power": 11,
+     "price": 850
+    }
+   ],
+   "forms": {
+    "armour": {}
+   }
+  }
+ }
+}

@@ -184,7 +184,7 @@ func _make_caravan(home: Market, clan: String, landed: bool) -> Group:
 	c.heroes.append(boss)
 	c.name = "%s's caravan" % boss.name
 	c.add_all(units.raise(rng, home.culture, "caravan_guard", rng.randi_range(9, 15)))
-	c.items = {"iron_spear": 4, "round_shield": 4, "horse": 2}
+	c.items = {UnitDB.item_key("polearm", "spear", 3, 1): 4, "round_shield": 4, "horse": 2} # spares
 	c.cargo = db.zeros()
 	c.basis = db.zeros()
 	c.gold = CARAVAN_GOLD
@@ -210,7 +210,7 @@ func _spawn_ships() -> void:
 		# a crew of sailors and a few marines, no outriders
 		c.troops = {}
 		c.add_all(units.raise(rng, m.culture, "crew", rng.randi_range(6, 11)))
-		c.items = {"iron_spear": 2, "round_shield": 2}
+		c.items = {UnitDB.item_key("polearm", "spear", 3, 1): 2, "round_shield": 2}
 		c.apply_skills(Group.BOAT_SPEED, BOAT_CAPACITY) # at sea, armour and horses don't set the pace
 		c.name = "%s's ship" % c.leader().name
 		c.pos = world.harbours[m.id]

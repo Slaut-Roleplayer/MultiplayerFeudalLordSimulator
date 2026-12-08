@@ -142,21 +142,28 @@ func strength(units: UnitDB) -> float:
 	return s + heroes.size() * 20.0
 
 
-## Soldiers by name, biggest stacks first: "12 novice Torc light spearmen, 3 ...".
+## Soldiers by name, biggest first: "12 novice Torc light spearmen, 3 ...". Stacks that
+## differ only in gear count together.
 func describe_troops(units: UnitDB, most := 4) -> String:
-	var keys := troops.keys()
-	keys.sort_custom(func(a: String, b: String) -> bool: return int(troops[a]) > int(troops[b]))
+	var by_name := {}
+	for k in troops:
+		var nm := units.name(k)
+		by_name[nm] = int(by_name.get(nm, 0)) + int(troops[k])
+	var names := by_name.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return by_name[a] > by_name[b])
+	var plural := {}
+	for k in troops:
+		plural[units.name(k)] = units.name(k, true)
 	var parts := PackedStringArray()
-	for i in mini(most, keys.size()):
-		var n := int(troops[keys[i]])
-		parts.append("%d %s" % [n, units.name(keys[i], n > 1)])
-	if keys.size() > most:
+	for i in mini(most, names.size()):
+		var n: int = by_name[names[i]]
+		parts.append("%d %s" % [n, plural[names[i]] if n > 1 else names[i]])
+	if names.size() > most:
 		var rest := 0
-		for i in range(most, keys.size()):
-			rest += int(troops[keys[i]])
+		for i in range(most, names.size()):
+			rest += int(by_name[names[i]])
 		parts.append("%d others" % rest)
 	return ", ".join(parts)
-
 
 func cargo_weight(db: EconomyDB) -> float:
 	var w := 0.0

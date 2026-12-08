@@ -63,10 +63,10 @@ func refresh() -> void:
 
 	_body.add_child(_label("Soldiers", TEXT, 17))
 	var grid := GridContainer.new()
-	grid.columns = 6
+	grid.columns = 7
 	grid.add_theme_constant_override("h_separation", 18)
 	_body.add_child(grid)
-	for t in ["", "Soldier", "Strength", "Wage", "To next level", "Gear"]:
+	for t in ["", "Soldier", "Strength", "Wage", "To next level", "Gear", "Worth"]:
 		grid.add_child(_label(t, MUTED, 13))
 	var keys := group.troops.keys()
 	keys.sort_custom(func(a: String, b: String) -> bool:
@@ -85,11 +85,12 @@ func refresh() -> void:
 		grid.add_child(_label(prog, MUTED, 14))
 		var gear := PackedStringArray()
 		for it in units.gear(k):
-			gear.append(units.item(it).get("name", it))
+			gear.append(units.item_name(it))
 		var gl := _label(", ".join(gear), MUTED, 13)
-		gl.custom_minimum_size.x = 260
+		gl.custom_minimum_size.x = 300
 		gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		grid.add_child(gl)
+		grid.add_child(_label("%d" % units.gear_value(k), MUTED, 14))
 
 
 func _label(text: String, color: Color, size_px: int) -> Label:
