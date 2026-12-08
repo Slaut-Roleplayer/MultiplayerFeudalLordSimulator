@@ -4,10 +4,10 @@ extends RefCounted
 ##
 ## A group belongs to a faction (a people) and, if it has one, a clan. It is "landed" when
 ## that clan holds towns or castles; merchant houses, mercenaries and bandits are landless.
-## It carries named heroes, soldiers (unit key "type/rank" -> count, see UnitDB), its
-## equipment (item id -> count: weapons, armour, horses) and trade goods (one float per
-## good, see EconomyDB). Soldiers use the best of the equipment that suits their type; the
-## rest is the group's spare inventory (equipment()).
+## It carries named heroes, soldiers (unit key -> count, see UnitDB), each stack of soldiers
+## with its own equipment (gear), the group's spare inventory (items) and trade goods (one
+## float per good, see EconomyDB). A stack uses the best of what it holds, one piece per man
+## and slot; anything more goes back to the inventory.
 
 const DEFAULT_SPEED := 20.0 # map units per day on open grassland
 const BOAT_SPEED := 28.0 # map units per day on open water
@@ -23,7 +23,8 @@ var home := 0 # settlement id
 var heroes: Array[Hero] = []
 var troops := {} # unit key -> count
 var troop_xp := {} # unit key -> experience banked by that stack towards promotions
-var items := {} # item id -> count: all the group's equipment, in use or spare
+var gear := {} # unit key -> {item id: count}: what that stack holds and uses
+var items := {} # item id -> count: the spare inventory
 var cargo := PackedFloat32Array()
 var basis := PackedFloat32Array() # average price paid per unit of cargo
 var gold := 0.0
@@ -107,67 +108,152 @@ func add_item(id: String, n: int) -> void:
 		items.erase(id)
 
 
-## Who uses what. Each type takes the best weapons of its kind, one per man, and everyone
-## the best armour, one per man; higher ranks are served first. Mounted men ride the horses
-## they were given. Returns {"use": {unit key: {"weapons": {item: n}, "armour": {item: n}}},
-## "spare": {item: n}} — what is left over stays in the inventory.
-func equipment(units: UnitDB) -> Dictionary:
-	var spare := items.duplicate()
-	var use := {}
+## Adds `n` men of a kind, bringing `kit` (item -> count per man) with them.
+func add_men(units: UnitDB, key: String, n: int, kit := {}) -> void:
+	add_troops(key, n)
+	if not gear.has(key):
+		gear[key] = {}
+	for id in kit:
+		gear[key][id] = int(gear[key].get(id, 0)) + int(kit[id]) * n
+	_trim(units, key)
+
+
+## Gives `n` of an inventory item to one stack. The stack keeps the best it has, one per man
+## and slot; what it no longer needs goes back to the inventory. Only items the stack can use
+## (its type's weapons, armour, shields if shielded, horses if mounted) are given. Returns how
+## many were handed over.
+func give(units: UnitDB, key: String, id: String, n: int) -> int:
+	if not troops.has(key) or units.slot_for(key, id) == "":
+		return 0
+	n = mini(n, int(items.get(id, 0)))
+	if n <= 0:
+		return 0
+	add_item(id, -n)
+	if not gear.has(key):
+		gear[key] = {}
+	gear[key][id] = int(gear[key].get(id, 0)) + n
+	_trim(units, key)
+	return n
+
+
+## What a stack uses, by slot: {"weapon": {item: n}, "armour": {...}, "shield": {...}, "mount": {...}}.
+func stack_use(units: UnitDB, key: String) -> Dictionary:
+	var out := {"weapon": {}, "armour": {}, "shield": {}, "mount": {}}
+	for id in gear.get(key, {}):
+		var slot := units.slot_for(key, id)
+		if slot != "":
+			out[slot][id] = int(gear[key][id])
+	return out
+
+
+## Keeps, for each slot, the best pieces up to one per man; returns the rest to the inventory.
+func _trim(units: UnitDB, key: String) -> void:
+	var have: Dictionary = gear.get(key, {})
+	var n := int(troops.get(key, 0))
+	var keep := {}
+	for slot in ["weapon", "armour", "shield", "mount"]:
+		var ids := have.keys().filter(func(id: String) -> bool: return units.slot_for(key, id) == slot)
+		ids.sort_custom(func(a: String, b: String) -> bool: return units.item_power(a) > units.item_power(b))
+		var room := n
+		for id in ids:
+			var k := mini(room, int(have[id]))
+			if k > 0:
+				keep[id] = k
+			room -= k
+	for id in have:
+		var extra := int(have[id]) - int(keep.get(id, 0))
+		if extra > 0:
+			add_item(id, extra)
+	if n <= 0:
+		gear.erase(key)
+	else:
+		gear[key] = keep
+
+
+## Moves `m` men from one stack to another; they take the best pieces of their stack's
+## equipment with them, one per slot.
+func _move_men(units: UnitDB, from: String, to: String, m: int) -> void:
+	m = mini(m, int(troops.get(from, 0)))
+	if m <= 0:
+		return
+	var have: Dictionary = gear.get(from, {})
+	var carried := {}
+	for slot in ["weapon", "armour", "shield", "mount"]:
+		var ids := have.keys().filter(func(id: String) -> bool: return units.slot_for(from, id) == slot)
+		ids.sort_custom(func(a: String, b: String) -> bool: return units.item_power(a) > units.item_power(b))
+		var room := m
+		for id in ids:
+			var k := mini(room, int(have[id]))
+			if k > 0:
+				carried[id] = int(carried.get(id, 0)) + k
+				have[id] = int(have[id]) - k
+				room -= k
+	for id in have.keys():
+		if int(have[id]) <= 0:
+			have.erase(id)
+	add_troops(from, -m)
+	add_troops(to, m)
+	if not gear.has(to):
+		gear[to] = {}
+	for id in carried:
+		gear[to][id] = int(gear[to].get(id, 0)) + int(carried[id])
+	_trim(units, from)
+	_trim(units, to)
+
+
+## Puts `n` men of a stack on horses from the inventory (or, n < 0, takes them off; the horses
+## go back to the inventory). Returns how many changed.
+func give_horses(units: UnitDB, key: String, n: int) -> int:
+	return _variant(units, key, n, "mounted", units.horse())
+
+
+## Gives `n` men of a stack shields from the inventory (or, n < 0, takes them away).
+func give_shields(units: UnitDB, key: String, n: int) -> int:
+	return _variant(units, key, n, "shield", units.shield())
+
+
+func _variant(units: UnitDB, key: String, n: int, flag: String, item_id: String) -> int:
+	var u := units.unit(key)
+	if u.is_empty() or n == 0 or u[flag] == (n > 0):
+		return 0
+	var other := units.with_horse(key, n > 0) if flag == "mounted" else units.with_shield(key, n > 0)
+	if n > 0:
+		n = mini(n, mini(int(items.get(item_id, 0)), int(troops.get(key, 0))))
+		if n <= 0:
+			return 0
+		_move_men(units, key, other, n)
+		give(units, other, item_id, n)
+		return n
+	n = mini(-n, int(troops.get(key, 0)))
+	_move_men(units, key, other, n) # the horses or shields they carried go back to the inventory
+	return n
+
+
+## Hands everything out again: all the equipment of all stacks and the inventory is pooled,
+## then each stack takes the best it can use, higher ranks first. Horses and shields stay
+## with whoever has them.
+func equip_all(units: UnitDB) -> void:
+	for k in gear:
+		for id in gear[k]:
+			if id != units.horse() and id != units.shield():
+				add_item(id, int(gear[k][id]))
+		var kept := {}
+		for id in gear[k]:
+			if id == units.horse() or id == units.shield():
+				kept[id] = gear[k][id]
+		gear[k] = kept
 	var keys := troops.keys()
 	keys.sort_custom(func(a: String, b: String) -> bool: return units.unit(a)["rank"] > units.unit(b)["rank"])
 	for k in keys:
-		use[k] = {"weapons": {}, "armour": {}}
-	var mounted := 0
-	for k in keys:
-		if units.unit(k)["mounted"]:
-			mounted += int(troops[k])
-	if mounted > 0:
-		spare[units.horse()] = int(spare.get(units.horse(), 0)) - mounted
-		if int(spare[units.horse()]) <= 0:
-			spare.erase(units.horse())
-	for kind in UnitDB.WEAPONS:
-		_hand_out(units, spare, keys.filter(func(k: String) -> bool: return units.weapon_kind(k) == kind),
-			[kind], use, "weapons")
-	_hand_out(units, spare, keys, UnitDB.ARMOUR, use, "armour")
-	return {"use": use, "spare": spare}
-
-
-func _hand_out(units: UnitDB, spare: Dictionary, keys: Array, kinds: Array, use: Dictionary, slot: String) -> void:
-	var pool := spare.keys().filter(func(id: String) -> bool: return units.item_kind(id) in kinds)
-	pool.sort_custom(func(a: String, b: String) -> bool: return units.item_power(a) > units.item_power(b))
-	var i := 0
-	for k in keys:
-		var need := int(troops[k])
-		while need > 0 and i < pool.size():
-			var id: String = pool[i]
-			var take := mini(need, int(spare[id]))
-			use[k][slot][id] = int(use[k][slot].get(id, 0)) + take
-			spare[id] = int(spare[id]) - take
-			need -= take
-			if int(spare[id]) <= 0:
-				spare.erase(id)
-				i += 1
-
-
-## Puts `n` men of a stack on spare horses (or takes them off, n < 0, the horses going back
-## to the inventory). Returns how many moved.
-func give_horses(units: UnitDB, key: String, n: int) -> int:
-	var u := units.unit(key)
-	if u.is_empty():
-		return 0
-	if n > 0:
-		var free := int(equipment(units)["spare"].get(units.horse(), 0))
-		n = mini(n, mini(free, int(troops.get(key, 0)))) if not u["mounted"] else 0
-		if n > 0:
-			add_troops(key, -n)
-			add_troops(units.with_horse(key, true), n)
-		return n
-	n = mini(-n, int(troops.get(key, 0))) if u["mounted"] else 0
-	if n > 0:
-		add_troops(key, -n)
-		add_troops(units.with_horse(key, false), n)
-	return n
+		var ids := items.keys().filter(func(id: String) -> bool: return units.slot_for(k, id) in ["weapon", "armour"])
+		ids.sort_custom(func(a: String, b: String) -> bool: return units.item_power(a) > units.item_power(b))
+		var need := {"weapon": int(troops[k]), "armour": int(troops[k])}
+		for id in ids:
+			var slot := units.slot_for(k, id)
+			var g := mini(int(need[slot]), int(items.get(id, 0)))
+			if g > 0:
+				give(units, k, id, g)
+				need[slot] -= g
 
 
 ## Gives every soldier `per_man` experience; stacks promote men as their banked experience
@@ -187,9 +273,7 @@ func train(per_man: float, units: UnitDB) -> int:
 		bank -= up * step
 		troop_xp[k] = bank
 		if up > 0:
-			var nk := units.promoted(k) # rank only: equipment stays with the group
-			add_troops(k, -up)
-			add_troops(nk, up)
+			_move_men(units, k, units.promoted(k), up) # rank only: they keep their equipment
 			promoted += up
 	return promoted
 
@@ -201,20 +285,19 @@ func wages(units: UnitDB) -> float:
 	return w
 
 
-## Fighting strength with the equipment the men actually use (men left without a weapon or
-## armour fight without).
+## Fighting strength with the equipment the men use (men without a weapon or armour fight
+## without).
 func strength(units: UnitDB) -> float:
-	var eq: Dictionary = equipment(units)["use"]
 	var s := 0.0
 	for k in troops:
-		s += stack_strength(units, k, eq[k])
+		s += stack_strength(units, k)
 	return s + heroes.size() * 20.0
 
 
-## A stack's strength given what it uses: {"weapons": {item: n}, "armour": {item: n}}.
-func stack_strength(units: UnitDB, key: String, use: Dictionary) -> float:
+func stack_strength(units: UnitDB, key: String) -> float:
 	var n := int(troops[key])
-	var w: Array = _per_man(use["weapons"], n)
+	var use := stack_use(units, key)
+	var w: Array = _per_man(use["weapon"], n)
 	var a: Array = _per_man(use["armour"], n)
 	var s := 0.0
 	for i in n:
@@ -232,7 +315,7 @@ func _per_man(have: Dictionary, n: int) -> Array:
 	return out
 
 
-## Soldiers by name, biggest first: "12 novice spearmen, 3 ...".
+## Soldiers by name, biggest first: "12 novice Torc spearmen, 3 ...".
 func describe_troops(units: UnitDB, most := 4) -> String:
 	var by_name := {}
 	for k in troops:

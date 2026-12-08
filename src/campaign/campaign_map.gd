@@ -6,7 +6,7 @@ extends Node2D
 ##
 ## Command-line options (after "--"), for automated checks:
 ##   --zoom=Z  --at=SETTLEMENT_ID  --goto=SETTLEMENT_ID  --hours=H  --screenshot=PATH
-##   --xp=N (give the player experience)  --sheet (open the character sheet)  --party (the party screen)
+##   --xp=N (give the player experience)  --sheet (open the character sheet)  --party (the party screen)  --spares (put some spare gear in the player's inventory)
 
 ## Game hours per real second: Normal about 96 s a day, Fast about 53 s, Fastest about 34 s.
 const SPEEDS := [0.0, 0.25, 0.45, 0.7]
@@ -596,6 +596,11 @@ func _run_cli() -> void:
 	if args.has("days"):
 		for d in int(args["days"]):
 			_player_day()
+	if args.has("spares"):
+		player_group.add_item(UnitDB.item_key("polearm", "spear", 3, 2), 2)
+		player_group.add_item(UnitDB.item_key("heavy", "armour", 2, 1), 3)
+		player_group.add_item(sim.units.horse(), 2)
+		player_group.add_item(sim.units.shield(), 2)
 	if args.has("party"):
 		_toggle_party()
 	if args.has("screenshot"):

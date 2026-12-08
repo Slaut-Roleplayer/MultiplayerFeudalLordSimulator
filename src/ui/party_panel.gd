@@ -1,8 +1,8 @@
 class_name PartyPanel
 extends PanelContainer
-## A group's roll: its heroes; its soldiers by type and rank, with what they use, their
-## strength, wage and progress to the next rank, and buttons to put them on horses or take
-## them off; then the spare equipment in the inventory.
+## A group's roll: its heroes; its soldiers, each stack with what it uses, its strength, wage
+## and progress to the next rank, and what can be given to it (weapons and armour from the
+## inventory, shields, horses); a button to hand everything out again; the spare inventory.
 
 signal changed
 
@@ -24,7 +24,7 @@ func _init() -> void:
 	add_theme_stylebox_override("panel", sb)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.custom_minimum_size = Vector2(900, 520)
+	scroll.custom_minimum_size = Vector2(1180, 560)
 	add_child(scroll)
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -64,51 +64,81 @@ func refresh() -> void:
 	for h in group.heroes:
 		_body.add_child(_label("%s — level %d, %d/%d hit points" % [h.name, h.level, h.hp, h.max_hp()], TEXT, 14))
 
-	_body.add_child(_label("Soldiers", TEXT, 17))
-	var eq := group.equipment(units)
+	var sh := HBoxContainer.new()
+	sh.add_child(_label("Soldiers", TEXT, 17))
+	sh.add_child(_button("Equip all (best to the highest ranks)", func() -> void: group.equip_all(units)))
+	_body.add_child(sh)
 	var grid := GridContainer.new()
 	grid.columns = 7
-	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("h_separation", 14)
 	_body.add_child(grid)
-	for t in ["", "Soldier", "Strength", "Wage", "To next rank", "Uses", "Horses"]:
+	for t in ["", "Soldier", "Strength", "Wage", "To next rank", "Uses", ""]:
 		grid.add_child(_label(t, MUTED, 13))
 	var keys := group.troops.keys()
 	keys.sort_custom(func(a: String, b: String) -> bool:
 		var ua := units.unit(a)
 		var ub := units.unit(b)
-		return ua["type"] < ub["type"] or (ua["type"] == ub["type"] and (ua["mounted"] != ub["mounted"] and ub["mounted"]
-			or ua["mounted"] == ub["mounted"] and ua["rank"] > ub["rank"])))
-	var spare_horses := int(eq["spare"].get(units.horse(), 0))
+		if ua["type"] != ub["type"]:
+			return ua["type"] < ub["type"]
+		if ua["rank"] != ub["rank"]:
+			return ua["rank"] > ub["rank"]
+		return a < b)
+	var spare := group.items
 	for k in keys:
 		var n := int(group.troops[k])
 		var u := units.unit(k)
 		grid.add_child(_label(str(n), TEXT, 14))
-		grid.add_child(_label(units.name(k, n > 1), TEXT, 14))
-		grid.add_child(_label("%.0f" % group.stack_strength(units, k, eq["use"][k]), TEXT, 14))
+		var nl := _label(units.name(k, n > 1), TEXT, 14)
+		nl.custom_minimum_size.x = 230
+		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		grid.add_child(nl)
+		grid.add_child(_label("%.0f" % group.stack_strength(units, k), TEXT, 14))
 		grid.add_child(_label("%.1f" % units.wage(k), TEXT, 14))
 		var step := units.xp_to_next(u["rank"])
 		grid.add_child(_label("—" if step == INF else "%d%%" % roundi(100.0 * float(group.troop_xp.get(k, 0.0)) / (step * n)), MUTED, 14))
+		var use := group.stack_use(units, k)
 		var uses := PackedStringArray()
-		for slot in ["weapons", "armour"]:
+		for slot in ["weapon", "armour"]:
 			var got := 0
-			for id in eq["use"][k][slot]:
-				uses.append("%d %s" % [eq["use"][k][slot][id], units.item_name(id)])
-				got += int(eq["use"][k][slot][id])
+			for id in use[slot]:
+				uses.append("%d %s" % [use[slot][id], units.item_name(id)])
+				got += int(use[slot][id])
 			if got < n:
-				uses.append("%d without %s" % [n - got, "weapon" if slot == "weapons" else "armour"])
+				uses.append("%d without %s" % [n - got, slot])
 		var ul := _label(", ".join(uses), MUTED, 13)
-		ul.custom_minimum_size.x = 330
+		ul.custom_minimum_size.x = 300
 		ul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		grid.add_child(ul)
-		var hb := HBoxContainer.new()
-		if u["mounted"]:
-			hb.add_child(_button("− horse", func() -> void: group.give_horses(units, k, -1)))
+		# what can be done for this stack
+		var acts := HBoxContainer.new()
+		var give := OptionButton.new()
+		give.focus_mode = Control.FOCUS_NONE
+		give.add_theme_font_size_override("font_size", 13)
+		var choices: Array[String] = []
+		for id in spare:
+			if units.slot_for(k, id) in ["weapon", "armour"]:
+				choices.append(id)
+		choices.sort_custom(func(a: String, b: String) -> bool: return units.item_power(a) > units.item_power(b))
+		for id in choices:
+			give.add_item("%d %s" % [spare[id], units.item_name(id)])
+		if choices.is_empty():
+			give.add_item("nothing to give")
+			give.disabled = true
+		acts.add_child(give)
+		acts.add_child(_button("Give", func() -> void:
+			if not choices.is_empty():
+				group.give(units, k, choices[give.selected], n), not choices.is_empty()))
+		if u["shield"]:
+			acts.add_child(_button("− shield", func() -> void: group.give_shields(units, k, -1)))
 		else:
-			hb.add_child(_button("+ horse", func() -> void: group.give_horses(units, k, 1), spare_horses > 0))
-		grid.add_child(hb)
+			acts.add_child(_button("+ shield", func() -> void: group.give_shields(units, k, 1), int(spare.get(units.shield(), 0)) > 0))
+		if u["mounted"]:
+			acts.add_child(_button("− horse", func() -> void: group.give_horses(units, k, -1)))
+		else:
+			acts.add_child(_button("+ horse", func() -> void: group.give_horses(units, k, 1), int(spare.get(units.horse(), 0)) > 0))
+		grid.add_child(acts)
 
 	_body.add_child(_label("Inventory", TEXT, 17))
-	var spare: Dictionary = eq["spare"]
 	if spare.is_empty():
 		_body.add_child(_label("Nothing spare: everything is in use.", MUTED, 14))
 	else:

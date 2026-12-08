@@ -8,6 +8,14 @@
    "tier": 2,
    "value": 150,
    "spd": 4
+  },
+  {
+   "id": "shield",
+   "name": "shield",
+   "slot": "shield",
+   "tier": 1,
+   "value": 30,
+   "arm": 5
   }
  ]
 }

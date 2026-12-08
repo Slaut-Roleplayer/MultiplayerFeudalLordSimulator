@@ -2,11 +2,12 @@ class_name UnitDB
 extends RefCounted
 ## Soldiers, equipment and name lists, from data/units.
 ##
-## A unit is a type and a rank, written "type/rank", e.g. "spearman/novice" or
-## "mounted_archer/veteran". Types: fighter, spearman, archer, and their mounted variants.
-## Ranks come with experience and never change equipment. Equipment belongs to the group
-## (Group.items); each type uses the best weapons of its kind (fighters melee, spearmen
-## polearms, archers ranged) and everyone the best armour (Group.equipment()).
+## A unit is a people, a type, shield or not, and a rank, written
+## "culture/type/shield/rank", e.g. "irami/mounted_spearman/shield/novice". Types: fighter,
+## spearman, archer, and their mounted variants. Ranks come with experience and never change
+## equipment. Each stack of a group holds its own equipment (Group.gear) and uses the best of
+## it: weapons of its type's kind (fighters melee, spearmen polearms, archers ranged), armour,
+## shields if shielded, horses if mounted.
 ##
 ## Weapons and armour are items written kind/form/material/quality, e.g. "polearm/spear/2/1",
 ## a standard bronze spear (data/units/equipment.json). The horse is a plain item.
@@ -96,24 +97,28 @@ func horse() -> String:
 	return rules["mounted"]["item"]
 
 
+func shield() -> String:
+	return rules["shield"]["item"]
+
+
 # --- unit keys -----------------------------------------------------------------------
 
-static func make_key(type: String, mounted: bool, rank: String) -> String:
-	return "%s%s/%s" % ["mounted_" if mounted else "", type, rank]
+static func make_key(culture: String, type: String, mounted: bool, shield: bool, rank: String) -> String:
+	return "%s/%s%s/%s/%s" % [culture, "mounted_" if mounted else "", type, "shield" if shield else "noshield", rank]
 
 
-## {type, mounted, rank (index)}; {} if not a unit key.
+## {culture, type, mounted, shield, rank (index)}; {} if not a unit key.
 func unit(key: String) -> Dictionary:
 	if _parsed.has(key):
 		return _parsed[key]
 	var p := key.split("/")
-	if p.size() != 2 or not p[1] in ranks:
+	if p.size() != 4 or not rules["cultures"].has(p[0]) or not p[3] in ranks or not p[2] in ["shield", "noshield"]:
 		return {}
-	var mounted := p[0].begins_with("mounted_")
-	var t := p[0].trim_prefix("mounted_")
+	var mounted := p[1].begins_with("mounted_")
+	var t := p[1].trim_prefix("mounted_")
 	if not t in TYPES:
 		return {}
-	var u := {"type": t, "mounted": mounted, "rank": ranks.find(p[1])}
+	var u := {"culture": p[0], "type": t, "mounted": mounted, "shield": p[2] == "shield", "rank": ranks.find(p[3])}
 	_parsed[key] = u
 	return u
 
@@ -122,9 +127,29 @@ func is_unit(key: String) -> bool:
 	return not unit(key).is_empty()
 
 
+func _key_of(u: Dictionary) -> String:
+	return make_key(u["culture"], u["type"], u["mounted"], u["shield"], ranks[u["rank"]])
+
+
 ## The weapon kind a unit's type uses.
 func weapon_kind(key: String) -> String:
 	return rules["types"][unit(key)["type"]]["weapon"]
+
+
+## Which slot an item fills for this unit ("weapon", "armour", "shield", "mount"), or ""
+## if this unit has no use for it.
+func slot_for(key: String, item_id: String) -> String:
+	var u := unit(key)
+	var kind := item_kind(item_id)
+	if kind == weapon_kind(key):
+		return "weapon"
+	if kind in ARMOUR:
+		return "armour"
+	if item_id == shield() and u["shield"]:
+		return "shield"
+	if item_id == horse() and u["mounted"]:
+		return "mount"
+	return ""
 
 
 ## The same soldier one rank up, or "" at the top. Equipment is not part of the key.
@@ -132,13 +157,23 @@ func promoted(key: String) -> String:
 	var u := unit(key)
 	if u.is_empty() or u["rank"] + 1 >= ranks.size():
 		return ""
-	return make_key(u["type"], u["mounted"], ranks[u["rank"] + 1])
+	var v := u.duplicate()
+	v["rank"] += 1
+	return _key_of(v)
 
 
 ## The same soldier on a horse, or off it.
 func with_horse(key: String, mounted: bool) -> String:
-	var u := unit(key)
-	return make_key(u["type"], mounted, ranks[u["rank"]])
+	var v := unit(key).duplicate()
+	v["mounted"] = mounted
+	return _key_of(v)
+
+
+## The same soldier with a shield, or without.
+func with_shield(key: String, shield: bool) -> String:
+	var v := unit(key).duplicate()
+	v["shield"] = shield
+	return _key_of(v)
 
 
 ## Experience a soldier needs to go from rank `r` to the next.
@@ -153,7 +188,8 @@ func name(key: String, plural := false) -> String:
 	if u.is_empty():
 		return key
 	var t: Dictionary = rules["types"][u["type"]]
-	return "%s %s%s" % [rules["ranks"][u["rank"]]["name"], "mounted " if u["mounted"] else "", t["plural"] if plural else t["name"]]
+	return "%s %s %s%s%s" % [rules["ranks"][u["rank"]]["name"], rules["cultures"][u["culture"]]["adjective"],
+		"mounted " if u["mounted"] else "", t["plural"] if plural else t["name"], " with shields" if u["shield"] and plural else (" with shield" if u["shield"] else "")]
 
 
 func hp(key: String) -> int:
@@ -165,7 +201,7 @@ func hp(key: String) -> int:
 
 ## Combat strength of one soldier with the given weapon and armour ("" for none), a rough
 ## number for autoresolve and for AI parties judging each other: (attack + defence) × hit
-## points, scaled by rank and horse.
+## points, scaled by rank and horse. A shielded soldier is counted with his shield.
 func strength(key: String, weapon := "", armour := "") -> float:
 	var u := unit(key)
 	if u.is_empty():
@@ -173,6 +209,8 @@ func strength(key: String, weapon := "", armour := "") -> float:
 	var t: Dictionary = rules["types"][u["type"]]
 	var atk := float(rules["base"]["atk"]) + float(t["atk"]) + item_power(weapon)
 	var def := float(rules["base"]["def"]) + float(t["def"]) + item_power(armour)
+	if u["shield"]:
+		def += item_power(shield()) * 0.6
 	var s := maxf(1.0, atk + def) * hp(key) / 100.0 * float(rules["ranks"][u["rank"]]["power"])
 	if u["mounted"]:
 		s *= float(rules["mounted"]["power"])
@@ -201,10 +239,12 @@ func speed_factor(key: String) -> float:
 # --- raising groups ------------------------------------------------------------------
 
 ## Raises `n` soldiers of a people from a template (troops.json "templates") into a group:
-## the men, and for each one weapon of his type, one armour and a horse if mounted, all in
-## the default gear (troops.json "default_gear").
+## the men, each with one weapon of his type, one armour, a shield if shielded and a horse if
+## mounted, all in the default gear (troops.json "default_gear").
 func raise_into(g: Group, rng: RandomNumberGenerator, culture: String, template: String, n: int) -> void:
-	var c: Dictionary = rules["cultures"].get(culture, rules["cultures"]["torc"])
+	if not rules["cultures"].has(culture):
+		culture = "torc"
+	var c: Dictionary = rules["cultures"][culture]
 	var t: Dictionary = rules["templates"][template]
 	var m := int(rules["default_gear"]["material"])
 	var q := int(rules["default_gear"]["quality"])
@@ -220,15 +260,17 @@ func raise_into(g: Group, rng: RandomNumberGenerator, culture: String, template:
 			if x <= 0.0:
 				pick = k
 				break
-		var p := pick.split("/") # type/armour/mount
-		var mounted := (p[2] == "mounted" or rng.randf() < float(c.get("mounted_share", 0.0))) and bool(c["can_mount"])
-		var armour := p[1] if p[1] == "light" or bool(c["can_heavy"]) else "light"
+		var p := pick.split("/") # type/shield/armour/mount
+		var mounted := (p[3] == "mounted" or rng.randf() < float(c.get("mounted_share", 0.0))) and bool(c["can_mount"])
+		var armour := p[2] if p[2] == "light" or bool(c["can_heavy"]) else "light"
 		var wk: String = rules["types"][p[0]]["weapon"]
-		g.add_troops(make_key(p[0], mounted, t["rank"]), 1)
-		g.add_item(item_key(wk, weapon_form(wk), m, q), 1)
-		g.add_item(item_key(armour, "armour", m, q), 1)
+		var key := make_key(culture, p[0], mounted, p[1] == "shield", t["rank"])
+		var kit := {item_key(wk, weapon_form(wk), m, q): 1, item_key(armour, "armour", m, q): 1}
+		if p[1] == "shield":
+			kit[shield()] = 1
 		if mounted:
-			g.add_item(horse(), 1)
+			kit[horse()] = 1
+		g.add_men(self, key, 1, kit)
 
 
 func random_name(rng: RandomNumberGenerator, culture: String, female: bool) -> String:

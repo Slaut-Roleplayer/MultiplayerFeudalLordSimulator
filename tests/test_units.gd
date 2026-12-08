@@ -31,16 +31,20 @@ func _init() -> void:
 		var h := u.item_info(UnitDB.item_key("heavy", "armour", m, 1))
 		check(h["power"] > l["power"], "heavy protects more than light")
 
-	# units: three types, mounted variants, ranks
-	check(u.name("spearman/novice") == "novice spearman", "named: " + u.name("spearman/novice"))
-	check(u.name("mounted_archer/veteran", true) == "veteran mounted archers", "named: " + u.name("mounted_archer/veteran", true))
-	check(u.promoted("fighter/novice") == "fighter/trained" and u.promoted("fighter/elite") == "", "ranks")
-	check(u.is_unit("mounted_fighter/elite") and not u.is_unit("knight/novice"), "only our types")
-	check(u.strength("spearman/novice", UnitDB.item_key("polearm", "spear", 4, 3)) > u.strength("spearman/novice", UnitDB.item_key("polearm", "spear", 1, 1)), "better weapons, stronger")
-	check(u.strength("spearman/elite") > u.strength("spearman/novice"), "rank matters")
-	check(u.strength("mounted_spearman/novice") > u.strength("spearman/novice") and u.speed_factor("mounted_spearman/novice") > 1.0, "horses: stronger, faster")
+	# units: people, three types (and mounted), shield or not, rank
+	var sp := UnitDB.make_key("irami", "spearman", true, true, "novice")
+	check(sp == "irami/mounted_spearman/shield/novice", "key: " + sp)
+	check(u.name(sp) == "novice Irami mounted spearman with shield", "named: " + u.name(sp))
+	check(u.name("torc/archer/noshield/veteran", true) == "veteran Torc archers", "named: " + u.name("torc/archer/noshield/veteran", true))
+	check(u.promoted("torc/fighter/noshield/novice") == "torc/fighter/noshield/trained" and u.promoted("torc/fighter/noshield/elite") == "", "ranks")
+	check(u.is_unit("ulus/mounted_fighter/shield/elite") and not u.is_unit("torc/knight/noshield/novice"), "only our types")
+	var plain_sp := "torc/spearman/noshield/novice"
+	check(u.strength(plain_sp, UnitDB.item_key("polearm", "spear", 4, 3)) > u.strength(plain_sp, UnitDB.item_key("polearm", "spear", 1, 1)), "better weapons, stronger")
+	check(u.strength("torc/spearman/shield/novice") > u.strength(plain_sp), "shields help")
+	check(u.strength("torc/spearman/noshield/elite") > u.strength(plain_sp), "rank matters")
+	check(u.strength("torc/mounted_spearman/noshield/novice") > u.strength(plain_sp), "horses help")
 
-	# raising: men and their equipment go into the group
+	# raising: men come with their kit
 	for c in u.cultures():
 		check(econ.cultures.has(c), "troops for an unknown people " + c)
 		check(u.names.has(c), "no names for " + c)
@@ -52,64 +56,67 @@ func _init() -> void:
 			var g0 := Group.new()
 			u.raise_into(g0, rng0, c, t, 40)
 			check(g0.troop_count() == 40, "%s %s: raised 40" % [c, t])
+			check(g0.items.is_empty(), "%s %s: nothing spare when raised" % [c, t])
 			for key in g0.troops:
 				check(u.is_unit(key), "not a unit: " + key)
-			for id in g0.items:
-				check(not u.item_info(id).is_empty(), "unknown item " + id)
-			var eq0 := g0.equipment(u)
-			check(eq0["spare"].is_empty(), "%s %s: everyone raised is equipped, nothing spare" % [c, t])
+				var use := g0.stack_use(u, key)
+				for slot in ["weapon", "armour"]:
+					var got := 0
+					for id in use[slot]:
+						got += int(use[slot][id])
+					check(got == int(g0.troops[key]), "%s: everyone has a %s" % [key, slot])
 	for c in econ.cultures:
 		check(u.cultures().has(c), "no troops for " + c)
 
-	# equipment: each type takes the best of its kind, higher ranks first; the rest is spare
+	# giving to a specific stack: it keeps the best, one per man; the rest goes back
 	var g := Group.new()
-	g.add_troops("spearman/veteran", 2)
-	g.add_troops("spearman/novice", 3)
-	g.add_troops("archer/novice", 2)
-	var best_spear := UnitDB.item_key("polearm", "spear", 4, 2)
+	var vet := "torc/spearman/shield/veteran"
+	var nov := "torc/spearman/shield/novice"
+	var arch := "torc/archer/noshield/novice"
 	var plain_spear := UnitDB.item_key("polearm", "spear", 1, 1)
+	var best_spear := UnitDB.item_key("polearm", "spear", 4, 2)
 	var sword := UnitDB.item_key("melee", "sword", 3, 1)
-	var bow := UnitDB.item_key("ranged", "bow", 2, 1)
-	var mail := UnitDB.item_key("heavy", "armour", 3, 1)
-	var linen := UnitDB.item_key("light", "armour", 1, 1)
+	g.add_men(u, vet, 2, {plain_spear: 1})
+	g.add_men(u, nov, 3, {plain_spear: 1})
+	g.add_men(u, arch, 2)
 	g.add_item(best_spear, 2)
-	g.add_item(plain_spear, 6)
 	g.add_item(sword, 3)
-	g.add_item(bow, 1)
-	g.add_item(mail, 2)
-	g.add_item(linen, 10)
-	var eq := g.equipment(u)
-	check(eq["use"]["spearman/veteran"]["weapons"].get(best_spear, 0) == 2, "veterans get the best spears")
-	check(eq["use"]["spearman/novice"]["weapons"].get(plain_spear, 0) == 3, "novices the plain ones")
-	check(eq["use"]["archer/novice"]["weapons"].get(bow, 0) == 1, "one bow for two archers")
-	check(not eq["use"]["archer/novice"]["weapons"].has(sword), "archers don't take swords")
-	check(eq["spare"].get(plain_spear, 0) == 3 and eq["spare"].get(sword, 0) == 3, "the rest is spare")
-	check(eq["use"]["spearman/veteran"]["armour"].get(mail, 0) == 2, "best armour to the highest rank")
-	check(eq["spare"].get(linen, 0) == 5, "spare armour")
-	var before := g.strength(u)
-	g.add_item(UnitDB.item_key("polearm", "spear", 4, 3), 3)
-	check(g.strength(u) > before, "better weapons in the inventory are taken up")
+	check(g.give(u, arch, sword, 3) == 0, "archers can't be given swords")
+	check(g.give(u, nov, best_spear, 2) == 2, "give two good spears to the novices")
+	check(g.stack_use(u, nov)["weapon"].get(best_spear, 0) == 2, "the novices use them")
+	check(g.stack_use(u, vet)["weapon"].get(best_spear, 0) == 0, "not the veterans: it went to whom it was given")
+	check(g.items.get(plain_spear, 0) == 2, "the two plain spears they replaced went back")
+	var plain_mail := UnitDB.item_key("heavy", "armour", 1, 1)
+	g.add_item(plain_mail, 10)
+	check(g.give(u, vet, plain_mail, 10) == 10 and g.items.get(plain_mail, 0) == 8, "extras come straight back")
 
-	# ranks don't change equipment
+	# rank doesn't change equipment: promoted men keep theirs
 	var gg := Group.new()
-	gg.add_troops("fighter/novice", 10)
-	gg.add_item(sword, 10)
-	var items_before := gg.items.duplicate()
+	gg.add_men(u, "torc/fighter/noshield/novice", 10, {sword: 1})
 	var promoted := 0
 	for d in 300:
 		promoted += gg.train(1.0, u)
 	check(promoted >= 10 and gg.troop_count() == 10, "training promotes")
-	check(gg.items == items_before, "promotion leaves the equipment alone")
+	var swords := 0
+	for k in gg.troops:
+		swords += int(gg.stack_use(u, k)["weapon"].get(sword, 0))
+	check(swords == 10 and gg.items.is_empty(), "everyone still has his sword")
 	print("after 300 days: " + gg.describe_troops(u))
 
-	# horses: given from the inventory, they make the mounted variant
-	gg.add_item(u.horse(), 4)
-	var top := "fighter/seasoned"
+	# horses and shields: given from the inventory, they make the variant
+	var top := "torc/fighter/noshield/seasoned"
 	var had := int(gg.troops.get(top, 0))
+	gg.add_item(u.horse(), 4)
 	check(had >= 2 and gg.give_horses(u, top, 10) == mini(4, had), "only as many horses as are spare")
 	var mk := u.with_horse(top, true)
-	check(gg.troops.has(mk), "mounted variant")
-	check(gg.give_horses(u, mk, -2) == 2 and int(gg.equipment(u)["spare"].get(u.horse(), 0)) == 2, "dismounting returns horses")
+	check(gg.stack_use(u, mk)["weapon"].get(sword, 0) == int(gg.troops[mk]), "the riders kept their swords")
+	check(gg.give_horses(u, mk, -2) == 2 and int(gg.items.get(u.horse(), 0)) == 2, "dismounting returns horses")
+	gg.add_item(u.shield(), 1)
+	check(gg.give_shields(u, top, 3) == 1 and gg.troops.has(u.with_shield(top, true)), "one shield, one shielded man")
+
+	# equip all: everything pooled, best to the highest ranks
+	g.equip_all(u)
+	check(g.stack_use(u, vet)["weapon"].get(best_spear, 0) == 2, "equip all: the veterans get the best spears")
 
 	# characters
 	var rng := RandomNumberGenerator.new()

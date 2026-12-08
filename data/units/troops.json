@@ -1,5 +1,5 @@
 {
- "_doc": "Soldiers. A unit is a type (fighter, spearman, archer, or the mounted variant of one) and a rank. Rank comes with experience and never changes equipment. A group keeps its equipment in its inventory; each type uses the best weapons of its kind and everyone the best armour, the rest stays in the inventory. See docs/units.md.",
+ "_doc": "Soldiers. A unit is a people, a type (fighter, spearman, archer, or the mounted variant of one), shield or not, and a rank. Rank comes with experience and never changes equipment. Each stack holds its own equipment and uses the best of it; extras go back to the group's inventory. See docs/units.md.",
  "types": {
   "fighter": {
    "name": "fighter",
@@ -84,109 +84,123 @@
   "quality": 1
  },
  "templates": {
-  "_doc": "Mixes used to raise groups: weights of type/armour/mount at a rank. Each man raised brings one weapon for his type, one armour, and a horse if mounted, into the group's inventory.",
+  "_doc": "Mixes used to raise groups: weights of type/shield/armour/mount at a rank. Each man raised comes with one weapon for his type, one armour, a shield if shielded and a horse if mounted.",
   "peasants": {
    "rank": "novice",
    "mix": {
-    "spearman/light/foot": 3,
-    "fighter/light/foot": 3,
-    "archer/light/foot": 2
+    "spearman/shield/light/foot": 3,
+    "fighter/noshield/light/foot": 3,
+    "archer/noshield/light/foot": 2
    }
   },
   "militia": {
    "rank": "novice",
    "mix": {
-    "spearman/light/foot": 5,
-    "archer/light/foot": 3,
-    "fighter/light/foot": 2
+    "spearman/shield/light/foot": 5,
+    "archer/noshield/light/foot": 3,
+    "fighter/shield/light/foot": 2
    }
   },
   "caravan_guard": {
    "rank": "trained",
    "mix": {
-    "spearman/light/foot": 5,
-    "archer/light/foot": 2,
-    "fighter/light/mounted": 2
+    "spearman/shield/light/foot": 5,
+    "archer/noshield/light/foot": 2,
+    "fighter/shield/light/mounted": 2
    }
   },
   "garrison": {
    "rank": "trained",
    "mix": {
-    "spearman/light/foot": 4,
-    "spearman/heavy/foot": 2,
-    "archer/light/foot": 3,
-    "fighter/heavy/foot": 1
+    "spearman/shield/light/foot": 4,
+    "spearman/shield/heavy/foot": 2,
+    "archer/noshield/light/foot": 3,
+    "fighter/shield/heavy/foot": 1
    }
   },
   "crew": {
    "rank": "trained",
    "mix": {
-    "fighter/light/foot": 3,
-    "archer/light/foot": 1
+    "fighter/shield/light/foot": 3,
+    "archer/noshield/light/foot": 1
    }
   },
   "warband": {
    "rank": "seasoned",
    "mix": {
-    "spearman/light/foot": 3,
-    "fighter/heavy/foot": 2,
-    "archer/light/foot": 2,
-    "spearman/heavy/mounted": 1,
-    "archer/light/mounted": 1
+    "spearman/shield/light/foot": 3,
+    "fighter/shield/heavy/foot": 2,
+    "archer/noshield/light/foot": 2,
+    "spearman/shield/heavy/mounted": 1,
+    "archer/noshield/light/mounted": 1
    }
   }
  },
  "cultures": {
   "torc": {
+   "adjective": "Torc",
    "can_mount": true,
    "can_heavy": true,
    "mounted_share": 0.0
   },
   "reindeer": {
+   "adjective": "Reindeer-clan",
    "can_mount": true,
    "can_heavy": false,
    "mounted_share": 0.2
   },
   "thalassoi": {
+   "adjective": "Thalassian",
    "can_mount": true,
    "can_heavy": true,
    "mounted_share": 0.0
   },
   "irami": {
+   "adjective": "Irami",
    "can_mount": true,
    "can_heavy": true,
    "mounted_share": 0.0
   },
   "varangar": {
+   "adjective": "Varangar",
    "can_mount": true,
    "can_heavy": true,
    "mounted_share": 0.0
   },
   "ulus": {
+   "adjective": "Ulus",
    "can_mount": true,
    "can_heavy": true,
    "mounted_share": 0.85
   },
   "vagari": {
+   "adjective": "Vagari",
    "can_mount": true,
    "can_heavy": true,
    "mounted_share": 0.5
   },
   "tianxia": {
+   "adjective": "Tianxia",
    "can_mount": true,
    "can_heavy": true,
    "mounted_share": 0.0
   },
   "varnai": {
+   "adjective": "Varnai",
    "can_mount": true,
    "can_heavy": true,
    "mounted_share": 0.0
   },
   "ndari": {
+   "adjective": "Ndari",
    "can_mount": true,
    "can_heavy": false,
    "mounted_share": 0.0
   }
  },
- "_doc_cultures": "Per people, when raising soldiers: can_heavy (else heavy armour becomes light), can_mount, mounted_share (share of men raised on horses)."
+ "_doc_cultures": "Per people, when raising soldiers: can_heavy (else heavy armour becomes light), can_mount, mounted_share (share of men raised on horses).",
+ "shield": {
+  "_doc": "A unit given a shield becomes the shielded variant of its type.",
+  "item": "shield"
+ }
 }

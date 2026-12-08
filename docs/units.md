@@ -5,34 +5,38 @@ holds soldiers and equipment (`Group`, `UnitDB`, rules in `data/units/troops.jso
 
 ## Soldiers
 
-Three types: **fighter** (melee weapons), **spearman** (polearms), **archer** (ranged
-weapons), and their mounted variants. Soldiers are grouped by type and rank, written
-`type/rank`: `spearman/novice`, `mounted_archer/veteran`.
+A unit is a people, a type, shield or not, and a rank, written
+`culture/type/shield/rank`: `irami/mounted_spearman/shield/novice` is a
+"novice Irami mounted spearman with shield".
 
-Ranks: novice, trained, seasoned, veteran, elite. Every group drills each day (0.5 experience
-per man, plus 0.6 per level of the best Drill among its heroes); when a stack has banked
-enough (60, 120, 240, 480 per man) men go up a rank, one at a time. **A rank changes nothing
-about equipment.**
+Three types: **fighter** (melee weapons), **spearman** (polearms), **archer** (ranged
+weapons), and their mounted variants. Ranks: novice, trained, seasoned, veteran, elite.
+Every group drills each day (0.5 experience per man, plus 0.6 per level of the best Drill
+among its heroes); when a stack has banked enough (60, 120, 240, 480 per man) men go up a
+rank, one at a time. **A rank changes nothing about equipment**: promoted men take their own
+equipment with them.
 
 ## Equipment
 
-A group's equipment is its inventory (`Group.items`: weapons, armour, horses). Soldiers use
-what suits their type (`Group.equipment()`):
+Each stack of soldiers holds its own equipment (`Group.gear`); the group also has a spare
+inventory (`Group.items`).
 
-- each type takes the **best weapons of its kind**, one per man: fighters melee weapons,
-  spearmen polearms, archers ranged weapons;
-- everyone takes the **best armour**, one per man;
-- higher ranks are served first;
-- whatever is left over stays in the inventory, as spare. Men without a weapon or armour
-  fight without.
+- **Giving to a stack** (`Group.give()`, the Give button on the party screen): an item from
+  the inventory goes to that stack, if it can use it: its type's weapons (fighters melee,
+  spearmen polearms, archers ranged), armour, a shield if shielded, a horse if mounted.
+- A stack always **uses the best it holds**, one piece per man and slot; whatever it no longer
+  needs goes back to the inventory.
+- **Horses and shields**: a man given a horse from the inventory becomes the mounted variant
+  of his type, a man given a shield the shielded variant (`give_horses()`, `give_shields()`,
+  the ± buttons). Taking them away returns them to the inventory.
+- **Equip all** (`Group.equip_all()`): all weapons and armour of the group are pooled and
+  handed out again, the best to the highest ranks first. Horses and shields stay where they
+  are.
+- Men without a weapon or armour fight without.
 
-Putting better weapons in the inventory is how soldiers are given them. A soldier can be
-**given a horse** from the inventory (`Group.give_horses()`, the + horse button on the party
-screen): he becomes the mounted variant of his type. Taking him off it returns the horse.
-
-When a group is raised (`UnitDB.raise_into()`, templates in `troops.json`), each man brings
-one weapon of his type, one armour and, if mounted, a horse, all in the default gear
-("default_gear": standard copper) for now.
+When a group is raised (`UnitDB.raise_into()`, templates in `troops.json`), each man comes
+with one weapon of his type, one armour, a shield if shielded and a horse if mounted, all in
+the default gear ("default_gear": standard copper) for now.
 
 ## Weapons and armour
 
@@ -49,12 +53,13 @@ Each piece is a kind, a material and a quality (`data/units/equipment.json`):
 Qualities: crude, standard, good, exceptional. **Power sums** (material 3/5/7/9/11 for
 weapons and heavy armour, 1–5 for light armour; quality +0/+1/+2/+4) and **price multiplies**
 (material price × 0.5/1/2.2/6). An exceptional steel sword: power 15, 1,080 silver.
-The horse is a plain item (`items.json`).
+The horse and the shield are plain items (`items.json`).
 
 ## Numbers
 
 - **Strength** of one soldier: (attack + defence) × hit points, scaled by rank (×1 to ×2.3)
-  and horse (×1.4). Attack is the power of the weapon he uses, defence that of his armour.
+  and horse (×1.4). Attack is the power of the weapon he uses, defence that of his armour
+  and shield.
 - **Wage** per day: 1 silver, ×1 to ×4.5 by rank, ×2 mounted.
 - **Map speed**: horses speed a band (×1.15); a group goes at its slowest soldier's pace.
 
