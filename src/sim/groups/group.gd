@@ -136,6 +136,12 @@ func give(units: UnitDB, key: String, id: String, n: int) -> int:
 	return n
 
 
+## Men who fall: they leave, their equipment stays with the group's inventory.
+func remove_men(units: UnitDB, key: String, n: int) -> void:
+	add_troops(key, -mini(n, int(troops.get(key, 0))))
+	_trim(units, key)
+
+
 ## What a stack uses, by slot: {"weapon": {item: n}, "armour": {...}, "shield": {...}, "mount": {...}}.
 func stack_use(units: UnitDB, key: String) -> Dictionary:
 	var out := {"weapon": {}, "armour": {}, "shield": {}, "mount": {}}

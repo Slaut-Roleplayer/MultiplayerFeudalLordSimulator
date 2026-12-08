@@ -269,6 +269,23 @@ func drill(g: Group) -> void:
 	g.train(DRILL_XP + DRILL_PER_LEVEL * best, units)
 
 
+## Two groups fight. Near the player (or with the player in it, with_player) the battle is
+## fought round by round (Battle.close, which also stands in for the player's own battles
+## until those get their own system); far away it is settled in one roll (Battle.distant).
+## Groups left without soldiers are gone from the map. Returns the battle report.
+func fight(a: Group, b: Group, player_pos: Vector2, with_player := false) -> Dictionary:
+	var report: Dictionary
+	if with_player or Battle.is_close(world, a, b, player_pos):
+		report = Battle.close(a, b, units, world, rng)
+	else:
+		report = Battle.distant(a, b, units, rng)
+	for g in [a, b]:
+		if g.troop_count() == 0 and groups.has(g):
+			groups.erase(g)
+			report["destroyed"] = report.get("destroyed", []) + [g]
+	return report
+
+
 func _new_id() -> int:
 	_next_id += 1
 	return _next_id

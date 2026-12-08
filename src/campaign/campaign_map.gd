@@ -7,6 +7,7 @@ extends Node2D
 ## Command-line options (after "--"), for automated checks:
 ##   --zoom=Z  --at=SETTLEMENT_ID  --goto=SETTLEMENT_ID  --hours=H  --screenshot=PATH
 ##   --xp=N (give the player experience)  --sheet (open the character sheet)  --party (the party screen)  --spares (put some spare gear in the player's inventory)
+##   --meet (meet the nearest caravan)  --fight (and attack it)
 
 ## Game hours per real second: Normal about 96 s a day, Fast about 53 s, Fastest about 34 s.
 const SPEEDS := [0.0, 0.25, 0.45, 0.7]
@@ -31,6 +32,10 @@ var party: PartyToken
 var player: Hero
 var player_group: Group
 var party_panel: PartyPanel
+var encounter: EncounterPanel
+var pursuit: Group # the group we are marching after
+var _pursuit_hours := 0.0
+const MEET_HEXES := 0.7 # how close two groups must be to meet
 var sheet: CharacterSheet
 var map_size := Vector2.ZERO
 var hours := 8.0 # day 1, 08:00
@@ -126,6 +131,8 @@ func _process(delta: float) -> void:
 			_player_day()
 		party.advance(dh)
 		sim.advance(dh)
+		player_group.pos = party.position
+		_follow(dh)
 		group_layer.queue_redraw()
 		if group_layer.hovered != null:
 			_show_group(group_layer.hovered)
@@ -199,6 +206,16 @@ func _keyboard_pan(delta: float) -> void:
 
 
 func _travel_to(point: Vector2) -> void:
+	var g := group_layer.pick(point)
+	if g != null:
+		pursuit = g
+		_pursuit_hours = 0.0
+		party.go_to(g.pos)
+		status_label.text = "Marching after %s." % g.name
+		if speed == 0:
+			_set_speed(_last_speed)
+		return
+	pursuit = null
 	var s := layer.pick(point)
 	var dest: Vector2 = s["pos"] if not s.is_empty() else point
 	if not party.go_to(dest, s):
@@ -211,6 +228,8 @@ func _travel_to(point: Vector2) -> void:
 
 
 func _on_arrived(target: Dictionary) -> void:
+	if pursuit != null:
+		return # still chasing: _follow sets the next leg
 	if target.is_empty():
 		status_label.text = "Arrived. The warband makes camp."
 	else:
@@ -277,7 +296,20 @@ func _refresh_date() -> void:
 # --- HUD -----------------------------------------------------------------------
 
 func _build_hud() -> void:
+	# a faint sepia wash over the map, under the HUD
+	var wash := CanvasLayer.new()
+	wash.layer = 1
+	add_child(wash)
+	var sepia := ColorRect.new()
+	sepia.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sepia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://src/campaign/sepia.gdshader")
+	sepia.material = sm
+	wash.add_child(sepia)
+
 	var hud := CanvasLayer.new()
+	hud.layer = 2
 	add_child(hud)
 
 	var top := PanelContainer.new()
@@ -313,6 +345,15 @@ func _build_hud() -> void:
 	pb.pressed.connect(_toggle_party)
 	row.add_child(pb)
 	row.add_child(_label("Click: travel   Right-drag: pan   Wheel: zoom   Space: pause   F: find party   C: character   P: party   T: traffic   G: hexes", MUTED, 13))
+
+	encounter = EncounterPanel.new()
+	encounter.visible = false
+	encounter.set_anchors_preset(Control.PRESET_CENTER)
+	encounter.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	encounter.grow_vertical = Control.GROW_DIRECTION_BOTH
+	encounter.attack.connect(_attack)
+	encounter.leave.connect(func() -> void: encounter.visible = false)
+	hud.add_child(encounter)
 
 	party_panel = PartyPanel.new()
 	party_panel.visible = false
@@ -497,6 +538,41 @@ static func _thousands(n: int) -> String:
 	return s + out
 
 
+## Keeps after the group we chase; when we reach it, we meet.
+func _follow(dh: float) -> void:
+	if pursuit == null:
+		return
+	if not sim.groups.has(pursuit):
+		pursuit = null
+		return
+	var meet := MEET_HEXES * world.hex.squash * world.hex.unit
+	if party.position.distance_to(pursuit.pos) <= meet:
+		var met := pursuit
+		pursuit = null
+		party.go_to(party.position)
+		_set_speed(0)
+		_meet(met)
+		return
+	_pursuit_hours += dh
+	if _pursuit_hours >= 1.0 or not party.is_moving():
+		_pursuit_hours = 0.0
+		party.go_to(pursuit.pos)
+
+
+func _meet(g: Group) -> void:
+	encounter.meet(player_group, g, sim.units)
+
+
+## The player attacks: fought round by round (Battle.close stands in for the player's own
+## battles until they have their own system).
+func _attack(other: Group) -> void:
+	var rep := sim.fight(player_group, other, party.position, true)
+	encounter.report(rep, player_group, other)
+	group_layer.queue_redraw()
+	if party_panel.visible:
+		party_panel.refresh()
+
+
 ## Midnight for the player's band: wages are paid and the men drill.
 func _player_day() -> void:
 	player_group.gold -= player_group.wages(sim.units)
@@ -601,6 +677,17 @@ func _run_cli() -> void:
 		player_group.add_item(UnitDB.item_key("heavy", "armour", 2, 1), 3)
 		player_group.add_item(sim.units.horse(), 2)
 		player_group.add_item(sim.units.shield(), 2)
+	if args.has("meet") or args.has("fight"):
+		var near: Group = null
+		for g in sim.groups:
+			if not g.naval and (near == null or g.pos.distance_to(party.position) < near.pos.distance_to(party.position)):
+				near = g
+		if near != null:
+			party.position = near.pos
+			camera.position = near.pos
+			_meet(near)
+			if args.has("fight"):
+				_attack(near)
 	if args.has("party"):
 		_toggle_party()
 	if args.has("screenshot"):
