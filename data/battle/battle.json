@@ -4,7 +4,10 @@
  "distant": {
   "_doc": "Winner by strength with some luck; the loser loses most of his men, the winner fewer the more lopsided it was.",
   "luck": 0.25,
-  "loser_losses": [0.5, 0.9],
+  "loser_losses": [
+   0.5,
+   0.9
+  ],
   "winner_losses": 0.35
  },
  "close": {
@@ -18,7 +21,7 @@
   "morale_per_leadership": 0.05,
   "morale_per_rank": 0.08,
   "morale_loss_per_loss": 2.5,
-  "_doc_morale": "Each round a side loses morale_loss_per_loss × the share of its men it lost; when it falls below rout_at it flees.",
+  "_doc_morale": "Each round a side loses morale_loss_per_loss \u00d7 the share of its men it lost; when it falls below rout_at it flees.",
   "rout_at": 0.35,
   "pursuit": 0.08,
   "pursuit_per_rider_share": 0.25,
@@ -26,12 +29,64 @@
  },
  "terrain": {
   "_doc": "By the biome of the battle hex: multipliers on archers' power and riders' power, and rough ground (hills, mountains) by terrain cost.",
-  "open": {"name": "open ground", "ranged": 1.0, "mounted": 1.2},
-  "forest": {"name": "woods", "ranged": 0.6, "mounted": 0.6},
-  "marsh": {"name": "marsh", "ranged": 0.9, "mounted": 0.5},
-  "rough": {"name": "rough hills", "ranged": 1.1, "mounted": 0.7},
-  "snow": {"name": "snow and rock", "ranged": 0.8, "mounted": 0.5},
-  "biomes": {"open": [5, 7, 10, 11, 12, 13, 14, 15, 19], "forest": [6, 8, 9, 16, 17], "marsh": [18], "snow": [4, 20]},
+  "open": {
+   "name": "open ground",
+   "ranged": 1.0,
+   "mounted": 1.2
+  },
+  "forest": {
+   "name": "woods",
+   "ranged": 0.6,
+   "mounted": 0.6
+  },
+  "marsh": {
+   "name": "marsh",
+   "ranged": 0.9,
+   "mounted": 0.5
+  },
+  "rough": {
+   "name": "rough hills",
+   "ranged": 1.1,
+   "mounted": 0.7
+  },
+  "snow": {
+   "name": "snow and rock",
+   "ranged": 0.8,
+   "mounted": 0.5
+  },
+  "biomes": {
+   "open": [
+    5,
+    7,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    19
+   ],
+   "forest": [
+    6,
+    8,
+    9,
+    16,
+    17
+   ],
+   "marsh": [
+    18
+   ],
+   "snow": [
+    4,
+    20
+   ]
+  },
   "rough_cost": 5.0
+ },
+ "loot": {
+  "_doc": "What the winner can take from the beaten: the equipment in their inventory (which includes their dead's), a share of their silver and of their cargo; everything if they are wiped out.",
+  "items": 1.0,
+  "silver": 0.5,
+  "cargo": 0.5
  }
 }

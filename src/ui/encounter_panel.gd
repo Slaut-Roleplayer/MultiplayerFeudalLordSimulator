@@ -5,6 +5,7 @@ extends PanelContainer
 
 signal attack(other: Group)
 signal leave
+signal spoils(other: Group, loot: Dictionary)
 
 const PANEL := Color(0.16, 0.14, 0.12, 0.97)
 const TEXT := Color("efe3c8")
@@ -46,13 +47,16 @@ func meet(me: Group, other: Group, units: UnitDB) -> void:
 
 func report(rep: Dictionary, me: Group, other: Group) -> void:
 	var lines := PackedStringArray(["[b]Battle[/b]"])
-	for l in rep["log"]:
+	var shown: Array = rep["log"]
+	for l in shown.slice(maxi(0, shown.size() - 6)):
 		lines.append(l)
 	var outcome := "Neither side gives way."
 	if rep["winner"] == 0:
 		outcome = "You win."
 	elif rep["winner"] == 1:
 		outcome = "You are beaten."
+	elif rep.get("retreat", false):
+		outcome = "You withdraw."
 	lines.append("")
 	lines.append("[b]%s[/b] You lost %d men, they lost %d." % [outcome, rep["lost"][0], rep["lost"][1]])
 	if other in rep.get("destroyed", []):
@@ -60,7 +64,10 @@ func report(rep: Dictionary, me: Group, other: Group) -> void:
 	elif other.troop_count() > 0:
 		lines.append("[color=#a99a80]%s has %d men left.[/color]" % [other.name, other.troop_count()])
 	_text.text = "\n".join(lines)
-	_set_buttons([["Close", func() -> void: leave.emit()]])
+	if rep["winner"] == 0 and rep.has("loot"):
+		_set_buttons([["Take the spoils", func() -> void: spoils.emit(other, rep["loot"])], ["Close", func() -> void: leave.emit()]])
+	else:
+		_set_buttons([["Close", func() -> void: leave.emit()]])
 	visible = true
 
 

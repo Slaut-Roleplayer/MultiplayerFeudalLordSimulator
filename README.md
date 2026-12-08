@@ -113,3 +113,4 @@ A party covers about 20 map units a day on open grassland (roughly 160 to 260 km
 ## Credits
 
 - Map symbols (trees, mountains): Cartography Pack by Kenney (www.kenney.nl), CC0.
+- Item icons: Henrique Lazarini (7Soul1), HomoHikka, alizard (opengameart.org), CC0.

@@ -1,0 +1,196 @@
+class_name Merchants
+extends RefCounted
+## The merchants of one settlement (rules in data/economy/merchants.json): which exist, what
+## they have in stock, their prices. The goods market itself is the settlement's Market:
+## it sells what it has in stock and buys only what its people or workshops use.
+
+const PATH := "res://data/economy/merchants.json"
+
+static var _rules := {}
+
+var market: Market
+var units: UnitDB
+var kinds: Array[String] = [] # merchants present
+var stock := {} # merchant kind -> {item id: count}
+var _last_restock := -1000
+
+
+static func rules() -> Dictionary:
+	if _rules.is_empty():
+		_rules = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	return _rules
+
+
+func setup(m: Market, u: UnitDB) -> void:
+	market = m
+	units = u
+	var db := market.db
+	for k in rules()["kinds"]:
+		var r: Dictionary = rules()["kinds"][k]
+		var present := false
+		if r.has("workshop"):
+			for w in market.workshops:
+				if db.recipes[w["recipe"]]["id"] == r["workshop"]:
+					present = true
+		else:
+			var g: int = db.index[r["good"]]
+			present = market.produce[g] > 0.0 or market.stock[g] >= 1.0
+		if present:
+			kinds.append(k)
+
+
+func has_any() -> bool:
+	return not kinds.is_empty()
+
+
+func name_of(kind: String) -> String:
+	return rules()["kinds"][kind]["name"]
+
+
+## Material tiers this settlement's smiths can work.
+func materials() -> Array[int]:
+	var out: Array[int] = [0]
+	var mats: Dictionary = rules()["materials"]
+	for t in mats:
+		var ok := true
+		for good in mats[t]:
+			var g: int = market.db.index[good]
+			if market.produce[g] <= 0.0 and market.stock[g] < 1.0:
+				ok = false
+		if ok:
+			out.append(int(t))
+	return out
+
+
+## Fresh stock every few days.
+func restock(day: int, rng: RandomNumberGenerator) -> void:
+	if day - _last_restock < int(rules()["restock_days"]):
+		return
+	_last_restock = day
+	stock.clear()
+	var mats := materials()
+	var qw: Array = rules()["quality_weights"]
+	var sz: Array = rules()["stock"]
+	for k in kinds:
+		var s := {}
+		var sells: Array = rules()["kinds"][k]["sells"]
+		for i in rng.randi_range(int(sz[0]), int(sz[1])):
+			var what: String = sells[rng.randi() % sells.size()]
+			var id: String
+			if what == "horse":
+				id = units.horse()
+			elif what == "shield":
+				id = units.shield()
+			else:
+				var form := units.weapon_form(what) if what in UnitDB.WEAPONS else "armour"
+				id = UnitDB.item_key(what, form, mats[rng.randi() % mats.size()], _weighted(rng, qw))
+			s[id] = int(s.get(id, 0)) + 1
+		stock[k] = s
+
+
+func _weighted(rng: RandomNumberGenerator, w: Array) -> int:
+	var total := 0.0
+	for x in w:
+		total += float(x)
+	var r := rng.randf() * total
+	for i in w.size():
+		r -= float(w[i])
+		if r <= 0.0:
+			return i
+	return 0
+
+
+## Which merchant here deals in this item, or "".
+func dealer_for(id: String) -> String:
+	var kind := units.item_kind(id)
+	if id == units.horse():
+		kind = "horse"
+	elif id == units.shield():
+		kind = "shield"
+	for k in kinds:
+		if kind in rules()["kinds"][k]["sells"]:
+			return k
+	return ""
+
+
+## What the merchant asks for one: the item's price times how dear its good is here.
+func price(id: String) -> float:
+	var k := dealer_for(id)
+	var base := float(units.item_info(id).get("price", 0.0))
+	if k == "":
+		return base
+	var g: int = market.db.index[rules()["kinds"][k]["good"]]
+	return roundf(base * market.price(g) / market.db.base_price[g])
+
+
+## What he pays for one; 0 if nobody here deals in it.
+func buy_price(id: String) -> float:
+	if dealer_for(id) == "":
+		return 0.0
+	return roundf(price(id) * float(rules()["buy_share"]))
+
+
+## The group buys one item. Returns false if it can't.
+func sell_item(g: Group, id: String) -> bool:
+	var k := dealer_for(id)
+	if k == "" or int(stock.get(k, {}).get(id, 0)) <= 0:
+		return false
+	var p := price(id)
+	if g.gold < p:
+		return false
+	g.gold -= p
+	market.gold += p
+	stock[k][id] = int(stock[k][id]) - 1
+	if int(stock[k][id]) <= 0:
+		stock[k].erase(id)
+	g.add_item(id, 1)
+	return true
+
+
+## The group sells one item from its inventory. Returns false if nobody takes it.
+func buy_item(g: Group, id: String) -> bool:
+	var k := dealer_for(id)
+	var p := buy_price(id)
+	if k == "" or int(g.items.get(id, 0)) <= 0 or market.gold < p:
+		return false
+	g.add_item(id, -1)
+	g.gold += p
+	market.gold -= p
+	stock[k][id] = int(stock.get(k, {}).get(id, 0)) + 1
+	return true
+
+
+# --- goods ---------------------------------------------------------------------------
+
+## Goods this market sells (it has some) and buys (its people or workshops use them).
+func sells_good(gi: int) -> bool:
+	return market.stock[gi] >= 1.0
+
+
+func buys_good(gi: int) -> bool:
+	return market.desired[gi] > 0.0
+
+
+## The group buys `qty` of a good, as far as its silver and room allow. Returns units bought.
+func buy_good(g: Group, gi: int, qty: float) -> float:
+	var room := (g.capacity - g.cargo_weight(market.db)) / maxf(market.db.weight[gi], 0.01)
+	qty = minf(qty, room)
+	if qty <= 0.0:
+		return 0.0
+	var r := market.sell_to_trader(gi, qty, INF, g.gold)
+	g.gold -= r[1]
+	if r[0] > 0.0:
+		g.basis[gi] = (g.basis[gi] * g.cargo[gi] + r[1]) / (g.cargo[gi] + r[0])
+	g.cargo[gi] += r[0]
+	return r[0]
+
+
+## The group sells `qty` of a good it carries. Returns units sold.
+func sell_good(g: Group, gi: int, qty: float) -> float:
+	if not buys_good(gi):
+		return 0.0
+	qty = minf(qty, g.cargo[gi])
+	var r := market.buy_from_trader(gi, qty, 0.0)
+	g.cargo[gi] -= r[0]
+	g.gold += r[1]
+	return r[0]

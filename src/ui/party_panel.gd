@@ -97,18 +97,16 @@ func refresh() -> void:
 		var step := units.xp_to_next(u["rank"])
 		grid.add_child(_label("—" if step == INF else "%d%%" % roundi(100.0 * float(group.troop_xp.get(k, 0.0)) / (step * n)), MUTED, 14))
 		var use := group.stack_use(units, k)
-		var uses := PackedStringArray()
-		for slot in ["weapon", "armour"]:
+		var uses := HFlowContainer.new()
+		uses.custom_minimum_size.x = 300
+		for slot in ["weapon", "armour", "shield", "mount"]:
 			var got := 0
 			for id in use[slot]:
-				uses.append("%d %s" % [use[slot][id], units.item_name(id)])
+				uses.add_child(ItemChip.make(units, id, int(use[slot][id])))
 				got += int(use[slot][id])
-			if got < n:
-				uses.append("%d without %s" % [n - got, slot])
-		var ul := _label(", ".join(uses), MUTED, 13)
-		ul.custom_minimum_size.x = 300
-		ul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		grid.add_child(ul)
+			if got < n and slot in ["weapon", "armour"]:
+				uses.add_child(_label("%d without %s" % [n - got, slot], MUTED, 13))
+		grid.add_child(uses)
 		# what can be done for this stack
 		var acts := HBoxContainer.new()
 		var give := OptionButton.new()
@@ -144,12 +142,10 @@ func refresh() -> void:
 	else:
 		var ids := spare.keys()
 		ids.sort_custom(func(a: String, b: String) -> bool: return units.item_kind(a) < units.item_kind(b) or (units.item_kind(a) == units.item_kind(b) and units.item_power(a) > units.item_power(b)))
-		var lines := PackedStringArray()
+		var flow := HFlowContainer.new()
 		for id in ids:
-			lines.append("%d %s" % [spare[id], units.item_name(id)])
-		var il := _label(", ".join(lines), MUTED, 14)
-		il.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_body.add_child(il)
+			flow.add_child(ItemChip.make(units, id, int(spare[id])))
+		_body.add_child(flow)
 
 
 func _button(text: String, action: Callable, enabled := true) -> Button:

@@ -1,0 +1,105 @@
+class_name MarketPanel
+extends PanelBase
+## Trading in a settlement: its merchants (weaponsmith, armourer, horse dealer, where there
+## are any), what they sell and what they would give for your spare equipment; and the goods
+## market, which sells what it has and buys only what its people or workshops use.
+
+var sim: WorldSim
+var me: Group
+var settlement := {}
+
+
+func panel_size() -> Vector2:
+	return Vector2(1000, 600)
+
+
+func open(p_sim: WorldSim, p_me: Group, s: Dictionary) -> void:
+	sim = p_sim
+	me = p_me
+	settlement = s
+	refresh()
+	visible = true
+
+
+func refresh() -> void:
+	clear()
+	var mer := sim.merchants_of(settlement["id"])
+	var units := sim.units
+	title("Market of %s" % settlement["name"])
+	_body.add_child(label("Your silver %d   ·   cargo %d of %d   ·   the market holds %d silver" % [
+		me.gold, me.cargo_weight(sim.db), me.capacity, mer.market.gold], MUTED, 14))
+
+	if mer.kinds.is_empty():
+		_body.add_child(label("No smith, armourer or horse dealer here.", MUTED, 14))
+	for k in mer.kinds:
+		_body.add_child(label(mer.name_of(k), TEXT, 18))
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", 16)
+		var have: Dictionary = mer.stock.get(k, {})
+		if have.is_empty():
+			flow.add_child(label("Sold out.", MUTED, 14))
+		var ids := have.keys()
+		ids.sort_custom(func(a: String, b: String) -> bool: return units.item_power(a) > units.item_power(b))
+		for id in ids:
+			var p := mer.price(id)
+			var chip := ItemChip.make(units, id, int(have[id]), "Buy %d" % p, func() -> void:
+				mer.sell_item(me, id)
+				changed.emit()
+				refresh())
+			chip.get_child(chip.get_child_count() - 1).disabled = me.gold < p
+			flow.add_child(chip)
+		_body.add_child(flow)
+
+	# selling spare equipment
+	var sellable := me.items.keys().filter(func(id: String) -> bool: return mer.buy_price(id) > 0.0)
+	_body.add_child(label("Sell your spare equipment", TEXT, 18))
+	if sellable.is_empty():
+		_body.add_child(label("Nobody here wants what you have spare.", MUTED, 14))
+	else:
+		var flow2 := HFlowContainer.new()
+		flow2.add_theme_constant_override("h_separation", 16)
+		for id in sellable:
+			flow2.add_child(ItemChip.make(units, id, int(me.items[id]), "Sell %d" % mer.buy_price(id), func() -> void:
+				mer.buy_item(me, id)
+				changed.emit()
+				refresh()))
+		_body.add_child(flow2)
+
+	# goods
+	_body.add_child(label("Goods", TEXT, 18))
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 14)
+	_body.add_child(grid)
+	for t in ["Good", "Price", "Here", "You have", "", ""]:
+		grid.add_child(label(t, MUTED, 13))
+	var db := sim.db
+	for gi in db.count():
+		var sells := mer.sells_good(gi)
+		var buys := mer.buys_good(gi)
+		var carry := me.cargo[gi] if gi < me.cargo.size() else 0.0
+		if not sells and not (buys and carry >= 1.0):
+			continue
+		grid.add_child(label(db.goods[gi]["name"], TEXT, 14))
+		grid.add_child(label("%d" % mer.market.price(gi), TEXT, 14))
+		grid.add_child(label("%d" % mer.market.stock[gi], MUTED, 14))
+		grid.add_child(label("%d" % carry, MUTED, 14))
+		var b := HBoxContainer.new()
+		b.add_child(button("Buy 1", func() -> void: _goods(mer, gi, 1.0), sells))
+		b.add_child(button("Buy 10", func() -> void: _goods(mer, gi, 10.0), sells))
+		grid.add_child(b)
+		var sb := HBoxContainer.new()
+		sb.add_child(button("Sell 1", func() -> void: _goods(mer, gi, -1.0), buys and carry >= 1.0))
+		sb.add_child(button("Sell all", func() -> void: _goods(mer, gi, -carry), buys and carry >= 1.0))
+		if not buys:
+			sb.add_child(label("not wanted here", MUTED, 12))
+		grid.add_child(sb)
+
+
+func _goods(mer: Merchants, gi: int, qty: float) -> void:
+	if qty > 0.0:
+		mer.buy_good(me, gi, qty)
+	else:
+		mer.sell_good(me, gi, -qty)
+	changed.emit()
+	refresh()

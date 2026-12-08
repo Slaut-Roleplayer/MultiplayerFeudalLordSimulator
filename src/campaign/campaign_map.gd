@@ -7,7 +7,8 @@ extends Node2D
 ## Command-line options (after "--"), for automated checks:
 ##   --zoom=Z  --at=SETTLEMENT_ID  --goto=SETTLEMENT_ID  --hours=H  --screenshot=PATH
 ##   --xp=N (give the player experience)  --sheet (open the character sheet)  --party (the party screen)  --spares (put some spare gear in the player's inventory)
-##   --meet (meet the nearest caravan)  --fight (and attack it)
+##   --meet (meet the nearest caravan)  --fight (and attack it)  --market=SETTLEMENT_ID
+##   --strong=N (add N warriors before fighting)  --rounds=N (play N steps of the battle)
 
 ## Game hours per real second: Normal about 96 s a day, Fast about 53 s, Fastest about 34 s.
 const SPEEDS := [0.0, 0.25, 0.45, 0.7]
@@ -33,6 +34,11 @@ var player: Hero
 var player_group: Group
 var party_panel: PartyPanel
 var encounter: EncounterPanel
+var loot_panel: LootPanel
+var battle_screen: BattleScreen
+var market_panel: MarketPanel
+var here := {} # the settlement we are in, if any
+var market_button: Button
 var pursuit: Group # the group we are marching after
 var _pursuit_hours := 0.0
 const MEET_HEXES := 0.7 # how close two groups must be to meet
@@ -94,6 +100,8 @@ func _ready() -> void:
 	player_group.faction = START_FACTION
 	player_group.heroes.append(player)
 	player_group.gold = player.gold
+	player_group.cargo = sim.db.zeros()
+	player_group.basis = sim.db.zeros()
 	var start_rng := RandomNumberGenerator.new()
 	start_rng.seed = 42
 	sim.units.raise_into(player_group, start_rng, START_FACTION, "peasants", 6)
@@ -205,7 +213,15 @@ func _keyboard_pan(delta: float) -> void:
 		_clamp_camera()
 
 
+func _open_market() -> void:
+	if not here.is_empty():
+		market_panel.open(sim, player_group, here)
+
+
 func _travel_to(point: Vector2) -> void:
+	here = {}
+	market_button.disabled = true
+	market_panel.visible = false
 	var g := group_layer.pick(point)
 	if g != null:
 		pursuit = g
@@ -234,6 +250,8 @@ func _on_arrived(target: Dictionary) -> void:
 		status_label.text = "Arrived. The warband makes camp."
 	else:
 		status_label.text = "Arrived at %s." % target["name"]
+		here = target
+		market_button.disabled = false
 		layer.set_selected(target)
 		_show_info(target)
 	_set_speed(0)
@@ -339,6 +357,12 @@ func _build_hud() -> void:
 	cb.focus_mode = Control.FOCUS_NONE
 	cb.pressed.connect(_toggle_sheet)
 	row.add_child(cb)
+	market_button = Button.new()
+	market_button.text = "Market"
+	market_button.focus_mode = Control.FOCUS_NONE
+	market_button.disabled = true
+	market_button.pressed.connect(_open_market)
+	row.add_child(market_button)
 	var pb := Button.new()
 	pb.text = "Party"
 	pb.focus_mode = Control.FOCUS_NONE
@@ -353,7 +377,20 @@ func _build_hud() -> void:
 	encounter.grow_vertical = Control.GROW_DIRECTION_BOTH
 	encounter.attack.connect(_attack)
 	encounter.leave.connect(func() -> void: encounter.visible = false)
+	encounter.spoils.connect(func(other: Group, loot: Dictionary) -> void:
+		encounter.visible = false
+		loot_panel.open(sim, player_group, other, loot))
 	hud.add_child(encounter)
+
+	battle_screen = BattleScreen.new()
+	battle_screen.finished.connect(_battle_over)
+	hud.add_child(battle_screen)
+	loot_panel = LootPanel.new()
+	loot_panel.changed.connect(_on_player_changed)
+	hud.add_child(loot_panel)
+	market_panel = MarketPanel.new()
+	market_panel.changed.connect(_on_player_changed)
+	hud.add_child(market_panel)
 
 	party_panel = PartyPanel.new()
 	party_panel.visible = false
@@ -563,12 +600,25 @@ func _meet(g: Group) -> void:
 	encounter.meet(player_group, g, sim.units)
 
 
-## The player attacks: fought round by round (Battle.close stands in for the player's own
-## battles until they have their own system).
+## The player attacks: the battle screen (TacticalBattle) takes over until it's decided.
 func _attack(other: Group) -> void:
-	var rep := sim.fight(player_group, other, party.position, true)
-	encounter.report(rep, player_group, other)
+	encounter.visible = false
+	_foe = other
+	var tb := TacticalBattle.new()
+	player_group.pos = party.position
+	tb.setup(player_group, other, sim.units, world, sim.rng)
+	tb.start()
+	battle_screen.open(tb)
+
+
+var _foe: Group
+
+
+func _battle_over(rep: Dictionary) -> void:
+	sim.finish_battle(player_group, _foe, rep, true)
+	encounter.report(rep, player_group, _foe)
 	group_layer.queue_redraw()
+	_on_player_changed()
 	if party_panel.visible:
 		party_panel.refresh()
 
@@ -687,7 +737,24 @@ func _run_cli() -> void:
 			camera.position = near.pos
 			_meet(near)
 			if args.has("fight"):
+				if args.has("strong"):
+					sim.units.raise_into(player_group, sim.rng, START_FACTION, "warband", int(args["strong"]))
 				_attack(near)
+				for i in int(args.get("rounds", "0")):
+					var tb := battle_screen.battle
+					if tb.state == "event":
+						var cs := tb.choices()
+						for j in cs.size():
+							if cs[j]["ok"]:
+								tb.choose(j)
+								break
+					elif tb.state == "orders":
+						tb.give_order("advance")
+				battle_screen.refresh()
+	if args.has("market"):
+		here = world.by_id[int(args["market"])]
+		market_button.disabled = false
+		_open_market()
 	if args.has("party"):
 		_toggle_party()
 	if args.has("screenshot"):

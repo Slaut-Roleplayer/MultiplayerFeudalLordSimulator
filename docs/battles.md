@@ -2,6 +2,7 @@
 
 Two groups that meet can fight. For now only the player starts fights: click a group on the
 map to march after it; when you reach it you meet it and can **Attack** or **Leave**.
+Attacking opens the battle screen (C).
 AI groups have no reason to fight each other yet, but `WorldSim.fight(a, b, player_pos)`
 settles any fight between two groups.
 
@@ -11,7 +12,7 @@ There will be four kinds of battle:
 | --- | --- | --- | --- |
 | A | far from the player | one roll | done (`Battle.distant`) |
 | B | near the player (within 12 hexes) | rounds with terrain, unit types, morale | done (`Battle.close`) |
-| C | with the player in it | elaborate rounds with tactical decisions and events | not yet: B stands in |
+| C | with the player in it | rounds of orders, events, dice rolls and choices | done (`TacticalBattle`) |
 | D | real time | later | — |
 
 All numbers are in `data/battle/battle.json`.
@@ -37,3 +38,40 @@ the winner up to 35% the closer it was.
 - **Surgery**: each level saves 4% of a side's fallen, who stay in the ranks.
 - The equipment of the dead stays with their group's inventory. A group left with no
   soldiers is gone from the map.
+
+## C: the player's battles
+
+Rules and event cards: `data/battle/tactical.json`; engine `src/sim/battle/tactical_battle.gd`;
+screen `src/ui/battle_screen.gd`.
+
+- **Opening volleys** if either side has archers.
+- Then up to 10 **rounds**. Before a round, an **event** may come up (60% of the time, each at
+  most once a battle), drawn by weight among those that fit: the terrain, the round, either
+  side's morale, whether someone has archers or riders. Fifteen so far: rain, fog, a
+  champion's challenge, a gap in their line, your men wavering, high ground, arrows at the
+  officers, panicking horses, their baggage, low sun, mud, dust on the road, the treeline,
+  their captain rallying them, the wounded.
+- Each event offers **choices**. Some act at once (good and bad together: raise the shields
+  and fight weaker this round; promise silver for morale). Others call for a **d20 roll**: the
+  best hero's skill + attribute/4 (+ weapon proficiency/40 for a duel) against a difficulty; a
+  natural 20 always succeeds, a 1 always fails. Success and failure each have their effects.
+- Then your **order**: Advance, Hold the line (strike less, lose fewer, steady the line),
+  Charge (hit and bleed harder; shakes them if you hurt them more), Loose arrows (archers
+  only), Send the riders round (a Riding roll), Fall back (a Tactics roll: leave the field
+  cleanly or badly). The enemy picks its own: shoots while it can, charges when much stronger,
+  holds when shaken or weaker.
+- The round is fought like B (terrain, unit types, spearmen against riders) with the orders
+  and any lasting effects (power changes for some rounds) applied; losses lower morale; a
+  side that breaks runs and is pursued.
+- Effects available to event cards: morale for either side; power changes by kind of soldier
+  for some rounds; losses for either side; hit points of the leader; fallen men getting up
+  again; ending the battle.
+- Battles are slower than B's (kill rate 7%, morale loss 1.8× the share lost) so there are
+  decisions to make.
+
+## Spoils
+
+When a battle is won, the beaten leave behind the equipment in their inventory (which
+includes their dead men's), half their silver and half their cargo; everything if they are
+wiped out (`battle.json` "loot"). AI winners take what they can carry; the player gets the
+**spoils** screen and takes piece by piece or everything, cargo up to what the band can carry.

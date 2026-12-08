@@ -72,6 +72,27 @@ func item_info(id: String) -> Dictionary:
 		"price": float(mat["price"]) * float(qual["price"])}
 
 
+## The item's icon (assets/icons, built by tools/icons/build_icons.py), or null.
+func icon(id: String) -> Texture2D:
+	if _icons.has(id):
+		return _icons[id]
+	var path := ""
+	if id == horse():
+		path = "res://assets/icons/horse.png"
+	elif id == shield():
+		path = "res://assets/icons/shield.png"
+	else:
+		var info := item_info(id)
+		if not info.is_empty():
+			path = "res://assets/icons/%s_%s_%d.png" % [info["kind"], info["form"], info["material"]]
+	var tex: Texture2D = load(path) if path != "" and ResourceLoader.exists(path) else null
+	_icons[id] = tex
+	return tex
+
+
+var _icons := {}
+
+
 func item_name(id: String) -> String:
 	return item_info(id).get("name", id)
 

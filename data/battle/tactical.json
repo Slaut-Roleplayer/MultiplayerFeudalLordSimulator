@@ -1,0 +1,753 @@
+{
+ "_doc": "The player's battles (src/sim/battle/tactical_battle.gd): rounds of orders, with events between them. Rolls are d20 + the best hero's skill + attribute/4 (+ proficiency/40 for weapon rolls) against a difficulty (dc). Effects: morale [own, enemy]; power {side own/enemy/both, what all/ranged/mounted/melee, mult, rounds}; losses {side, what, share}; hero_hp (share of the leader's hit points); restore (share of the side's fallen so far who get up again); end: retreat.",
+ "max_rounds": 10,
+ "event_chance": 0.6,
+ "opening_volley": true,
+ "orders": {
+  "advance": {
+   "name": "Advance",
+   "about": "Close in and fight it out at an even pace.",
+   "power": 1.0,
+   "losses": 1.0
+  },
+  "hold": {
+   "name": "Hold the line",
+   "about": "Stand fast behind shields: you strike less, but lose fewer men and your line steadies.",
+   "power": 0.7,
+   "losses": 0.65,
+   "morale": 0.05
+  },
+  "charge": {
+   "name": "Charge",
+   "about": "Throw everything forward: hit hard, bleed hard. Shakes the enemy if you hurt them more than they hurt you.",
+   "power": 1.35,
+   "losses": 1.25,
+   "shock": 0.15
+  },
+  "volley": {
+   "name": "Loose arrows",
+   "about": "Keep your distance and let the archers work; the rest hang back.",
+   "needs": "archers",
+   "ranged": 1.0,
+   "melee": 0.2,
+   "losses": 0.6
+  },
+  "flank": {
+   "name": "Send the riders round",
+   "about": "Your horsemen ride for the enemy's flank. A Riding roll decides how it goes.",
+   "needs": "riders",
+   "roll": {
+    "skill": "riding",
+    "attr": "agility",
+    "dc": 12
+   },
+   "success": {
+    "power": {
+     "side": "own",
+     "what": "mounted",
+     "mult": 1.6,
+     "rounds": 1
+    },
+    "morale": [
+     0.0,
+     -0.2
+    ],
+    "log": "The riders crash into their flank."
+   },
+   "failure": {
+    "losses": {
+     "side": "own",
+     "what": "mounted",
+     "share": 0.15
+    },
+    "log": "The riders are seen coming and cut up."
+   }
+  },
+  "retreat": {
+   "name": "Fall back",
+   "about": "Try to break off and leave the field. A Tactics roll decides how clean it is.",
+   "roll": {
+    "skill": "tactics",
+    "attr": "intelligence",
+    "dc": 11
+   },
+   "success": {
+    "end": "retreat",
+    "losses": {
+     "side": "own",
+     "share": 0.03
+    },
+    "log": "You pull back in good order."
+   },
+   "failure": {
+    "end": "retreat",
+    "losses": {
+     "side": "own",
+     "share": 0.15
+    },
+    "morale": [
+     -0.2,
+     0.0
+    ],
+    "log": "The withdrawal turns into a scramble; the rear guard pays."
+   }
+  }
+ },
+ "events": [
+  {
+   "id": "rain",
+   "title": "Rain",
+   "text": "A cold rain sweeps over the field. Bowstrings go slack.",
+   "weight": 3,
+   "choices": [
+    {
+     "text": "Close in while their bows are useless",
+     "effects": {
+      "power": {
+       "side": "both",
+       "what": "ranged",
+       "mult": 0.4,
+       "rounds": 2
+      },
+      "morale": [
+       0.05,
+       0.0
+      ]
+     }
+    },
+    {
+     "text": "Wait it out",
+     "effects": {
+      "power": {
+       "side": "both",
+       "what": "ranged",
+       "mult": 0.4,
+       "rounds": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "fog",
+   "title": "Fog",
+   "text": "Mist rolls up from the low ground until a man can't see thirty paces.",
+   "weight": 2,
+   "terrain": [
+    "open ground",
+    "marsh",
+    "woods"
+   ],
+   "choices": [
+    {
+     "text": "Slip a party round them in the fog",
+     "roll": {
+      "skill": "tactics",
+      "attr": "intelligence",
+      "dc": 13
+     },
+     "success": {
+      "morale": [
+       0.0,
+       -0.25
+      ],
+      "losses": {
+       "side": "enemy",
+       "share": 0.06
+      },
+      "log": "They come out of the fog behind the enemy line."
+     },
+     "failure": {
+      "morale": [
+       -0.1,
+       0.0
+      ],
+      "losses": {
+       "side": "own",
+       "share": 0.05
+      },
+      "log": "They lose their way and walk into the enemy."
+     }
+    },
+    {
+     "text": "Close ranks and wait",
+     "effects": {
+      "power": {
+       "side": "both",
+       "what": "all",
+       "mult": 0.6,
+       "rounds": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "champion",
+   "title": "A champion steps out",
+   "text": "A huge warrior walks out between the lines and calls for your best man.",
+   "weight": 2,
+   "min_round": 1,
+   "choices": [
+    {
+     "text": "Meet him yourself",
+     "roll": {
+      "skill": "heavy_blows",
+      "attr": "strength",
+      "proficiency": "one_handed",
+      "dc": 14
+     },
+     "success": {
+      "morale": [
+       0.2,
+       -0.3
+      ],
+      "log": "He falls. A roar goes up from your men."
+     },
+     "failure": {
+      "morale": [
+       -0.25,
+       0.1
+      ],
+      "hero_hp": -0.5,
+      "log": "You are beaten down and dragged back by your men."
+     }
+    },
+    {
+     "text": "Send an arrow at him instead",
+     "needs": "archers",
+     "roll": {
+      "skill": "bow_strength",
+      "attr": "agility",
+      "dc": 11
+     },
+     "success": {
+      "morale": [
+       0.05,
+       -0.1
+      ],
+      "log": "He drops; his own side jeers at the cowardice of it, but he is dead."
+     },
+     "failure": {
+      "morale": [
+       -0.1,
+       0.05
+      ],
+      "log": "The arrow misses. Both sides laugh."
+     }
+    },
+    {
+     "text": "Ignore him",
+     "effects": {
+      "morale": [
+       -0.1,
+       0.05
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "gap",
+   "title": "A gap in their line",
+   "text": "Their line bends and opens where two companies meet.",
+   "weight": 3,
+   "min_round": 1,
+   "choices": [
+    {
+     "text": "Drive a wedge into it",
+     "roll": {
+      "skill": "tactics",
+      "attr": "intelligence",
+      "dc": 12
+     },
+     "success": {
+      "losses": {
+       "side": "enemy",
+       "share": 0.08
+      },
+      "morale": [
+       0.05,
+       -0.15
+      ],
+      "log": "The wedge splits them."
+     },
+     "failure": {
+      "losses": {
+       "side": "own",
+       "share": 0.06
+      },
+      "log": "It was a trap: the gap closes on your men."
+     }
+    },
+    {
+     "text": "Don't risk it",
+     "effects": {}
+    }
+   ]
+  },
+  {
+   "id": "waver",
+   "title": "Your men waver",
+   "text": "Men at the back are looking over their shoulders.",
+   "weight": 4,
+   "own_morale_below": 0.7,
+   "choices": [
+    {
+     "text": "Ride along the line and rally them",
+     "roll": {
+      "skill": "leadership",
+      "attr": "charisma",
+      "dc": 11
+     },
+     "success": {
+      "morale": [
+       0.3,
+       0.0
+      ],
+      "log": "They take heart and hold."
+     },
+     "failure": {
+      "morale": [
+       -0.1,
+       0.0
+      ],
+      "log": "Nobody listens."
+     }
+    },
+    {
+     "text": "Promise them silver: 5 a man",
+     "cost_per_man": 5,
+     "effects": {
+      "morale": [
+       0.25,
+       0.0
+      ]
+     }
+    },
+    {
+     "text": "Say nothing",
+     "effects": {
+      "morale": [
+       -0.05,
+       0.0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "high_ground",
+   "title": "High ground",
+   "text": "There is a low rise on your flank, empty for now.",
+   "weight": 2,
+   "terrain": [
+    "open ground",
+    "rough hills"
+   ],
+   "choices": [
+    {
+     "text": "Run for it",
+     "roll": {
+      "skill": "running",
+      "attr": "agility",
+      "dc": 10
+     },
+     "success": {
+      "power": {
+       "side": "own",
+       "what": "all",
+       "mult": 1.25,
+       "rounds": 3
+      },
+      "log": "You hold the rise."
+     },
+     "failure": {
+      "power": {
+       "side": "enemy",
+       "what": "all",
+       "mult": 1.2,
+       "rounds": 2
+      },
+      "log": "They get there first."
+     }
+    },
+    {
+     "text": "Stay where you are",
+     "effects": {}
+    }
+   ]
+  },
+  {
+   "id": "officers",
+   "title": "Arrows at the officers",
+   "text": "Their archers have picked out you and your captains.",
+   "weight": 2,
+   "enemy_has": "archers",
+   "choices": [
+    {
+     "text": "Raise the shields around you",
+     "effects": {
+      "power": {
+       "side": "own",
+       "what": "all",
+       "mult": 0.75,
+       "rounds": 1
+      }
+     }
+    },
+    {
+     "text": "Keep fighting in the open",
+     "roll": {
+      "skill": "shield",
+      "attr": "agility",
+      "dc": 12
+     },
+     "success": {
+      "log": "The arrows go wide."
+     },
+     "failure": {
+      "hero_hp": -0.3,
+      "morale": [
+       -0.1,
+       0.0
+      ],
+      "log": "You are hit."
+     }
+    }
+   ]
+  },
+  {
+   "id": "horses_panic",
+   "title": "The horses panic",
+   "text": "Something spooks the horses; they rear and scream.",
+   "weight": 2,
+   "own_has": "riders",
+   "choices": [
+    {
+     "text": "Calm them",
+     "roll": {
+      "skill": "riding",
+      "attr": "agility",
+      "dc": 12
+     },
+     "success": {
+      "log": "The riders get their mounts in hand."
+     },
+     "failure": {
+      "power": {
+       "side": "own",
+       "what": "mounted",
+       "mult": 0.3,
+       "rounds": 2
+      },
+      "log": "The riders lose control."
+     }
+    },
+    {
+     "text": "Dismount and fight on foot",
+     "effects": {
+      "power": {
+       "side": "own",
+       "what": "mounted",
+       "mult": 0.7,
+       "rounds": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "baggage",
+   "title": "Their baggage",
+   "text": "Some of your men have spotted the enemy's baggage carts, unguarded.",
+   "weight": 2,
+   "min_round": 2,
+   "choices": [
+    {
+     "text": "Forbid it",
+     "roll": {
+      "skill": "leadership",
+      "attr": "charisma",
+      "dc": 10
+     },
+     "success": {
+      "log": "The men stay in the line."
+     },
+     "failure": {
+      "morale": [
+       -0.1,
+       0.0
+      ],
+      "power": {
+       "side": "own",
+       "what": "all",
+       "mult": 0.8,
+       "rounds": 1
+      },
+      "log": "Grumbling, and some slip away anyway."
+     }
+    },
+    {
+     "text": "Let them have it",
+     "effects": {
+      "morale": [
+       0.1,
+       -0.05
+      ],
+      "power": {
+       "side": "own",
+       "what": "all",
+       "mult": 0.6,
+       "rounds": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "sun",
+   "title": "Low sun",
+   "text": "The sun sits low and full in the enemy's eyes.",
+   "weight": 1,
+   "terrain": [
+    "open ground"
+   ],
+   "choices": [
+    {
+     "text": "Make use of it",
+     "effects": {
+      "power": {
+       "side": "own",
+       "what": "ranged",
+       "mult": 1.4,
+       "rounds": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "mud",
+   "title": "Mud",
+   "text": "The ground churns into a mire under the fighting.",
+   "weight": 2,
+   "terrain": [
+    "marsh",
+    "open ground"
+   ],
+   "choices": [
+    {
+     "text": "Keep the riders back",
+     "effects": {
+      "power": {
+       "side": "own",
+       "what": "mounted",
+       "mult": 0.5,
+       "rounds": 2
+      }
+     }
+    },
+    {
+     "text": "Push through",
+     "roll": {
+      "skill": "riding",
+      "attr": "agility",
+      "dc": 13
+     },
+     "success": {
+      "log": "Your riders find firm ground."
+     },
+     "failure": {
+      "losses": {
+       "side": "own",
+       "what": "mounted",
+       "share": 0.12
+      },
+      "log": "Horses founder in the mud."
+     }
+    }
+   ]
+  },
+  {
+   "id": "reserves",
+   "title": "Dust on the road",
+   "text": "A dust cloud behind the enemy. Reinforcements, or carts?",
+   "weight": 2,
+   "choices": [
+    {
+     "text": "Send a scout to look",
+     "roll": {
+      "skill": "spotting",
+      "attr": "intelligence",
+      "dc": 11
+     },
+     "success": {
+      "morale": [
+       0.1,
+       0.0
+      ],
+      "log": "Only carts. The word spreads and your men grin."
+     },
+     "failure": {
+      "morale": [
+       -0.15,
+       0.0
+      ],
+      "log": "The scout doesn't come back; rumours fly."
+     }
+    },
+    {
+     "text": "Tell the men it's nothing",
+     "roll": {
+      "skill": "persuasion",
+      "attr": "charisma",
+      "dc": 10
+     },
+     "success": {
+      "log": "They believe you."
+     },
+     "failure": {
+      "morale": [
+       -0.1,
+       0.0
+      ],
+      "log": "They don't believe you."
+     }
+    }
+   ]
+  },
+  {
+   "id": "trees",
+   "title": "Into the trees",
+   "text": "The fighting drifts toward the treeline.",
+   "weight": 3,
+   "terrain": [
+    "woods"
+   ],
+   "choices": [
+    {
+     "text": "Lay an ambush among the trunks",
+     "roll": {
+      "skill": "tactics",
+      "attr": "intelligence",
+      "dc": 12
+     },
+     "success": {
+      "losses": {
+       "side": "enemy",
+       "share": 0.07
+      },
+      "morale": [
+       0.0,
+       -0.15
+      ],
+      "log": "They walk into it."
+     },
+     "failure": {
+      "log": "They don't take the bait."
+     }
+    },
+    {
+     "text": "Keep to the clearing",
+     "effects": {
+      "power": {
+       "side": "both",
+       "what": "mounted",
+       "mult": 1.2,
+       "rounds": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "enemy_rally",
+   "title": "Their captain rallies them",
+   "text": "An enemy officer rides along their line shouting.",
+   "weight": 2,
+   "enemy_morale_below": 0.6,
+   "for": "enemy",
+   "choices": [
+    {
+     "text": "Shoot him down",
+     "needs": "archers",
+     "roll": {
+      "skill": "bow_strength",
+      "attr": "agility",
+      "dc": 13
+     },
+     "success": {
+      "morale": [
+       0.05,
+       -0.15
+      ],
+      "log": "He falls from the saddle."
+     },
+     "failure": {
+      "morale": [
+       0.0,
+       0.25
+      ],
+      "log": "He gets them back in line."
+     }
+    },
+    {
+     "text": "Let him shout",
+     "effects": {
+      "morale": [
+       0.0,
+       0.25
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "wounded",
+   "title": "The wounded",
+   "text": "Your wounded are lying where the fighting will roll over them.",
+   "weight": 2,
+   "min_round": 2,
+   "choices": [
+    {
+     "text": "Pull them back",
+     "roll": {
+      "skill": "first_aid",
+      "attr": "intelligence",
+      "dc": 10
+     },
+     "success": {
+      "restore": 0.25,
+      "morale": [
+       0.05,
+       0.0
+      ],
+      "log": "Most of them are dragged clear."
+     },
+     "failure": {
+      "power": {
+       "side": "own",
+       "what": "all",
+       "mult": 0.85,
+       "rounds": 1
+      },
+      "log": "Men break off to help and the line thins."
+     }
+    },
+    {
+     "text": "Leave them",
+     "effects": {
+      "morale": [
+       -0.1,
+       0.0
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "kill_rate": 0.07,
+ "morale_loss_per_loss": 1.8,
+ "_doc_rates": "kill_rate and morale_loss_per_loss replace Battle.close's for the player's battles, so they last long enough to be fought. An event comes up at most once a battle."
+}

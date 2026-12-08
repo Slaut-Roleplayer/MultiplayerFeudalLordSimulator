@@ -279,11 +279,82 @@ func fight(a: Group, b: Group, player_pos: Vector2, with_player := false) -> Dic
 		report = Battle.close(a, b, units, world, rng)
 	else:
 		report = Battle.distant(a, b, units, rng)
+	return finish_battle(a, b, report, with_player)
+
+
+## After any battle: groups left without soldiers leave the map, and the winner gets the
+## spoils (AI winners take them at once; the player chooses on the loot screen).
+func finish_battle(a: Group, b: Group, report: Dictionary, with_player: bool) -> Dictionary:
+	var destroyed := []
 	for g in [a, b]:
 		if g.troop_count() == 0 and groups.has(g):
 			groups.erase(g)
-			report["destroyed"] = report.get("destroyed", []) + [g]
+			destroyed.append(g)
+	report["destroyed"] = destroyed
+	var w: int = report["winner"]
+	if w >= 0:
+		var loser: Group = [a, b][1 - w]
+		report["loot"] = loot_of(loser, loser in destroyed or loser.troop_count() == 0)
+		if not with_player:
+			take_loot([a, b][w], loser, report["loot"]) # AI winners take everything they can
 	return report
+
+
+## What can be taken from a beaten group: {"items": {id: n}, "silver": x, "cargo": {good: units}}.
+func loot_of(loser: Group, wiped: bool) -> Dictionary:
+	var r: Dictionary = Battle.rules()["loot"]
+	var items := {}
+	for id in loser.items:
+		var n := int(round(int(loser.items[id]) * (1.0 if wiped else float(r["items"]))))
+		if n > 0:
+			items[id] = n
+	var cargo := {}
+	for gi in loser.cargo.size():
+		var q := loser.cargo[gi] * (1.0 if wiped else float(r["cargo"]))
+		if q >= 1.0:
+			cargo[gi] = floorf(q)
+	return {"items": items, "silver": floorf(loser.gold * (1.0 if wiped else float(r["silver"]))), "cargo": cargo}
+
+
+## Moves loot from the beaten to the winner: all of `take` that the winner has room for.
+## `take` has the shape of loot_of(); returns what was actually taken.
+func take_loot(winner: Group, loser: Group, take: Dictionary) -> Dictionary:
+	var got := {"items": {}, "silver": 0.0, "cargo": {}}
+	for id in take.get("items", {}):
+		var n := mini(int(take["items"][id]), int(loser.items.get(id, 0)))
+		if n > 0:
+			loser.add_item(id, -n)
+			winner.add_item(id, n)
+			got["items"][id] = n
+	var silver := minf(float(take.get("silver", 0.0)), loser.gold)
+	loser.gold -= silver
+	winner.gold += silver
+	got["silver"] = silver
+	if winner.cargo.size() < db.count():
+		winner.cargo = db.zeros()
+		winner.basis = db.zeros()
+	for gi in take.get("cargo", {}):
+		var room := (winner.capacity - winner.cargo_weight(db)) / maxf(db.weight[gi], 0.01)
+		var q := minf(minf(float(take["cargo"][gi]), loser.cargo[gi]), floorf(room))
+		if q > 0.0:
+			loser.cargo[gi] -= q
+			winner.cargo[gi] += q
+			got["cargo"][gi] = q
+	return got
+
+
+## A settlement's merchants, set up the first time someone asks.
+var merchants := {} # settlement id -> Merchants
+
+
+func merchants_of(settlement_id: int) -> Merchants:
+	if not merchants.has(settlement_id):
+		var m := Merchants.new()
+		m.setup(markets[slot_of[settlement_id]], units)
+		merchants[settlement_id] = m
+	var mm: Merchants = merchants[settlement_id]
+	mm.restock(day, rng)
+	return mm
 
 
 func _new_id() -> int:
