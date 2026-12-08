@@ -78,13 +78,19 @@ func restock(day: int, rng: RandomNumberGenerator) -> void:
 			var what: String = sells[rng.randi() % sells.size()]
 			var id: String
 			if what == "horse":
-				id = units.horse()
+				continue # horses come from the market's own herd: see below
 			elif what == "shield":
 				id = units.shield()
 			else:
 				var form := units.weapon_form(what) if what in UnitDB.WEAPONS else "armour"
 				id = UnitDB.item_key(what, form, mats[rng.randi() % mats.size()], _weighted(rng, qw))
 			s[id] = int(s.get(id, 0)) + 1
+		if "horse" in sells:
+			# as many as the market has, in mixed qualities
+			var herd := mini(int(market.stock[market.db.index["horses"]]), int(sz[1]))
+			for i in herd:
+				var h := UnitDB.horse(_weighted(rng, qw))
+				s[h] = int(s.get(h, 0)) + 1
 		stock[k] = s
 
 
@@ -103,7 +109,7 @@ func _weighted(rng: RandomNumberGenerator, w: Array) -> int:
 ## Which merchant here deals in this item, or "".
 func dealer_for(id: String) -> String:
 	var kind := units.item_kind(id)
-	if id == units.horse():
+	if UnitDB.is_horse(id):
 		kind = "horse"
 	elif id == units.shield():
 		kind = "shield"
@@ -144,7 +150,13 @@ func sell_item(g: Group, id: String) -> bool:
 	if int(stock[k][id]) <= 0:
 		stock[k].erase(id)
 	g.add_item(id, 1)
+	if UnitDB.is_horse(id):
+		market.stock[_horses()] = maxf(0.0, market.stock[_horses()] - 1.0) # one fewer in the herd
 	return true
+
+
+func _horses() -> int:
+	return market.db.index["horses"]
 
 
 ## The group sells one item from its inventory. Returns false if nobody takes it.
@@ -157,18 +169,22 @@ func buy_item(g: Group, id: String) -> bool:
 	g.gold += p
 	market.gold -= p
 	stock[k][id] = int(stock.get(k, {}).get(id, 0)) + 1
+	if UnitDB.is_horse(id):
+		market.stock[_horses()] += 1.0
 	return true
 
 
 # --- goods ---------------------------------------------------------------------------
 
 ## Goods this market sells (it has some) and buys (its people or workshops use them).
+## Horses are not sold as goods to players: the horse dealer sells them one by one, out of the
+## same herd the caravans trade.
 func sells_good(gi: int) -> bool:
-	return market.stock[gi] >= 1.0
+	return market.stock[gi] >= 1.0 and gi != _horses()
 
 
 func buys_good(gi: int) -> bool:
-	return market.desired[gi] > 0.0
+	return market.desired[gi] > 0.0 and gi != _horses()
 
 
 ## The group buys `qty` of a good, as far as its silver and room allow. Returns units bought.

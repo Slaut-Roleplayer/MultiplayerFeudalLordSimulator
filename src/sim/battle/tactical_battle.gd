@@ -28,7 +28,8 @@ var round := 0
 var terrain := {}
 var morale := [1.0, 1.0]
 var start_men := [0, 0]
-var lost := [0, 0]
+var lost := [0, 0] # fallen: dead and wounded
+var hurt := [0, 0] # of the fallen, wounded
 var mods: Array[Dictionary] = [] # {side: 0/1, what: all/ranged/mounted/melee, mult, rounds}
 var event := {} # the event waiting for a choice
 var log: Array[String] = []
@@ -55,7 +56,7 @@ func setup(p_me: Group, p_foe: Group, p_units: UnitDB, p_world: WorldData, p_rng
 func start() -> void:
 	terrain = Battle.terrain_at(world, (me.pos + foe.pos) * 0.5)
 	morale = [Battle._morale(me, units), Battle._morale(foe, units)]
-	start_men = [me.troop_count(), foe.troop_count()]
+	start_men = [me.fit_count(), foe.fit_count()]
 	log.append("You face %s on %s." % [foe.name, terrain["name"]])
 	if rules()["opening_volley"] and (_has(me, "archers") or _has(foe, "archers")):
 		var v := {"all": 1.0, "ranged": 1.0, "melee": 0.0, "losses": 1.0}
@@ -115,7 +116,7 @@ func choices() -> Array:
 		var ok := true
 		if c.has("needs") and not _has(me, c["needs"]):
 			ok = false
-		if c.has("cost_per_man") and me.gold < float(c["cost_per_man"]) * me.troop_count():
+		if c.has("cost_per_man") and me.gold < float(c["cost_per_man"]) * me.fit_count():
 			ok = false
 		out.append({"choice": c, "ok": ok, "hint": _hint(c)})
 	return out
@@ -127,7 +128,7 @@ func choose(i: int) -> void:
 	var c: Dictionary = event["choices"][i]
 	log.append("%s — %s." % [event["title"], c["text"]])
 	if c.has("cost_per_man"):
-		me.gold -= float(c["cost_per_man"]) * me.troop_count()
+		me.gold -= float(c["cost_per_man"]) * me.fit_count()
 	_resolve_choice(c, 0)
 	event = {}
 	if _check_end():
@@ -222,21 +223,26 @@ func _apply(fx: Dictionary, side: int) -> void:
 		var h: Hero = (me if side == 0 else foe).leader()
 		h.hp = maxi(1, h.hp + int(float(fx["hero_hp"]) * h.max_hp()))
 	if fx.has("restore"):
-		var back := mini(int(round(lost[side] * float(fx["restore"]))), lost[side])
+		var back := mini(int(round(lost[side] * float(fx["restore"]))), (me if side == 0 else foe).wounded_count())
 		if back > 0:
 			_bring_back(me if side == 0 else foe, back)
 			lost[side] -= back
+			hurt[side] = maxi(0, hurt[side] - back)
 			log.append("   %d of the fallen get up again." % back)
 	if fx.get("end", "") == "retreat":
 		_finish(-1, -1, "You leave the field." if side == 0 else "They leave the field.", true)
 
 
-## Fallen men who get up again: back in the first stack, without new equipment.
+## Fallen men who get up again: wounded men back on their feet.
 func _bring_back(g: Group, n: int) -> void:
-	if g.troops.is_empty():
-		return
-	var k: String = g.troops.keys()[0]
-	g.add_troops(k, n)
+	for k in g.wounded.keys():
+		var m := mini(n, int(g.wounded[k]))
+		g.wounded[k] = int(g.wounded[k]) - m
+		if int(g.wounded[k]) <= 0:
+			g.wounded.erase(k)
+		n -= m
+		if n <= 0:
+			return
 
 
 # --- the fighting ------------------------------------------------------------------------
@@ -258,13 +264,14 @@ func _fight(f0: Dictionary, f1: Dictionary, label: String) -> void:
 	var dead := [0, 0]
 	for s in 2:
 		var other: Group = groups[1 - s]
-		var per_man := other.strength(units) / maxf(1.0, other.troop_count() + other.heroes.size())
+		var per_man := other.strength(units) / maxf(1.0, other.fit_count() + other.heroes.size())
 		var kills := float(power[s]) * float(rules()["kill_rate"]) / maxf(per_man, 0.5) * float(f[1 - s].get("losses", 1.0))
-		var res := Battle._kill(other, units, kills, rng, float(r["surgery_per_level"]) * other.party_skill("surgery"))
+		var res := Battle._kill(other, units, kills, rng, Battle.wound_share(other))
 		dead[1 - s] = res[0]
+		hurt[1 - s] += res[1]
 	for s in 2:
 		lost[s] += dead[s]
-		var men := maxi(1, int(groups[s].troop_count()) + int(dead[s]))
+		var men := maxi(1, int(groups[s].fit_count()) + int(dead[s]))
 		morale[s] -= float(rules()["morale_loss_per_loss"]) * float(dead[s]) / men
 	_last_dead = dead
 	log.append("%s you lose %d, they lose %d." % [(label + ":") if label != "" else "   Losses:", dead[0], dead[1]])
@@ -308,14 +315,22 @@ func _tick_mods() -> void:
 
 func _kill_what(g: Group, what: String, share: float) -> int:
 	var n := 0
+	var wp := Battle.wound_share(g)
+	var side := 0 if g == me else 1
 	for k in g.troops.keys():
 		var u := units.unit(k)
 		if what == "mounted" and not u["mounted"]:
 			continue
-		var d := int(round(int(g.troops[k]) * share))
-		if d > 0:
-			g.remove_men(units, k, d)
-			n += d
+		var d := int(round(g.fit(k) * share))
+		var w := 0
+		for i in d:
+			if rng.randf() < wp:
+				w += 1
+		g.wound(k, w)
+		if d - w > 0:
+			g.remove_men(units, k, d - w)
+		hurt[side] += w
+		n += d
 	return n
 
 
@@ -348,7 +363,7 @@ func _has_much(g: Group, what: String) -> bool:
 	for k in g.troops:
 		if what == "melee" and units.unit(k)["type"] != "archer":
 			n += int(g.troops[k])
-	return n > g.troop_count() / 2
+	return n > g.fit_count() / 2
 
 
 # --- the end -----------------------------------------------------------------------------
@@ -357,7 +372,7 @@ func _check_end() -> bool:
 	if state == "done":
 		return true
 	var rout := float(Battle.rules()["close"]["rout_at"])
-	var broke := [morale[0] < rout or me.troop_count() == 0, morale[1] < rout or foe.troop_count() == 0]
+	var broke := [morale[0] < rout or me.fit_count() == 0, morale[1] < rout or foe.fit_count() == 0]
 	if not broke[0] and not broke[1]:
 		return false
 	var routed: int = (0 if morale[0] < morale[1] else 1) if broke[0] and broke[1] else (0 if broke[0] else 1)
@@ -365,7 +380,9 @@ func _check_end() -> bool:
 	var fled: Group = me if routed == 0 else foe
 	var chasers: Group = foe if routed == 0 else me
 	var share := float(r["pursuit"]) + float(r["pursuit_per_rider_share"]) * Battle._rider_share(chasers, units)
-	var caught: int = Battle._kill(fled, units, fled.troop_count() * share, rng)[0]
+	var res := Battle._kill(fled, units, fled.fit_count() * share, rng, Battle.wound_share(fled))
+	var caught: int = res[0]
+	hurt[routed] += res[1]
 	lost[routed] += caught
 	_finish(1 - routed, routed, ("Your men break and run; %d more are cut down." if routed == 0 else "They break and run; %d more are cut down.") % caught)
 	return true
@@ -374,7 +391,9 @@ func _check_end() -> bool:
 func _finish(winner: int, routed: int, line: String, retreat := false) -> void:
 	log.append(line)
 	state = "done"
-	report = {"winner": winner, "lost": lost, "routed": routed, "terrain": terrain.get("name", ""), "log": log,
+	if hurt[0] + hurt[1] > 0:
+		log.append("Of the fallen, %d of yours and %d of theirs are only wounded." % [hurt[0], hurt[1]])
+	report = {"winner": winner, "lost": lost, "wounded": hurt, "routed": routed, "terrain": terrain.get("name", ""), "log": log,
 		"start": start_men, "retreat": retreat}
 
 

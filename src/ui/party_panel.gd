@@ -56,6 +56,8 @@ func refresh() -> void:
 	_body.add_child(head)
 	var limit := group.size_limit()
 	var men := group.troop_count() + group.heroes.size()
+	if group.wounded_count() > 0:
+		_body.add_child(_label("%d wounded, healing" % group.wounded_count(), MUTED, 14))
 	_body.add_child(_label("%d of %d men   ·   wages %.1f silver a day   ·   strength %d   ·   map speed %d%%   ·   silver %d" % [
 		men, limit, group.wages(units), group.strength(units), roundi(group.troop_speed(units) * 100.0), group.gold],
 		GOOD if men > limit else MUTED, 14))
@@ -87,7 +89,8 @@ func refresh() -> void:
 	for k in keys:
 		var n := int(group.troops[k])
 		var u := units.unit(k)
-		grid.add_child(_label(str(n), TEXT, 14))
+		var hurt := int(group.wounded.get(k, 0))
+		grid.add_child(_label(str(n) if hurt == 0 else "%d (%d wounded)" % [n, hurt], TEXT, 14))
 		var nl := _label(units.name(k, n > 1), TEXT, 14)
 		nl.custom_minimum_size.x = 230
 		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -133,7 +136,11 @@ func refresh() -> void:
 		if u["mounted"]:
 			acts.add_child(_button("− horse", func() -> void: group.give_horses(units, k, -1)))
 		else:
-			acts.add_child(_button("+ horse", func() -> void: group.give_horses(units, k, 1), int(spare.get(units.horse(), 0)) > 0))
+			var spare_horse := false
+			for id in spare:
+				if UnitDB.is_horse(id):
+					spare_horse = true
+			acts.add_child(_button("+ horse", func() -> void: group.give_horses(units, k, 1), spare_horse))
 		grid.add_child(acts)
 
 	_body.add_child(_label("Inventory", TEXT, 17))

@@ -24,8 +24,7 @@
   }
  },
  "mounted": {
-  "_doc": "A unit given a horse becomes the mounted variant of its type.",
-  "item": "horse",
+  "_doc": "A unit given a horse becomes the mounted variant of its type. Raised riders bring a horse of the default quality.",
   "power": 1.4,
   "wage": 2.0,
   "speed": 1.15

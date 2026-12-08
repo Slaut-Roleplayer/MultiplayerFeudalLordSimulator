@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dbyu2ra3138o6"
-path="res://.godot/imported/A_Clothing01.png-c1d5ed2d0b706db4188790a1cbb62ebf.ctex"
+uid="uid://bw8tgk65mo1hm"
+path="res://.godot/imported/sword_gladius.png-62271810feb22fae7747448a0f18adfc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/source/A_Clothing01.png"
-dest_files=["res://.godot/imported/A_Clothing01.png-c1d5ed2d0b706db4188790a1cbb62ebf.ctex"]
+source_file="res://assets/icons/source/ancient_armory/sword_gladius.png"
+dest_files=["res://.godot/imported/sword_gladius.png-62271810feb22fae7747448a0f18adfc.ctex"]
 
 [params]
 

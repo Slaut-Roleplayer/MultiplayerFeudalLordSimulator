@@ -25,7 +25,7 @@ func _init() -> void:
 		if rep["winner"] == 0:
 			wins += 1
 		check(rep["lost"][1] > 0, "the loser loses men")
-		check(a.troop_count() + rep["lost"][0] == 40, "losses are taken out")
+		check(a.troop_count() + rep["lost"][0] - rep["wounded"][0] == 40 and a.wounded_count() == rep["wounded"][0], "the dead are taken out, the wounded stay")
 	check(wins >= 45, "40 trained beat 20 novices nearly always (%d/50)" % wins)
 
 	# close: same, round by round, with a report
@@ -64,6 +64,48 @@ func _init() -> void:
 	var rep2 := Battle.close(a2, b2, u, w, _rng(5))
 	check(rep2["routed"] >= 0 or rep2["winner"] == -1, "an even fight ends in a rout or a draw")
 	check(a2.troop_count() > 0 or b2.troop_count() > 0, "someone survives")
+
+	# wounds: some of the fallen are wounded, they don't fight, and they heal
+	var wa := _band("torc", {"fighter": 60}, "trained", true)
+	var wb := _band("torc", {"spearman": 60}, "trained")
+	wa.pos = open_p
+	wb.pos = open_p
+	var wrep := Battle.close(wa, wb, u, w, _rng(9))
+	print("wounded: %s of %s fallen" % [wrep["wounded"], wrep["lost"]])
+	check(wrep["wounded"][0] + wrep["wounded"][1] > 0, "some fallen are only wounded")
+	check(wa.fit_count() + wa.wounded_count() == wa.troop_count(), "wounded stay in the group")
+	var riders_before := 0
+	for k in wa.troops:
+		if u.unit(k)["mounted"]:
+			riders_before += int(wa.troops[k])
+	var rng_h := _rng(11)
+	var on_foot := 0
+	var healed := 0
+	for d in 60:
+		healed += wa.heal(u, rng_h, 0.1, 0.2, 0.2)
+	for k in wa.troops:
+		if not u.unit(k)["mounted"]:
+			on_foot += int(wa.troops[k])
+	print("healed %d; %d riders came back on foot" % [healed, on_foot])
+	check(wa.wounded_count() == 0 or healed > 0, "the wounded heal")
+	if healed >= 10:
+		check(on_foot > 0, "some riders lose their horses")
+	var horses := {}
+	for k in wa.gear:
+		for id in wa.gear[k]:
+			if UnitDB.is_horse(id):
+				horses[id] = int(horses.get(id, 0)) + int(wa.gear[k][id])
+	print("horses after healing: %s" % horses)
+	var hg := _band("torc", {"fighter": 10}, "trained", true)
+	var hk: String = hg.troops.keys()[0]
+	hg.wound(hk, 10)
+	hg.heal(u, _rng(3), 1.0, 0.0, 1.0)
+	check(hg.wounded_count() == 0 and int(hg.gear[hk].get(UnitDB.horse(0), 0)) == 10, "healed riders' horses lose a rank (%s)" % hg.gear[hk])
+	var hg2 := _band("torc", {"fighter": 10}, "trained", true)
+	var hk2: String = hg2.troops.keys()[0]
+	hg2.wound(hk2, 10)
+	hg2.heal(u, _rng(3), 1.0, 1.0, 0.0)
+	check(hg2.troop_count() == 10 and not hg2.troops.has(hk2) and hg2.items.is_empty(), "riders who lose their horse come back on foot, the horse gone")
 
 	# far and near
 	var p := Vector2(500, 500)

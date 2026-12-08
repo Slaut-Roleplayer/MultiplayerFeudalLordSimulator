@@ -101,7 +101,7 @@ func _side(title_text: String, g: Group, start: int, morale: float) -> VBoxConta
 	var v := VBoxContainer.new()
 	v.custom_minimum_size.x = 460
 	v.add_child(label(title_text, TEXT, 17))
-	v.add_child(label("%d of %d men standing" % [g.troop_count(), start], MUTED, 14))
+	v.add_child(label("%d of %d men standing" % [g.fit_count(), start], MUTED, 14))
 	var bar := ProgressBar.new()
 	bar.min_value = 0.0
 	bar.max_value = 1.4

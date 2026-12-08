@@ -52,6 +52,12 @@ static func item_key(kind: String, form: String, material: int, quality: int) ->
 ## A composed piece (kind/form/material/quality) or a plain item id, described:
 ## {kind, form, material, quality, slot, name, power, price}. {} if unknown.
 func item_info(id: String) -> Dictionary:
+	if is_horse(id):
+		var q := clampi(int(id.split("/")[1]), 0, QUALITIES - 1)
+		var hq: Dictionary = equipment["qualities"][q]
+		return {"kind": "horse", "form": "horse", "material": 0, "quality": q, "slot": "mount",
+			"name": equipment["horses"]["names"][q], "power": float(hq["power"]),
+			"price": float(horse_base_price) * float(hq["price"])}
 	if items.has(id):
 		var it: Dictionary = items[id]
 		return {"kind": it["slot"], "slot": it["slot"], "name": it["name"],
@@ -77,7 +83,7 @@ func icon(id: String) -> Texture2D:
 	if _icons.has(id):
 		return _icons[id]
 	var path := ""
-	if id == horse():
+	if is_horse(id):
 		path = "res://assets/icons/horse.png"
 	elif id == shield():
 		path = "res://assets/icons/shield.png"
@@ -114,8 +120,21 @@ func cultures() -> Array:
 	return rules["cultures"].keys()
 
 
-func horse() -> String:
-	return rules["mounted"]["item"]
+## A horse of a quality (0 nag, 1 riding horse, 2 fine horse, 3 warhorse).
+static func horse(quality := 1) -> String:
+	return "horse/%d" % quality
+
+
+static func is_horse(id: String) -> bool:
+	return id.begins_with("horse/")
+
+
+## A horse one quality lower, or the same nag.
+static func worse_horse(id: String) -> String:
+	return horse(maxi(0, int(id.split("/")[1]) - 1))
+
+
+var horse_base_price := 120.0 # the "horses" good's base price, set by whoever has the economy
 
 
 func shield() -> String:
@@ -168,7 +187,7 @@ func slot_for(key: String, item_id: String) -> String:
 		return "armour"
 	if item_id == shield() and u["shield"]:
 		return "shield"
-	if item_id == horse() and u["mounted"]:
+	if is_horse(item_id) and u["mounted"]:
 		return "mount"
 	return ""
 
@@ -290,7 +309,7 @@ func raise_into(g: Group, rng: RandomNumberGenerator, culture: String, template:
 		if p[1] == "shield":
 			kit[shield()] = 1
 		if mounted:
-			kit[horse()] = 1
+			kit[horse(q)] = 1
 		g.add_men(self, key, 1, kit)
 
 

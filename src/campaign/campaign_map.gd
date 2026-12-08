@@ -725,7 +725,8 @@ func _run_cli() -> void:
 	if args.has("spares"):
 		player_group.add_item(UnitDB.item_key("polearm", "spear", 3, 2), 2)
 		player_group.add_item(UnitDB.item_key("heavy", "armour", 2, 1), 3)
-		player_group.add_item(sim.units.horse(), 2)
+		player_group.add_item(UnitDB.horse(1), 1)
+		player_group.add_item(UnitDB.horse(3), 1)
 		player_group.add_item(sim.units.shield(), 2)
 	if args.has("meet") or args.has("fight"):
 		var near: Group = null

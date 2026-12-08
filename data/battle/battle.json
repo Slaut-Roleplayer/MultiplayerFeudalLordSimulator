@@ -25,7 +25,8 @@
   "rout_at": 0.35,
   "pursuit": 0.08,
   "pursuit_per_rider_share": 0.25,
-  "surgery_per_level": 0.04
+  "surgery_per_level": 0.04,
+  "_doc_surgery": "surgery_per_level: added to the wounded share."
  },
  "terrain": {
   "_doc": "By the biome of the battle hex: multipliers on archers' power and riders' power, and rough ground (hills, mountains) by terrain cost.",
@@ -88,5 +89,12 @@
   "items": 1.0,
   "silver": 0.5,
   "cargo": 0.5
+ },
+ "wounds": {
+  "_doc": "Of the men who fall, this share is only wounded (plus 4% per level of the side's Surgery); the rest are dead. Wounded men stay in their group with their equipment but don't fight; each day a share of them heals (+20% per level of Wound Care). A rider who heals has a 20% chance of coming back without his horse (it died) and a 20% chance that his horse is a quality worse.",
+  "wounded_share": 0.4,
+  "heal_per_day": 0.1,
+  "rider_loses_horse": 0.2,
+  "horse_loses_rank": 0.2
  }
 }

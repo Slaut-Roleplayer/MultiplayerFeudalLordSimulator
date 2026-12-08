@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://do1lkoa1yi5p7"
-path="res://.godot/imported/W_Spear001.png-6e35cd301c846ca9186e4c5eb570b997.ctex"
+uid="uid://bhohnv6lm0wag"
+path="res://.godot/imported/spear_long.png-fd207b203141f78de2ebaa40ec27cbf5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/source/W_Spear001.png"
-dest_files=["res://.godot/imported/W_Spear001.png-6e35cd301c846ca9186e4c5eb570b997.ctex"]
+source_file="res://assets/icons/source/ancient_armory/spear_long.png"
+dest_files=["res://.godot/imported/spear_long.png-fd207b203141f78de2ebaa40ec27cbf5.ctex"]
 
 [params]
 

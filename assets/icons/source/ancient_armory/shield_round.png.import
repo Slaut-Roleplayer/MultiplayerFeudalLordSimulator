@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cbso4unojv1b6"
-path="res://.godot/imported/A_Clothing02.png-71c5fb5463ef269c19b831a66788aebb.ctex"
+uid="uid://dobmffmqcdmqv"
+path="res://.godot/imported/shield_round.png-bbb45636d9a0b63e92dfb16bdd96505c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/source/A_Clothing02.png"
-dest_files=["res://.godot/imported/A_Clothing02.png-71c5fb5463ef269c19b831a66788aebb.ctex"]
+source_file="res://assets/icons/source/ancient_armory/shield_round.png"
+dest_files=["res://.godot/imported/shield_round.png-bbb45636d9a0b63e92dfb16bdd96505c.ctex"]
 
 [params]
 

@@ -1,14 +1,6 @@
 {
- "_doc": "Plain items (weapons and armour are composed: data/units/equipment.json). value in silver.",
+ "_doc": "Plain items (weapons, armour and horses are composed: data/units/equipment.json). value in silver.",
  "items": [
-  {
-   "id": "horse",
-   "name": "riding horse",
-   "slot": "mount",
-   "tier": 2,
-   "value": 150,
-   "spd": 4
-  },
   {
    "id": "shield",
    "name": "shield",

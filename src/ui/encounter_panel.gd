@@ -39,7 +39,7 @@ func _init() -> void:
 
 
 func meet(me: Group, other: Group, units: UnitDB) -> void:
-	_text.text = "[b]%s[/b]\n%d men: %s\nTheir strength %d, yours %d." % [other.name, other.troop_count(),
+	_text.text = "[b]%s[/b]\n%d men: %s\nTheir strength %d, yours %d." % [other.name, other.fit_count(),
 		other.describe_troops(units), other.strength(units), me.strength(units)]
 	_set_buttons([["Attack", func() -> void: attack.emit(other)], ["Leave", func() -> void: leave.emit()]])
 	visible = true
@@ -58,7 +58,8 @@ func report(rep: Dictionary, me: Group, other: Group) -> void:
 	elif rep.get("retreat", false):
 		outcome = "You withdraw."
 	lines.append("")
-	lines.append("[b]%s[/b] You lost %d men, they lost %d." % [outcome, rep["lost"][0], rep["lost"][1]])
+	var hurt: Array = rep.get("wounded", [0, 0])
+	lines.append("[b]%s[/b] You lost %d men (%d of them wounded), they lost %d (%d wounded)." % [outcome, rep["lost"][0], hurt[0], rep["lost"][1], hurt[1]])
 	if other in rep.get("destroyed", []):
 		lines.append("%s is no more." % other.name)
 	elif other.troop_count() > 0:

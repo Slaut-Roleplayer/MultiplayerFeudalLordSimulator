@@ -192,7 +192,7 @@ static func generate(rng: RandomNumberGenerator, units: UnitDB, p_id: int, p_cul
 	h.equipment["weapon"] = UnitDB.item_key("melee", units.weapon_form("melee"), m, q)
 	h.equipment["armour"] = UnitDB.item_key("heavy" if role in ["lord", "warrior"] else "light", "armour", m, q)
 	if role != "healer":
-		h.equipment["mount"] = units.horse()
+		h.equipment["mount"] = UnitDB.horse(q)
 	return h
 
 

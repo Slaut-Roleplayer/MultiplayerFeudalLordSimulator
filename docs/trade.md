@@ -28,9 +28,19 @@ The settlement's market sells the goods it has in stock and **buys only goods it
 workshops use**, at its current prices (the same ones caravans trade at). What you can carry
 is limited by your band's capacity.
 
+## Horses
+
+The horse dealer's horses are the market's own herd (the "horses" good caravans trade): each
+horse sold takes one from it, each one bought back adds one, so the two always agree. Players
+buy horses only from the dealer, never as goods. Horses come in four qualities, nag, riding
+horse, fine horse and warhorse (`equipment.json` "horses"), priced at the market price of
+horses times the quality's multiplier.
+
 ## Icons
 
-Item icons (`assets/icons`, built by `tools/icons/build_icons.py`) are CC0: weapons and armour
-from "496 pixel art icons for medieval/fantasy RPG" by Henrique Lazarini (7Soul1), the round
-shield from "Generic Fantasy RPG Items" by HomoHikka, the horse from "pixel horse" by
-alizard (all on opengameart.org). Metal parts are recoloured by material.
+Item icons (`assets/icons`, built by `tools/icons/build_icons.py`): weapons and the shield
+from "Ancient Armory" by JoeRaig (opengameart.org, CC0), Roman, Greek, Celtic and other
+ancient designs, with the metal recoloured by material (copper and bronze leaf-blades, iron
+and steel gladii); the armour is drawn in the same flat style by the build script (hide coat,
+quilted linen, leather, studded and scaled leather; rawhide lamellar, copper scale, bronze
+muscle cuirass, iron mail, steel lamellar); the horse is "pixel horse" by alizard (CC0).

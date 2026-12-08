@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dnil60esie37y"
-path="res://.godot/imported/shield_homohikka.png-d88a488d2c28067cceeaabcb43b2e430.ctex"
+uid="uid://d2603h2bia4sh"
+path="res://.godot/imported/spear_simple.png-dc9bbaa0565448ab9114a0e2f9f8c9e0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/source/shield_homohikka.png"
-dest_files=["res://.godot/imported/shield_homohikka.png-d88a488d2c28067cceeaabcb43b2e430.ctex"]
+source_file="res://assets/icons/source/ancient_armory/spear_simple.png"
+dest_files=["res://.godot/imported/spear_simple.png-dc9bbaa0565448ab9114a0e2f9f8c9e0.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2ikstkgp07to"
-path="res://.godot/imported/A_Armour02.png-3c398442d238e0d9142af1524bb19222.ctex"
+uid="uid://fuc2lsh2u7js"
+path="res://.godot/imported/bow_simple.png-a4fd854e667d3ea0f73e2bcf798496fe.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/source/A_Armour02.png"
-dest_files=["res://.godot/imported/A_Armour02.png-3c398442d238e0d9142af1524bb19222.ctex"]
+source_file="res://assets/icons/source/ancient_armory/bow_simple.png"
+dest_files=["res://.godot/imported/bow_simple.png-a4fd854e667d3ea0f73e2bcf798496fe.ctex"]
 
 [params]
 

@@ -35,7 +35,10 @@ the winner up to 35% the closer it was.
   rank. Each round a side loses 2.5 × the share of its men that fell. Below 0.35 it breaks
   and runs; the winners cut down 8% more of the fleeing, plus up to 25% more if they have
   riders. If nobody breaks after 8 rounds, both draw off.
-- **Surgery**: each level saves 4% of a side's fallen, who stay in the ranks.
+- **Wounds**: of the men who fall, 40% are only wounded (plus 4% per level of Surgery), the
+  rest are dead. The wounded stay with their group and their equipment but don't fight; each
+  day 10% of them heal (+20% per level of Wound Care). A rider who heals has a 20% chance of
+  coming back on foot (his horse died) and a 20% chance that his horse is a quality worse.
 - The equipment of the dead stays with their group's inventory. A group left with no
   soldiers is gone from the map.
 

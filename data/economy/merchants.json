@@ -1,14 +1,61 @@
 {
  "_doc": "Merchants in settlements (src/sim/economy/merchants.gd). A settlement has a merchant only if it makes or keeps what he deals in. Equipment is priced from its own price (data/units/equipment.json) times how dear the matching good is in that market right now; merchants buy back at buy_share of their selling price. Everyone pays from, and is paid into, the market's silver.",
  "kinds": {
-  "weaponsmith": {"name": "Weaponsmith", "workshop": "weaponsmith", "good": "weapons", "sells": ["melee", "polearm", "ranged"]},
-  "armourer": {"name": "Armourer", "workshop": "armourer", "good": "armour", "sells": ["light", "heavy", "shield"]},
-  "horse_dealer": {"name": "Horse dealer", "good": "horses", "sells": ["horse"]}
+  "weaponsmith": {
+   "name": "Weaponsmith",
+   "workshop": "weaponsmith",
+   "good": "weapons",
+   "sells": [
+    "melee",
+    "polearm",
+    "ranged"
+   ]
+  },
+  "armourer": {
+   "name": "Armourer",
+   "workshop": "armourer",
+   "good": "armour",
+   "sells": [
+    "light",
+    "heavy",
+    "shield"
+   ]
+  },
+  "horse_dealer": {
+   "name": "Horse dealer",
+   "good": "horses",
+   "sells": [
+    "horse"
+   ]
+  }
  },
  "_doc_materials": "Material tiers a smith can work: tier 0 always; the others need the metal in his market (stock or local output).",
- "materials": {"1": ["copper"], "2": ["copper", "tin"], "3": ["iron"], "4": ["steel"]},
- "quality_weights": [3, 5, 2, 0.3],
- "stock": [8, 16],
+ "materials": {
+  "1": [
+   "copper"
+  ],
+  "2": [
+   "copper",
+   "tin"
+  ],
+  "3": [
+   "iron"
+  ],
+  "4": [
+   "steel"
+  ]
+ },
+ "quality_weights": [
+  3,
+  5,
+  2,
+  0.3
+ ],
+ "stock": [
+  8,
+  16
+ ],
  "restock_days": 7,
- "buy_share": 0.5
+ "buy_share": 0.5,
+ "_doc_horses": "The horse dealer's horses are the market's stock of the 'horses' good (the herd caravans trade): each one sold takes one from it, each one bought back adds one. They come in qualities (nag to warhorse) by quality_weights, priced at the market price of horses times the quality's multiplier."
 }

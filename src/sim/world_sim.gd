@@ -65,6 +65,7 @@ func setup(p_world: WorldData, seed := 1500) -> void:
 	world = p_world
 	db = EconomyDB.load_default()
 	units = UnitDB.load_default()
+	units.horse_base_price = db.base_price[db.index["horses"]]
 	rng.seed = seed
 	traded = db.zeros()
 	for s in world.settlements:
@@ -262,7 +263,17 @@ const DRILL_XP := 0.5 # per man per day, without a drillmaster
 const DRILL_PER_LEVEL := 0.6 # more per man per day, per level of the best Drill in the group
 
 
+## A day of rest for the wounded (battle.json "wounds"), faster with Wound Care.
+func heal_day(g: Group) -> int:
+	if g.wounded.is_empty():
+		return 0
+	var w: Dictionary = Battle.rules()["wounds"]
+	var share := float(w["heal_per_day"]) * (1.0 + 0.2 * g.party_skill("wound_care"))
+	return g.heal(units, rng, share, float(w["rider_loses_horse"]), float(w["horse_loses_rank"]))
+
+
 func drill(g: Group) -> void:
+	heal_day(g)
 	var best := 0
 	for h in g.heroes:
 		best = maxi(best, h.skill("drill"))

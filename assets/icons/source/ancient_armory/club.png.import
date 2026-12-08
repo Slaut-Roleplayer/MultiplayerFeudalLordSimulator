@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8trwndfmq2vx"
-path="res://.godot/imported/W_Mace002.png-94dffb9e783f0fa21c3cb9a440f4278e.ctex"
+uid="uid://e7vjadf3wn7w"
+path="res://.godot/imported/club.png-b2d925d2729f7c546e1e95bf7d8fb18e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/source/W_Mace002.png"
-dest_files=["res://.godot/imported/W_Mace002.png-94dffb9e783f0fa21c3cb9a440f4278e.ctex"]
+source_file="res://assets/icons/source/ancient_armory/club.png"
+dest_files=["res://.godot/imported/club.png-b2d925d2729f7c546e1e95bf7d8fb18e.ctex"]
 
 [params]
 

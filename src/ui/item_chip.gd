@@ -14,10 +14,10 @@ static func make(units: UnitDB, id: String, n: int, button_text := "", action :=
 	if tex != null:
 		var r := TextureRect.new()
 		r.texture = tex
-		r.custom_minimum_size = Vector2(34, 34)
+		r.custom_minimum_size = Vector2(44, 44)
 		r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		r.tooltip_text = c.tooltip_text
 		c.add_child(r)
 	var l := Label.new()

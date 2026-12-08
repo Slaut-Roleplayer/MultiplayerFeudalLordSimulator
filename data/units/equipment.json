@@ -192,5 +192,15 @@
     "armour": {}
    }
   }
+ },
+ "horses": {
+  "_doc": "A horse is written horse/quality (0-3). Its power is the quality's; its price the market price of the 'horses' good times the quality's price multiplier.",
+  "names": [
+   "nag",
+   "riding horse",
+   "fine horse",
+   "warhorse"
+  ],
+  "good": "horses"
  }
 }

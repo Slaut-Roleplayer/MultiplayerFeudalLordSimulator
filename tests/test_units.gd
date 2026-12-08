@@ -9,7 +9,9 @@ func _init() -> void:
 	var u := UnitDB.load_default()
 	var econ := EconomyDB.load_default()
 	print("%d peoples, %d ranks" % [u.rules["cultures"].size(), u.ranks.size()])
-	check(u.items.has(u.horse()), "the horse is an item")
+	check(u.item_name(UnitDB.horse(0)) == "nag" and u.item_name(UnitDB.horse(3)) == "warhorse", "horses come in qualities")
+	check(u.item_info(UnitDB.horse(3))["price"] > u.item_info(UnitDB.horse(1))["price"], "a warhorse costs more")
+	check(UnitDB.worse_horse(UnitDB.horse(2)) == UnitDB.horse(1) and UnitDB.worse_horse(UnitDB.horse(0)) == UnitDB.horse(0), "horses lose ranks down to a nag")
 
 	# equipment: power sums, price multiplies
 	var spear := u.item_info(UnitDB.item_key("polearm", "spear", 2, 1))

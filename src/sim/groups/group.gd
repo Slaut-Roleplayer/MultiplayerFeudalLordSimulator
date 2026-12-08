@@ -23,6 +23,7 @@ var home := 0 # settlement id
 var heroes: Array[Hero] = []
 var troops := {} # unit key -> count
 var troop_xp := {} # unit key -> experience banked by that stack towards promotions
+var wounded := {} # unit key -> how many of that stack are wounded (counted in troops, don't fight)
 var gear := {} # unit key -> {item id: count}: what that stack holds and uses
 var items := {} # item id -> count: the spare inventory
 var cargo := PackedFloat32Array()
@@ -100,6 +101,83 @@ func add_troops(key: String, n: int) -> void:
 	if int(troops[key]) <= 0:
 		troops.erase(key)
 		troop_xp.erase(key)
+		wounded.erase(key)
+	elif int(wounded.get(key, 0)) > int(troops[key]):
+		wounded[key] = troops[key]
+
+
+## Men of a stack who can fight.
+func fit(key: String) -> int:
+	return int(troops.get(key, 0)) - int(wounded.get(key, 0))
+
+
+func fit_count() -> int:
+	var n := 0
+	for k in troops:
+		n += fit(k)
+	return n
+
+
+func wounded_count() -> int:
+	var n := 0
+	for k in wounded:
+		n += int(wounded[k])
+	return n
+
+
+## `n` fit men of a stack are wounded: they stay, with their equipment, but don't fight.
+func wound(key: String, n: int) -> void:
+	n = mini(n, fit(key))
+	if n > 0:
+		wounded[key] = int(wounded.get(key, 0)) + n
+
+
+## A day of healing: `share` of the wounded get up (fractions by chance). A rider who heals
+## may come back without his horse, or with a horse a quality worse (rules in battle.json).
+## Returns how many healed.
+func heal(units: UnitDB, rng: RandomNumberGenerator, share: float, lose_horse: float, worse_horse: float) -> int:
+	var healed := 0
+	for k in wounded.keys():
+		var w := int(wounded.get(k, 0))
+		if w <= 0:
+			continue
+		var want := w * share
+		var n := mini(w, int(want) + (1 if rng.randf() < want - floorf(want) else 0))
+		for i in n:
+			if not troops.has(k):
+				break
+			wounded[k] = int(wounded[k]) - 1
+			if int(wounded[k]) <= 0:
+				wounded.erase(k)
+			healed += 1
+			if not units.unit(k)["mounted"]:
+				continue
+			var r := rng.randf()
+			if r < lose_horse:
+				# his horse died: he comes back on foot
+				var before := items.duplicate()
+				_move_men(units, k, units.with_horse(k, false), 1)
+				for id in items.keys():
+					if UnitDB.is_horse(id) and int(items[id]) > int(before.get(id, 0)):
+						add_item(id, -1) # the horse he rode out on, freed by the move, is dead
+						break
+			elif r < lose_horse + worse_horse:
+				var h := _horse_of(units, k, true)
+				if h != "" and UnitDB.worse_horse(h) != h:
+					gear[k][h] = int(gear[k][h]) - 1
+					if int(gear[k][h]) <= 0:
+						gear[k].erase(h)
+					gear[k][UnitDB.worse_horse(h)] = int(gear[k].get(UnitDB.worse_horse(h), 0)) + 1
+	return healed
+
+
+## The best (or worst) horse a stack holds, or "".
+func _horse_of(units: UnitDB, key: String, best: bool) -> String:
+	var pick := ""
+	for id in gear.get(key, {}):
+		if UnitDB.is_horse(id) and (pick == "" or (units.item_power(id) > units.item_power(pick)) == best):
+			pick = id
+	return pick
 
 
 func add_item(id: String, n: int) -> void:
@@ -138,7 +216,7 @@ func give(units: UnitDB, key: String, id: String, n: int) -> int:
 
 ## Men who fall: they leave, their equipment stays with the group's inventory.
 func remove_men(units: UnitDB, key: String, n: int) -> void:
-	add_troops(key, -mini(n, int(troops.get(key, 0))))
+	add_troops(key, -mini(n, fit(key)))
 	_trim(units, key)
 
 
@@ -179,7 +257,7 @@ func _trim(units: UnitDB, key: String) -> void:
 ## Moves `m` men from one stack to another; they take the best pieces of their stack's
 ## equipment with them, one per slot.
 func _move_men(units: UnitDB, from: String, to: String, m: int) -> void:
-	m = mini(m, int(troops.get(from, 0)))
+	m = mini(m, fit(from))
 	if m <= 0:
 		return
 	var have: Dictionary = gear.get(from, {})
@@ -210,7 +288,11 @@ func _move_men(units: UnitDB, from: String, to: String, m: int) -> void:
 ## Puts `n` men of a stack on horses from the inventory (or, n < 0, takes them off; the horses
 ## go back to the inventory). Returns how many changed.
 func give_horses(units: UnitDB, key: String, n: int) -> int:
-	return _variant(units, key, n, "mounted", units.horse())
+	var best := ""
+	for id in items:
+		if UnitDB.is_horse(id) and (best == "" or units.item_power(id) > units.item_power(best)):
+			best = id
+	return _variant(units, key, n, "mounted", best)
 
 
 ## Gives `n` men of a stack shields from the inventory (or, n < 0, takes them away).
@@ -224,7 +306,7 @@ func _variant(units: UnitDB, key: String, n: int, flag: String, item_id: String)
 		return 0
 	var other := units.with_horse(key, n > 0) if flag == "mounted" else units.with_shield(key, n > 0)
 	if n > 0:
-		n = mini(n, mini(int(items.get(item_id, 0)), int(troops.get(key, 0))))
+		n = mini(n, mini(int(items.get(item_id, 0)), fit(key)))
 		if n <= 0:
 			return 0
 		_move_men(units, key, other, n)
@@ -241,11 +323,11 @@ func _variant(units: UnitDB, key: String, n: int, flag: String, item_id: String)
 func equip_all(units: UnitDB) -> void:
 	for k in gear:
 		for id in gear[k]:
-			if id != units.horse() and id != units.shield():
+			if not UnitDB.is_horse(id) and id != units.shield():
 				add_item(id, int(gear[k][id]))
 		var kept := {}
 		for id in gear[k]:
-			if id == units.horse() or id == units.shield():
+			if UnitDB.is_horse(id) or id == units.shield():
 				kept[id] = gear[k][id]
 		gear[k] = kept
 	var keys := troops.keys()
@@ -270,7 +352,7 @@ func train(per_man: float, units: UnitDB) -> int:
 		var u := units.unit(k)
 		if u.is_empty():
 			continue
-		var n := int(troops.get(k, 0))
+		var n := fit(k)
 		var step := units.xp_to_next(u["rank"])
 		if n <= 0 or step == INF:
 			continue
@@ -301,7 +383,7 @@ func strength(units: UnitDB) -> float:
 
 
 func stack_strength(units: UnitDB, key: String) -> float:
-	var n := int(troops[key])
+	var n := fit(key) # the wounded don't fight; the best equipment goes to those who do
 	var use := stack_use(units, key)
 	var w: Array = _per_man(use["weapon"], n)
 	var a: Array = _per_man(use["armour"], n)

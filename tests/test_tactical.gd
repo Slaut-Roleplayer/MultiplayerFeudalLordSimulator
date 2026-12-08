@@ -55,7 +55,8 @@ func _init() -> void:
 		check(tb.state == "done", "battle %d never ends" % i)
 		rounds += tb.round
 		var rep := tb.report
-		check(me.troop_count() + rep["lost"][0] <= 40 + 10 and foe.troop_count() + rep["lost"][1] == 20, "counts (%d+%d, %d+%d)" % [me.troop_count(), rep["lost"][0], foe.troop_count(), rep["lost"][1]])
+		check(foe.troop_count() + rep["lost"][1] - rep["wounded"][1] == 20 and foe.wounded_count() == rep["wounded"][1], "counts (%d+%d-%d)" % [foe.troop_count(), rep["lost"][1], rep["wounded"][1]])
+		check(me.fit_count() + rep["lost"][0] - rep["wounded"][0] <= 40 and me.wounded_count() >= 0, "our count")
 		if rep["winner"] == 0:
 			wins += 1
 		if rep.get("retreat", false):

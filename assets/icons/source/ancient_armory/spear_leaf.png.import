@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b1h8qo7knbu7n"
-path="res://.godot/imported/W_Bow02.png-3f40ebfa28c5a28687c469c1fea52ede.ctex"
+uid="uid://bta3evo7u7p4c"
+path="res://.godot/imported/spear_leaf.png-8bf181c20bde71ad2515b2599b50f535.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/source/W_Bow02.png"
-dest_files=["res://.godot/imported/W_Bow02.png-3f40ebfa28c5a28687c469c1fea52ede.ctex"]
+source_file="res://assets/icons/source/ancient_armory/spear_leaf.png"
+dest_files=["res://.godot/imported/spear_leaf.png-8bf181c20bde71ad2515b2599b50f535.ctex"]
 
 [params]
 
