@@ -1,0 +1,282 @@
+class_name Hero
+extends RefCounted
+## A named character: lords, caravan masters, companions, the player.
+##
+## Unlike generic troops, each one has a character sheet (data/characters/rules.json):
+## four attributes, skills capped by a third of their attribute, weapon proficiencies capped
+## by weapon mastery, and levels earned with experience, each bringing points to spend.
+
+const TRAITS := ["honest", "greedy", "cautious", "daring", "cruel", "generous", "calculating", "proud"]
+
+var id := 0
+var name := ""
+var female := false
+var culture := ""
+var age := 30
+var faction := "" # people
+var clan := "" # realm or family, "" if landless
+var traits: Array[String] = []
+var equipment := {} # slot -> item id
+var gold := 0.0
+var alive := true
+
+# character sheet
+var level := 1
+var xp := 0
+var attributes := {} # attribute -> value
+var skills := {} # skill -> 0..10
+var proficiencies := {} # proficiency -> value
+var attribute_points := 0
+var skill_points := 0
+var proficiency_points := 0
+var renown := 0
+var hp := 0 # current hit points; max_hp() when unhurt
+
+
+func _init() -> void:
+	var r := CharacterRules.get_shared()
+	var st: Dictionary = r.data["start"]
+	for a in r.attributes:
+		attributes[a] = int(st["attribute"])
+	for s in r.skills:
+		skills[s] = 0
+	for p in r.proficiencies:
+		proficiencies[p] = int(st["proficiency"])
+	attribute_points = int(st["attribute_points"])
+	skill_points = int(st["skill_points"])
+	proficiency_points = int(st["proficiency_points"])
+	hp = max_hp()
+
+
+# --- reading the sheet -------------------------------------------------------------------
+
+func attribute(a: String) -> int:
+	return int(attributes.get(a, 0))
+
+
+func skill(s: String) -> int:
+	return int(skills.get(s, 0))
+
+
+func proficiency(p: String) -> int:
+	return int(proficiencies.get(p, 0))
+
+
+func skill_cap(s: String) -> int:
+	var r := CharacterRules.get_shared()
+	return r.skill_cap(attribute(r.skill_attribute(s)))
+
+
+func proficiency_cap() -> int:
+	return CharacterRules.get_shared().proficiency_cap(skill("weapon_mastery"))
+
+
+func max_hp() -> int:
+	var h: Dictionary = CharacterRules.get_shared().data["hit_points"]
+	return int(h["base"]) + int(h["per_strength"]) * attribute("strength") + int(h["per_toughness"]) * skill("toughness")
+
+
+## How many men this hero can lead in one party (troops and other heroes).
+func party_limit() -> int:
+	var p: Dictionary = CharacterRules.get_shared().data["party_size"]
+	return int(p["base"]) + int(p["per_charisma"]) * attribute("charisma") \
+		+ int(p["per_leadership"]) * skill("leadership") + int(p["per_renown_100"]) * (renown / 100)
+
+
+func xp_to_next() -> int:
+	return CharacterRules.get_shared().xp_for_level(level + 1) - xp
+
+
+# --- spending points ---------------------------------------------------------------------
+
+func can_raise_attribute(_a: String) -> bool:
+	return attribute_points > 0
+
+
+func raise_attribute(a: String) -> bool:
+	if not can_raise_attribute(a):
+		return false
+	attribute_points -= 1
+	attributes[a] = attribute(a) + 1
+	match a:
+		"intelligence":
+			skill_points += 1
+		"agility":
+			proficiency_points += 5
+		"strength":
+			hp += 1
+	return true
+
+
+func can_raise_skill(s: String) -> bool:
+	return skill_points > 0 and skill(s) < skill_cap(s)
+
+
+func raise_skill(s: String) -> bool:
+	if not can_raise_skill(s):
+		return false
+	skill_points -= 1
+	skills[s] = skill(s) + 1
+	if s == "toughness":
+		hp += 2
+	return true
+
+
+func can_raise_proficiency(p: String) -> bool:
+	return proficiency_points > 0 and proficiency(p) < proficiency_cap()
+
+
+## One point buys more while a proficiency is low, less as it grows.
+func raise_proficiency(p: String) -> bool:
+	if not can_raise_proficiency(p):
+		return false
+	proficiency_points -= 1
+	var gain := maxi(1, 4 - proficiency(p) / 60)
+	proficiencies[p] = mini(proficiency_cap(), proficiency(p) + gain)
+	return true
+
+
+## Weapons get better with use, up to the cap.
+func practice(p: String, amount: int) -> void:
+	proficiencies[p] = mini(proficiency_cap(), proficiency(p) + amount)
+
+
+# --- experience --------------------------------------------------------------------------
+
+## Adds experience; returns how many levels were gained.
+func add_xp(amount: int) -> int:
+	var r := CharacterRules.get_shared()
+	xp += amount
+	var gained := 0
+	while level < r.max_level() and xp >= r.xp_for_level(level + 1):
+		level += 1
+		gained += 1
+		var per: Dictionary = r.data["per_level"]
+		attribute_points += int(per["attribute_points"])
+		skill_points += int(per["skill_points"])
+		proficiency_points += int(per["proficiency_points"])
+	return gained
+
+
+# --- generated characters ----------------------------------------------------------------
+
+## A generated character of a role ("trader", "warrior", "lord", "scout", "healer"), with
+## a level from the role's range and every point spent along the role's build.
+static func generate(rng: RandomNumberGenerator, units: UnitDB, p_id: int, p_culture: String, role: String) -> Hero:
+	var r := CharacterRules.get_shared()
+	var h := Hero.new()
+	h.id = p_id
+	h.culture = p_culture
+	h.faction = p_culture
+	h.female = rng.randf() < (0.15 if role == "warrior" else 0.2)
+	h.name = units.random_name(rng, p_culture, h.female)
+	h.age = rng.randi_range(22, 55)
+	var rr: Dictionary = r.data["roles"].get(role, r.data["roles"]["warrior"])
+	var lv: Array = rr["level"]
+	var target := rng.randi_range(int(lv[0]), int(lv[1]))
+	var build: Dictionary = r.data["builds"][rr["build"]]
+	# grow up level by level, spending as a player would
+	h.spend_points(rng, build)
+	while h.level < target:
+		h.add_xp(r.xp_for_level(h.level + 1) - h.xp)
+		h.spend_points(rng, build)
+	h.renown = rng.randi_range(0, 30) * h.level
+	h.hp = h.max_hp()
+	var pool := TRAITS.duplicate()
+	for i in rng.randi_range(1, 2):
+		var t: String = pool.pop_at(rng.randi_range(0, pool.size() - 1))
+		h.traits.append(t)
+	# Gear: borrow the kit of a mid-tier soldier of their people.
+	var kit_unit := ""
+	for uid in units.by_culture.get(p_culture, []):
+		if int(units.units[uid]["tier"]) == 2:
+			kit_unit = uid
+			break
+	if kit_unit == "":
+		kit_unit = "caravan_guard"
+	for item_id in units.units[kit_unit]["gear"]:
+		h.equipment[units.item(item_id).get("slot", "weapon")] = item_id
+	return h
+
+
+## Spends every unspent point by the build's weights. A skill at its cap takes an
+## attribute point for its attribute when one is left, as a player would; attribute points
+## still unspent go by the build's attribute weights.
+func spend_points(rng: RandomNumberGenerator, build: Dictionary) -> void:
+	var r := CharacterRules.get_shared()
+	var absolute := int(r.data["skill_max"])
+	while skill_points > 0:
+		var s := _weighted(rng, build["skills"], func(k: String) -> bool:
+			return skill(k) < absolute and (can_raise_skill(k) or attribute_points > 0))
+		if s == "":
+			break
+		if not can_raise_skill(s):
+			raise_attribute(r.skill_attribute(s))
+			if not can_raise_skill(s):
+				continue
+		raise_skill(s)
+	while attribute_points > 0:
+		var a := _weighted(rng, build["attributes"], func(_k: String) -> bool: return true)
+		if a == "":
+			break
+		raise_attribute(a)
+		# intelligence brings a skill point: spend it too
+		while skill_points > 0:
+			var s2 := _weighted(rng, build["skills"], func(k: String) -> bool: return can_raise_skill(k))
+			if s2 == "":
+				break
+			raise_skill(s2)
+	while proficiency_points > 0:
+		var p := _weighted(rng, build["proficiencies"], func(k: String) -> bool: return can_raise_proficiency(k))
+		if p == "":
+			break
+		raise_proficiency(p)
+
+
+func _weighted(rng: RandomNumberGenerator, weights: Dictionary, allowed: Callable) -> String:
+	var total := 0.0
+	for k in weights:
+		if allowed.call(k):
+			total += float(weights[k])
+	if total <= 0.0:
+		return ""
+	var x := rng.randf() * total
+	for k in weights:
+		if not allowed.call(k):
+			continue
+		x -= float(weights[k])
+		if x <= 0.0:
+			return k
+	return ""
+
+
+# --- saving ------------------------------------------------------------------------------
+
+func to_dict() -> Dictionary:
+	return {"id": id, "name": name, "female": female, "culture": culture, "age": age,
+		"faction": faction, "clan": clan, "traits": traits, "equipment": equipment,
+		"gold": gold, "alive": alive, "level": level, "xp": xp, "attributes": attributes,
+		"skills": skills, "proficiencies": proficiencies, "attribute_points": attribute_points,
+		"skill_points": skill_points, "proficiency_points": proficiency_points,
+		"renown": renown, "hp": hp}
+
+
+static func from_dict(d: Dictionary) -> Hero:
+	var h := Hero.new()
+	for k in ["id", "age", "level", "xp", "attribute_points", "skill_points", "proficiency_points", "renown", "hp"]:
+		if d.has(k):
+			h.set(k, int(d[k]))
+	for k in ["name", "culture", "faction", "clan"]:
+		if d.has(k):
+			h.set(k, str(d[k]))
+	h.female = bool(d.get("female", false))
+	h.alive = bool(d.get("alive", true))
+	h.gold = float(d.get("gold", 0.0))
+	for k in ["attributes", "skills", "proficiencies", "equipment"]:
+		var src: Dictionary = d.get(k, {})
+		var dst: Dictionary = h.get(k)
+		for kk in src:
+			dst[kk] = int(src[kk]) if k != "equipment" else src[kk]
+	for t in d.get("traits", []):
+		h.traits.append(t)
+	return h

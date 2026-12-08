@@ -6,6 +6,7 @@ extends Node2D
 ##
 ## Command-line options (after "--"), for automated checks:
 ##   --zoom=Z  --at=SETTLEMENT_ID  --goto=SETTLEMENT_ID  --hours=H  --screenshot=PATH
+##   --xp=N (give the player experience)  --sheet (open the character sheet)
 
 ## Game hours per real second: Normal about 96 s a day, Fast about 53 s, Fastest about 34 s.
 const SPEEDS := [0.0, 0.25, 0.45, 0.7]
@@ -27,6 +28,8 @@ var group_layer: GroupLayer
 var road_layer: RoadLayer
 var river_layer: RiverLayer
 var party: PartyToken
+var player: Hero
+var sheet: CharacterSheet
 var map_size := Vector2.ZERO
 var hours := 8.0 # day 1, 08:00
 var speed := 0
@@ -71,6 +74,12 @@ func _ready() -> void:
 	group_layer.sim = sim
 	add_child(group_layer)
 
+	player = Hero.new()
+	player.id = 1
+	player.name = "Wanderer"
+	player.culture = START_FACTION
+	player.faction = START_FACTION
+	player.gold = float(CharacterRules.get_shared().data["start"]["gold"])
 	party = PartyToken.new()
 	party.world = world
 	party.arms = CoatOfArms.from_code(PLAYER_ARMS)
@@ -145,6 +154,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_set_speed(3)
 			KEY_F:
 				camera.position = party.position
+			KEY_C:
+				_toggle_sheet()
 			KEY_G:
 				road_layer.show_grid = not road_layer.show_grid
 				_update_view_rect()
@@ -273,7 +284,20 @@ func _build_hud() -> void:
 	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(status_label)
-	row.add_child(_label("Click: travel   Right-drag: pan   Wheel: zoom   Space: pause   F: find party   T: traffic   G: hexes", MUTED, 13))
+	var cb := Button.new()
+	cb.text = "Character"
+	cb.focus_mode = Control.FOCUS_NONE
+	cb.pressed.connect(_toggle_sheet)
+	row.add_child(cb)
+	row.add_child(_label("Click: travel   Right-drag: pan   Wheel: zoom   Space: pause   F: find party   C: character   T: traffic   G: hexes", MUTED, 13))
+
+	sheet = CharacterSheet.new()
+	sheet.visible = false
+	sheet.set_anchors_preset(Control.PRESET_CENTER)
+	sheet.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	sheet.grow_vertical = Control.GROW_DIRECTION_BOTH
+	sheet.changed.connect(_on_player_changed)
+	hud.add_child(sheet)
 
 	info_panel = PanelContainer.new()
 	info_panel.add_theme_stylebox_override("panel", _box(PANEL, 8))
@@ -407,7 +431,7 @@ func _show_group(g: Group) -> void:
 	lines.append("[color=#%s]■[/color] %s  ·  %s%s" % [col, owner, _esc(world.faction_name(g.faction)), "" if g.landed else "  ·  landless"])
 	var boss := g.leader()
 	if boss != null:
-		lines.append("Led by %s, %d (trade %d; %s)" % [_esc(boss.name), boss.age, boss.skill("trade"), ", ".join(boss.traits)])
+		lines.append("Led by %s, %d, level %d (trade %d, wayfinding %d; %s)" % [_esc(boss.name), boss.age, boss.level, boss.skill("trade"), boss.skill("wayfinding"), ", ".join(boss.traits)])
 	var troops := PackedStringArray()
 	for u in g.troops:
 		troops.append("%d %s" % [g.troops[u], sim.units.unit(u).get("name", u)])
@@ -437,6 +461,18 @@ static func _thousands(n: int) -> String:
 		out = "," + s.substr(s.length() - 3) + out
 		s = s.substr(0, s.length() - 3)
 	return s + out
+
+
+func _toggle_sheet() -> void:
+	sheet.visible = not sheet.visible
+	if sheet.visible:
+		sheet.show_hero(player)
+
+
+## The player's skills that show on the map: wayfinding speeds the march.
+func _on_player_changed() -> void:
+	party.speed_factor = 1.0 + 0.03 * player.skill("wayfinding")
+	party.display_name = "%s's warband" % player.name
 
 
 func _box(c: Color, radius: int) -> StyleBoxFlat:
@@ -501,6 +537,10 @@ func _run_cli() -> void:
 		party.advance(float(args["hours"]))
 		hours += float(args["hours"])
 		_refresh_date()
+	if args.has("xp"):
+		player.add_xp(int(args["xp"]))
+	if args.has("sheet"):
+		_toggle_sheet()
 	if args.has("screenshot"):
 		for i in 4:
 			await get_tree().process_frame

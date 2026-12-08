@@ -9,6 +9,7 @@ extends RefCounted
 
 const DEFAULT_SPEED := 20.0 # map units per day on open grassland
 const BOAT_SPEED := 28.0 # map units per day on open water
+const DEFAULT_CAPACITY := 300.0 # weight units a caravan's wagons and mules carry
 
 var id := 0
 var name := ""
@@ -23,7 +24,7 @@ var items := {} # item id -> count
 var cargo := PackedFloat32Array()
 var basis := PackedFloat32Array() # average price paid per unit of cargo
 var gold := 0.0
-var capacity := 300.0 # weight units
+var capacity := DEFAULT_CAPACITY # weight units
 var speed := DEFAULT_SPEED
 var naval := false # boats: seas, lakes and navigable rivers only
 
@@ -46,6 +47,32 @@ var sent_home := 0.0
 
 func leader() -> Hero:
 	return heroes[0] if not heroes.is_empty() else null
+
+
+## A party skill is as good as the best hero in the party at it; a leader skill is the
+## leader's own (CharacterRules scopes). Personal skills don't make a party better.
+func party_skill(s: String) -> int:
+	var r := CharacterRules.get_shared()
+	match r.skill_scope(s):
+		"leader":
+			return leader().skill(s) if leader() != null else 0
+		"party":
+			var best := 0
+			for h in heroes:
+				best = maxi(best, h.skill(s))
+			return best
+	return 0
+
+
+## Speed and carrying capacity from the party's skills: call after heroes join or leave.
+func apply_skills(base_speed: float, base_capacity: float) -> void:
+	speed = base_speed * (1.0 + 0.03 * party_skill("wayfinding"))
+	capacity = base_capacity * (1.0 + 0.06 * party_skill("logistics"))
+
+
+## How many men the party may count: the leader's limit, plus the other heroes.
+func size_limit() -> int:
+	return (leader().party_limit() if leader() != null else 10)
 
 
 func troop_count() -> int:

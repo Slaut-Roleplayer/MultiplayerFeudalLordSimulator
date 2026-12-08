@@ -192,6 +192,7 @@ func _make_caravan(home: Market, clan: String, landed: bool) -> Group:
 	c.pos = home.pos
 	c.at = home.slot
 	c.wait = rng.randf_range(0.0, 24.0) # don't all leave at dawn
+	c.apply_skills(Group.DEFAULT_SPEED, Group.DEFAULT_CAPACITY)
 	return c
 
 
@@ -212,8 +213,7 @@ func _spawn_ships() -> void:
 		c.add_troops(units.recruit_of(m.culture), rng.randi_range(4, 7))
 		c.add_troops("caravan_guard", rng.randi_range(2, 4))
 		c.items = {"iron_spear": 2, "round_shield": 2}
-		c.speed = Group.BOAT_SPEED
-		c.capacity = BOAT_CAPACITY
+		c.apply_skills(Group.BOAT_SPEED, BOAT_CAPACITY)
 		c.name = "%s's ship" % c.leader().name
 		c.pos = world.harbours[m.id]
 		groups.append(c)

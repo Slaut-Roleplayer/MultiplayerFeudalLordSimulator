@@ -11,6 +11,7 @@ const TOKEN_PX := 34.0 # token height on screen
 var world: WorldData
 var arms: CoatOfArms
 var display_name := "Your warband"
+var speed_factor := 1.0 # from the leader's wayfinding
 var path := PackedVector2Array()
 var modes := PackedByteArray()
 var target := {} # settlement we are heading to, if any
@@ -42,7 +43,7 @@ func advance(hours: float) -> void:
 	while hours > 0.0 and not path.is_empty():
 		var next := path[0]
 		var mode: int = modes[0] if not modes.is_empty() else WorldData.MODE_LAND
-		var speed := BASE_UNITS_PER_DAY * world.cell_px / 24.0 / world.mode_cost(mode, position) # px per hour
+		var speed := BASE_UNITS_PER_DAY * speed_factor * world.cell_px / 24.0 / world.mode_cost(mode, position) # px per hour
 		var dist := position.distance_to(next)
 		var step := speed * hours
 		if step >= dist:
