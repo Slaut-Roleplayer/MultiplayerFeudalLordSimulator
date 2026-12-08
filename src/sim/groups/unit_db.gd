@@ -8,7 +8,7 @@ extends RefCounted
 ## weapon: polearm, melee or ranged; materials 0-4 (bone, wood or stone; copper; bronze; iron;
 ## steel); qualities 0-3 (crude, standard, good, exceptional); shield or noshield; light or
 ## heavy armour; foot or mounted; experience novice to elite. The name ("novice Irami mounted
-## heavy spearman"), stats, wage, speed and gear all follow from it.
+## heavy spearman"), stats, wage and gear follow from it.
 ##
 ## Weapons and armour are items written kind/form/material/quality, e.g. "polearm/spear/2/1",
 ## a standard bronze spear (data/units/equipment.json). Shields and mounts are plain items
@@ -63,18 +63,12 @@ func item_info(id: String) -> Dictionary:
 	var m := clampi(int(p[2]), 0, MATERIALS - 1)
 	var q := clampi(int(p[3]), 0, QUALITIES - 1)
 	var form := p[1]
-	var f: Dictionary = k["forms"].get(form, {})
-	if m == 0 and f.has("first"): # no stone swords: a club
-		form = f["first"]
-		f = k["forms"].get(form, {})
 	var mat: Dictionary = k["materials"][m]
 	var qual: Dictionary = equipment["qualities"][q]
-	var mat_name: String = f["materials"][m] if f.has("materials") else mat["name"]
-	var nm: String = "%s %s" % [qual["name"], mat_name]
+	var nm: String = "%s %s" % [qual["name"], mat["name"]]
 	if p[0] in WEAPONS:
-		nm += " " + form.replace("-", " ")
+		nm += " " + form
 	return {"kind": p[0], "form": form, "material": m, "quality": q, "slot": k["slot"], "name": nm,
-		"noun": f.get("noun", ""),
 		"power": float(mat["power"]) + float(qual["power"]),
 		"price": float(mat["price"]) * float(qual["price"])}
 
@@ -135,28 +129,6 @@ func promoted(key: String) -> String:
 	return _key_of(v)
 
 
-## The same soldier with other gear: any of weapon/wm/wq/shield/heavy/am/aq/mounted changed.
-## Lighter is not worse: heavy armour protects more but slows the band and costs upkeep.
-func regeared(key: String, changes: Dictionary) -> String:
-	var u := unit(key)
-	if u.is_empty():
-		return ""
-	var v := u.duplicate()
-	for k in changes:
-		v[k] = changes[k]
-	return _key_of(v)
-
-
-## Silver to change one soldier's gear from `from` to `to`: the new pieces, at full price.
-func regear_cost(from: String, to: String) -> float:
-	var have := gear(from)
-	var cost := 0.0
-	for it in gear(to):
-		if not it in have:
-			cost += float(item_info(it).get("price", 0.0))
-	return cost
-
-
 ## Experience a soldier needs to go from level `lv` to the next.
 func xp_to_next(lv: int) -> float:
 	if lv + 1 >= levels.size():
@@ -166,15 +138,14 @@ func xp_to_next(lv: int) -> float:
 
 # --- what a key means ----------------------------------------------------------------
 
-## What a people carries for a weapon kind, with or without a shield.
-func weapon_form(culture: String, weapon: String, shield: bool) -> String:
-	var forms: Dictionary = rules["cultures"][culture]["forms"]
-	return forms.get(weapon if shield else weapon + "-noshield", forms[weapon])
+## The form of a weapon kind (one each for now: equipment.json).
+func weapon_form(weapon: String) -> String:
+	return equipment["kinds"][weapon]["forms"].keys()[0]
 
 
 func weapon_item(key: String) -> String:
 	var u := unit(key)
-	return item_key(u["weapon"], weapon_form(u["culture"], u["weapon"], u["shield"]), u["wm"], u["wq"])
+	return item_key(u["weapon"], weapon_form(u["weapon"]), u["wm"], u["wq"])
 
 
 func armour_item(key: String) -> String:
@@ -186,16 +157,14 @@ func shield_item(key: String) -> String:
 	var u := unit(key)
 	if not u["shield"]:
 		return ""
-	var sh: Array = rules["cultures"][u["culture"]]["shield"]
-	return sh[1 if u["level"] >= 3 else 0]
+	return rules["cultures"][u["culture"]]["shield"]
 
 
 func mount_item(key: String) -> String:
 	var u := unit(key)
 	if not u["mounted"]:
 		return ""
-	var mo: Array = rules["cultures"][u["culture"]]["mount"]
-	return mo[1 if u["level"] >= 3 else 0]
+	return rules["cultures"][u["culture"]]["mount"]
 
 
 func name(key: String, plural := false) -> String:
@@ -204,7 +173,7 @@ func name(key: String, plural := false) -> String:
 		return key
 	var c: Dictionary = rules["cultures"][u["culture"]]
 	var noun_key: String = u["weapon"] + ("+shield" if u["shield"] else "")
-	var noun: String = c["nouns"].get(noun_key, item_info(weapon_item(key)).get("noun", "soldier"))
+	var noun: String = c["nouns"].get(noun_key, c["nouns"].get(u["weapon"], rules["nouns"][noun_key]))
 	if plural:
 		noun = noun.substr(0, noun.length() - 3) + "men" if noun.ends_with("man") else noun + "s"
 	var parts := [rules["experience"][u["level"]]["name"], c["adjective"]]
@@ -242,14 +211,12 @@ func strength(key: String) -> float:
 	return s
 
 
-## Silver per day: experience and horses cost, heavy armour a little upkeep. Gear is bought
-## once (gear_value), not paid in wages.
+## Silver per day: experience and horses cost. Gear is bought once (gear_value), not paid in wages.
 func wage(key: String) -> float:
 	var u := unit(key)
 	if u.is_empty():
 		return 1.0
 	var w := float(rules["base"]["wage"]) * float(rules["experience"][u["level"]]["wage"])
-	w *= float(rules["armour"]["heavy" if u["heavy"] else "light"]["wage"])
 	if u["mounted"]:
 		w *= float(rules["mounted"]["wage"])
 	return snappedf(w, 0.1)
@@ -260,10 +227,7 @@ func speed_factor(key: String) -> float:
 	var u := unit(key)
 	if u.is_empty():
 		return 1.0
-	var f := float(rules["armour"]["heavy" if u["heavy"] else "light"]["speed"])
-	if u["mounted"]:
-		f *= float(rules["mounted"]["speed"])
-	return f
+	return float(rules["mounted"]["speed"]) if u["mounted"] else 1.0
 
 
 ## Everything one such soldier carries: weapon, sidearm for archers, armour, shield, mount.
@@ -274,8 +238,7 @@ func gear(key: String) -> Array[String]:
 		return out
 	out.append(weapon_item(key))
 	if u["weapon"] == "ranged":
-		var side := weapon_form(u["culture"], "melee", false)
-		out.append(item_key("melee", side, maxi(0, u["wm"] - 1), 0)) # a plain sidearm
+		out.append(item_key("melee", weapon_form("melee"), u["wm"], u["wq"])) # a sidearm
 	out.append(armour_item(key))
 	if u["shield"]:
 		out.append(shield_item(key))
@@ -295,16 +258,15 @@ func gear_value(key: String) -> float:
 # --- raising groups ------------------------------------------------------------------
 
 ## `n` soldiers of a people from a template (troops.json "templates"): unit key -> count.
-## Their gear's material and quality follow their experience and their people's materials.
+## Everyone carries the default gear (troops.json "default_gear") for now.
 func raise(rng: RandomNumberGenerator, culture: String, template: String, n: int) -> Dictionary:
 	var out := {}
 	if not rules["cultures"].has(culture):
 		culture = "torc"
 	var c: Dictionary = rules["cultures"][culture]
 	var t: Dictionary = rules["templates"][template]
-	var gx: Dictionary = rules["gear_by_experience"][t["xp"]]
-	var mat: int = c["materials"][int(gx["material"])]
-	var qr: Array = gx["quality"]
+	var mat := int(rules["default_gear"]["material"])
+	var q := int(rules["default_gear"]["quality"])
 	var mix: Dictionary = t["mix"]
 	var total := 0.0
 	for k in mix:
@@ -321,11 +283,7 @@ func raise(rng: RandomNumberGenerator, culture: String, template: String, n: int
 		var mounted := p[3] == "mounted" or (rng.randf() < float(c.get("mounted_share", 0.0)))
 		mounted = mounted and bool(c["can_mount"])
 		var heavy := p[2] == "heavy" and bool(c["can_heavy"])
-		var wq := rng.randi_range(int(qr[0]), int(qr[1]))
-		var aq := rng.randi_range(int(qr[0]), int(qr[1]))
-		# armour lags a tier behind weapons for poorer soldiers
-		var am := mat if t["xp"] in ["veteran", "elite"] else maxi(0, mat - 1)
-		var key := make_key(culture, p[0], mat, wq, p[1] == "shield", heavy, am, aq, mounted, t["xp"])
+		var key := make_key(culture, p[0], mat, q, p[1] == "shield", heavy, mat, q, mounted, t["xp"])
 		out[key] = int(out.get(key, 0)) + 1
 	return out
 
@@ -334,8 +292,9 @@ func raise(rng: RandomNumberGenerator, culture: String, template: String, n: int
 func recruit_of(culture: String) -> String:
 	if not rules["cultures"].has(culture):
 		culture = "torc"
-	var m: int = rules["cultures"][culture]["materials"][0]
-	return make_key(culture, "polearm", m, 0, true, false, maxi(0, m - 1), 0, false, "novice")
+	var m := int(rules["default_gear"]["material"])
+	var q := int(rules["default_gear"]["quality"])
+	return make_key(culture, "polearm", m, q, true, false, m, q, false, "novice")
 
 
 func random_name(rng: RandomNumberGenerator, culture: String, female: bool) -> String:

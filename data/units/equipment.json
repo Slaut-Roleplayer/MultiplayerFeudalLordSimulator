@@ -1,5 +1,5 @@
 {
- "_doc": "Weapons and armour. Each piece is a kind, a form (flavour), a material tier (5) and a quality (4). Power is material power + quality power; price is material price \u00d7 quality multiplier. An item is written kind/form/material/quality, e.g. polearm/spear/2/1 = a standard bronze spear. See docs/units.md.",
+ "_doc": "Weapons and armour. Each piece is a kind, a material tier (5) and a quality (4). Power is material power + quality power; price is material price \u00d7 quality multiplier. An item is written kind/form/material/quality, e.g. polearm/spear/2/1 = a standard bronze spear. See docs/units.md.",
  "qualities": [
   {
    "id": "crude",
@@ -57,31 +57,7 @@
     }
    ],
    "forms": {
-    "sword": {
-     "noun": "swordsman",
-     "first": "club"
-    },
-    "axe": {
-     "noun": "axeman"
-    },
-    "mace": {
-     "noun": "maceman",
-     "first": "club"
-    },
-    "sabre": {
-     "noun": "sabreman",
-     "first": "club"
-    },
-    "sickle-sword": {
-     "noun": "swordsman",
-     "first": "club"
-    },
-    "knife": {
-     "noun": "knifeman"
-    },
-    "club": {
-     "noun": "clubman"
-    }
+    "sword": {}
    }
   },
   "polearm": {
@@ -114,19 +90,7 @@
     }
    ],
    "forms": {
-    "spear": {
-     "noun": "spearman"
-    },
-    "pike": {
-     "noun": "pikeman"
-    },
-    "halberd": {
-     "noun": "halberdier",
-     "first": "spear"
-    },
-    "lance": {
-     "noun": "lancer"
-    }
+    "spear": {}
    }
   },
   "ranged": {
@@ -159,30 +123,11 @@
     }
    ],
    "forms": {
-    "bow": {
-     "noun": "archer"
-    },
-    "sling": {
-     "noun": "slinger",
-     "materials": [
-      "river-stone",
-      "clay-shot",
-      "bronze-shot",
-      "lead-shot",
-      "lead-shot"
-     ]
-    },
-    "javelins": {
-     "noun": "javelineer"
-    },
-    "crossbow": {
-     "noun": "crossbowman"
-    }
+    "bow": {}
    }
   },
   "light": {
    "slot": "armour",
-   "_doc": "Light armour: little weight, no slowing down.",
    "materials": [
     {
      "name": "hide coat",
@@ -216,7 +161,6 @@
   },
   "heavy": {
    "slot": "armour",
-   "_doc": "Heavy armour, with a helmet: much better protection, slower on the map, more upkeep.",
    "materials": [
     {
      "name": "rawhide lamellar",
