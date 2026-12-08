@@ -1,6 +1,36 @@
 {
- "_doc": "Generic soldiers are not a fixed list: a unit is a people, a weapon (kind, material, quality), a shield or not, armour (light or heavy, material, quality), mounted or not, and experience. Name, stats, wage and speed follow from that. See docs/units.md.",
- "experience": [
+ "_doc": "Soldiers. A unit is a type (fighter, spearman, archer, or the mounted variant of one) and a rank. Rank comes with experience and never changes equipment. A group keeps its equipment in its inventory; each type uses the best weapons of its kind and everyone the best armour, the rest stays in the inventory. See docs/units.md.",
+ "types": {
+  "fighter": {
+   "name": "fighter",
+   "plural": "fighters",
+   "weapon": "melee",
+   "atk": 1,
+   "def": 0
+  },
+  "spearman": {
+   "name": "spearman",
+   "plural": "spearmen",
+   "weapon": "polearm",
+   "atk": 0,
+   "def": 1
+  },
+  "archer": {
+   "name": "archer",
+   "plural": "archers",
+   "weapon": "ranged",
+   "atk": 0,
+   "def": -1
+  }
+ },
+ "mounted": {
+  "_doc": "A unit given a horse becomes the mounted variant of its type.",
+  "item": "horse",
+  "power": 1.4,
+  "wage": 2.0,
+  "speed": 1.15
+ },
+ "ranks": [
   {
    "id": "novice",
    "name": "novice",
@@ -48,231 +78,115 @@
   "def": 2,
   "wage": 1.0
  },
- "weapon": {
-  "polearm": {
-   "atk": 0,
-   "def": 1,
-   "_doc": "reach: will count double against riders in battle"
-  },
-  "melee": {
-   "atk": 1,
-   "def": 0
-  },
-  "ranged": {
-   "atk": 0,
-   "def": -1,
-   "_doc": "shoots before the lines meet"
-  }
- },
- "shield": {
-  "def": 3,
-  "wage": 1.05
- },
- "armour": {
-  "light": {},
-  "heavy": {}
- },
- "mounted": {
-  "power": 1.4,
-  "wage": 2.0,
-  "speed": 1.15
- },
- "nouns": {
-  "_doc": "What a unit is called by weapon, and weapon+shield; peoples may override.",
-  "polearm": "pikeman",
-  "polearm+shield": "spearman",
-  "melee": "two-hander",
-  "melee+shield": "swordsman",
-  "ranged": "archer",
-  "ranged+shield": "skirmisher"
- },
- "cultures": {
-  "torc": {
-   "adjective": "Torc",
-   "can_mount": true,
-   "can_heavy": true,
-   "mounted_share": 0.0,
-   "nouns": {
-    "ranged": "slinger",
-    "melee+shield": "swordsman",
-    "melee": "axeman"
-   },
-   "shield": "wicker_shield",
-   "mount": "horse"
-  },
-  "reindeer": {
-   "adjective": "Reindeer-clan",
-   "can_mount": true,
-   "can_heavy": false,
-   "mounted_share": 0.2,
-   "nouns": {
-    "ranged": "hunter",
-    "melee": "axeman",
-    "melee+shield": "axeman"
-   },
-   "shield": "hide_shield",
-   "mount": "reindeer_sled"
-  },
-  "thalassoi": {
-   "adjective": "Thalassian",
-   "can_mount": true,
-   "can_heavy": true,
-   "mounted_share": 0.0,
-   "nouns": {
-    "polearm+shield": "hoplite",
-    "ranged": "javelineer",
-    "ranged+shield": "peltast",
-    "melee+shield": "swordsman"
-   },
-   "shield": "wicker_shield",
-   "mount": "horse"
-  },
-  "irami": {
-   "adjective": "Irami",
-   "can_mount": true,
-   "can_heavy": true,
-   "mounted_share": 0.0,
-   "nouns": {
-    "ranged": "archer",
-    "melee+shield": "swordsman"
-   },
-   "shield": "wicker_shield",
-   "mount": "horse"
-  },
-  "varangar": {
-   "adjective": "Varangar",
-   "can_mount": true,
-   "can_heavy": true,
-   "mounted_share": 0.0,
-   "nouns": {
-    "ranged": "bowman",
-    "melee": "axeman",
-    "melee+shield": "axeman"
-   },
-   "shield": "round_shield",
-   "mount": "horse"
-  },
-  "ulus": {
-   "adjective": "Ulus",
-   "can_mount": true,
-   "can_heavy": true,
-   "mounted_share": 0.85,
-   "nouns": {
-    "ranged": "archer",
-    "melee": "sabreman",
-    "melee+shield": "sabreman"
-   },
-   "shield": "round_shield",
-   "mount": "pony"
-  },
-  "vagari": {
-   "adjective": "Vagari",
-   "can_mount": true,
-   "can_heavy": true,
-   "mounted_share": 0.5,
-   "nouns": {
-    "ranged": "archer",
-    "melee": "sabreman",
-    "melee+shield": "sabreman"
-   },
-   "shield": "round_shield",
-   "mount": "pony"
-  },
-  "tianxia": {
-   "adjective": "Tianxia",
-   "can_mount": true,
-   "can_heavy": true,
-   "mounted_share": 0.0,
-   "nouns": {
-    "polearm": "halberdier",
-    "ranged": "crossbowman",
-    "melee+shield": "swordsman"
-   },
-   "shield": "wicker_shield",
-   "mount": "horse"
-  },
-  "varnai": {
-   "adjective": "Varnai",
-   "can_mount": true,
-   "can_heavy": true,
-   "mounted_share": 0.0,
-   "nouns": {
-    "ranged": "bowman",
-    "melee+shield": "swordsman"
-   },
-   "shield": "wicker_shield",
-   "mount": "horse"
-  },
-  "ndari": {
-   "adjective": "Ndari",
-   "can_mount": true,
-   "can_heavy": false,
-   "mounted_share": 0.0,
-   "nouns": {
-    "ranged": "archer",
-    "melee": "clubman",
-    "melee+shield": "warrior"
-   },
-   "shield": "hide_shield",
-   "mount": "horse"
-  }
- },
- "templates": {
-  "_doc": "Mixes used to raise groups: weights of unit loadouts (weapon/shield/armour/mount) at an experience level.",
-  "peasants": {
-   "xp": "novice",
-   "mix": {
-    "polearm/shield/light/foot": 3,
-    "melee/noshield/light/foot": 3,
-    "ranged/noshield/light/foot": 2
-   }
-  },
-  "militia": {
-   "xp": "novice",
-   "mix": {
-    "polearm/shield/light/foot": 5,
-    "ranged/noshield/light/foot": 3,
-    "melee/shield/light/foot": 2
-   }
-  },
-  "caravan_guard": {
-   "xp": "trained",
-   "mix": {
-    "polearm/shield/light/foot": 5,
-    "ranged/noshield/light/foot": 2,
-    "melee/shield/light/mounted": 2
-   }
-  },
-  "garrison": {
-   "xp": "trained",
-   "mix": {
-    "polearm/shield/light/foot": 4,
-    "polearm/shield/heavy/foot": 2,
-    "ranged/noshield/light/foot": 3,
-    "melee/shield/heavy/foot": 1
-   }
-  },
-  "crew": {
-   "xp": "trained",
-   "mix": {
-    "melee/shield/light/foot": 3,
-    "ranged/noshield/light/foot": 1
-   }
-  },
-  "warband": {
-   "xp": "seasoned",
-   "mix": {
-    "polearm/shield/light/foot": 3,
-    "melee/shield/heavy/foot": 2,
-    "ranged/noshield/light/foot": 2,
-    "polearm/shield/heavy/mounted": 1,
-    "ranged/noshield/light/mounted": 1
-   }
-  }
- },
  "default_gear": {
   "_doc": "Until it is decided how soldiers get their gear, every raised soldier carries this: material and quality indices (1 = copper, 1 = standard).",
   "material": 1,
   "quality": 1
- }
+ },
+ "templates": {
+  "_doc": "Mixes used to raise groups: weights of type/armour/mount at a rank. Each man raised brings one weapon for his type, one armour, and a horse if mounted, into the group's inventory.",
+  "peasants": {
+   "rank": "novice",
+   "mix": {
+    "spearman/light/foot": 3,
+    "fighter/light/foot": 3,
+    "archer/light/foot": 2
+   }
+  },
+  "militia": {
+   "rank": "novice",
+   "mix": {
+    "spearman/light/foot": 5,
+    "archer/light/foot": 3,
+    "fighter/light/foot": 2
+   }
+  },
+  "caravan_guard": {
+   "rank": "trained",
+   "mix": {
+    "spearman/light/foot": 5,
+    "archer/light/foot": 2,
+    "fighter/light/mounted": 2
+   }
+  },
+  "garrison": {
+   "rank": "trained",
+   "mix": {
+    "spearman/light/foot": 4,
+    "spearman/heavy/foot": 2,
+    "archer/light/foot": 3,
+    "fighter/heavy/foot": 1
+   }
+  },
+  "crew": {
+   "rank": "trained",
+   "mix": {
+    "fighter/light/foot": 3,
+    "archer/light/foot": 1
+   }
+  },
+  "warband": {
+   "rank": "seasoned",
+   "mix": {
+    "spearman/light/foot": 3,
+    "fighter/heavy/foot": 2,
+    "archer/light/foot": 2,
+    "spearman/heavy/mounted": 1,
+    "archer/light/mounted": 1
+   }
+  }
+ },
+ "cultures": {
+  "torc": {
+   "can_mount": true,
+   "can_heavy": true,
+   "mounted_share": 0.0
+  },
+  "reindeer": {
+   "can_mount": true,
+   "can_heavy": false,
+   "mounted_share": 0.2
+  },
+  "thalassoi": {
+   "can_mount": true,
+   "can_heavy": true,
+   "mounted_share": 0.0
+  },
+  "irami": {
+   "can_mount": true,
+   "can_heavy": true,
+   "mounted_share": 0.0
+  },
+  "varangar": {
+   "can_mount": true,
+   "can_heavy": true,
+   "mounted_share": 0.0
+  },
+  "ulus": {
+   "can_mount": true,
+   "can_heavy": true,
+   "mounted_share": 0.85
+  },
+  "vagari": {
+   "can_mount": true,
+   "can_heavy": true,
+   "mounted_share": 0.5
+  },
+  "tianxia": {
+   "can_mount": true,
+   "can_heavy": true,
+   "mounted_share": 0.0
+  },
+  "varnai": {
+   "can_mount": true,
+   "can_heavy": true,
+   "mounted_share": 0.0
+  },
+  "ndari": {
+   "can_mount": true,
+   "can_heavy": false,
+   "mounted_share": 0.0
+  }
+ },
+ "_doc_cultures": "Per people, when raising soldiers: can_heavy (else heavy armour becomes light), can_mount, mounted_share (share of men raised on horses)."
 }

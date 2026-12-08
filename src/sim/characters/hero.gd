@@ -186,14 +186,13 @@ static func generate(rng: RandomNumberGenerator, units: UnitDB, p_id: int, p_cul
 	for i in rng.randi_range(1, 2):
 		var t: String = pool.pop_at(rng.randi_range(0, pool.size() - 1))
 		h.traits.append(t)
-	# Gear: the default kit (see UnitDB.raise), mounted and armoured to match their role.
-	var c: String = p_culture if units.rules["cultures"].has(p_culture) else "torc"
+	# Gear: a melee weapon and armour in the default gear, and a horse.
 	var m := int(units.rules["default_gear"]["material"])
 	var q := int(units.rules["default_gear"]["quality"])
-	var kit := UnitDB.make_key(c, "melee", m, q, true, role in ["lord", "warrior"] and bool(units.rules["cultures"][c]["can_heavy"]),
-		m, q, role != "healer", "veteran")
-	for item_id in units.gear(kit):
-		h.equipment[units.item_info(item_id).get("slot", "weapon")] = item_id
+	h.equipment["weapon"] = UnitDB.item_key("melee", units.weapon_form("melee"), m, q)
+	h.equipment["armour"] = UnitDB.item_key("heavy" if role in ["lord", "warrior"] else "light", "armour", m, q)
+	if role != "healer":
+		h.equipment["mount"] = units.horse()
 	return h
 
 

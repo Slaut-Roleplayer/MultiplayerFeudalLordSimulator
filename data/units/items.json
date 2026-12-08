@@ -1,64 +1,6 @@
 {
- "_doc": "Shields and mounts (weapons and armour are composed: data/units/equipment.json). value in silver, arm = protection, spd = mount speed bonus. culture '' = found everywhere.",
+ "_doc": "Plain items (weapons and armour are composed: data/units/equipment.json). value in silver.",
  "items": [
-  {
-   "id": "hide_shield",
-   "name": "hide shield",
-   "slot": "shield",
-   "tier": 0,
-   "value": 10,
-   "arm": 3
-  },
-  {
-   "id": "wicker_shield",
-   "name": "wicker shield",
-   "slot": "shield",
-   "tier": 0,
-   "value": 8,
-   "arm": 2
-  },
-  {
-   "id": "round_shield",
-   "name": "round shield",
-   "slot": "shield",
-   "tier": 1,
-   "value": 30,
-   "arm": 5
-  },
-  {
-   "id": "oval_shield",
-   "name": "oval shield",
-   "slot": "shield",
-   "tier": 1,
-   "value": 35,
-   "arm": 5,
-   "culture": "torc"
-  },
-  {
-   "id": "hoplon",
-   "name": "bronze-faced hoplon",
-   "slot": "shield",
-   "tier": 2,
-   "value": 90,
-   "arm": 8,
-   "culture": "thalassoi"
-  },
-  {
-   "id": "tower_shield",
-   "name": "tall shield",
-   "slot": "shield",
-   "tier": 2,
-   "value": 70,
-   "arm": 7
-  },
-  {
-   "id": "pony",
-   "name": "steppe pony",
-   "slot": "mount",
-   "tier": 1,
-   "value": 90,
-   "spd": 3
-  },
   {
    "id": "horse",
    "name": "riding horse",
@@ -66,61 +8,6 @@
    "tier": 2,
    "value": 150,
    "spd": 4
-  },
-  {
-   "id": "warhorse",
-   "name": "warhorse",
-   "slot": "mount",
-   "tier": 3,
-   "value": 450,
-   "spd": 4,
-   "arm": 3
-  },
-  {
-   "id": "barded_horse",
-   "name": "barded horse",
-   "slot": "mount",
-   "tier": 4,
-   "value": 900,
-   "spd": 3,
-   "arm": 8,
-   "culture": "irami"
-  },
-  {
-   "id": "reindeer_sled",
-   "name": "reindeer",
-   "slot": "mount",
-   "tier": 1,
-   "value": 60,
-   "spd": 2,
-   "culture": "reindeer"
-  },
-  {
-   "id": "camel",
-   "name": "camel",
-   "slot": "mount",
-   "tier": 2,
-   "value": 140,
-   "spd": 3
-  },
-  {
-   "id": "elephant",
-   "name": "war elephant",
-   "slot": "mount",
-   "tier": 5,
-   "value": 2400,
-   "spd": 1,
-   "arm": 10,
-   "culture": "varnai"
-  },
-  {
-   "id": "chariot",
-   "name": "war chariot",
-   "slot": "mount",
-   "tier": 3,
-   "value": 600,
-   "spd": 4,
-   "culture": "torc"
   }
  ]
 }

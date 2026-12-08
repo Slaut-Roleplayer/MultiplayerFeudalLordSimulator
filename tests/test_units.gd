@@ -8,9 +8,8 @@ var failures := 0
 func _init() -> void:
 	var u := UnitDB.load_default()
 	var econ := EconomyDB.load_default()
-	print("%d peoples with troops, %d items, %d experience levels" % [u.cultures().size(), u.items.size(), u.levels.size()])
-	for id in u.items:
-		check(u.items[id]["slot"] in ["shield", "mount"], "%s: odd slot" % id)
+	print("%d peoples, %d ranks" % [u.rules["cultures"].size(), u.ranks.size()])
+	check(u.items.has(u.horse()), "the horse is an item")
 
 	# equipment: power sums, price multiplies
 	var spear := u.item_info(UnitDB.item_key("polearm", "spear", 2, 1))
@@ -32,16 +31,16 @@ func _init() -> void:
 		var h := u.item_info(UnitDB.item_key("heavy", "armour", m, 1))
 		check(h["power"] > l["power"], "heavy protects more than light")
 
-	# the user's example
-	var k := UnitDB.make_key("irami", "polearm", 2, 1, true, true, 3, 1, true, "novice")
-	check(u.name(k) == "novice Irami mounted heavy spearman", "named: " + u.name(k))
-	var gear_names := PackedStringArray()
-	for it in u.gear(k):
-		gear_names.append(u.item_name(it))
-	print("example: %s — strength %.1f, wage %.1f, worth %d: %s" % [u.name(k), u.strength(k), u.wage(k), u.gear_value(k), ", ".join(gear_names)])
+	# units: three types, mounted variants, ranks
+	check(u.name("spearman/novice") == "novice spearman", "named: " + u.name("spearman/novice"))
+	check(u.name("mounted_archer/veteran", true) == "veteran mounted archers", "named: " + u.name("mounted_archer/veteran", true))
+	check(u.promoted("fighter/novice") == "fighter/trained" and u.promoted("fighter/elite") == "", "ranks")
+	check(u.is_unit("mounted_fighter/elite") and not u.is_unit("knight/novice"), "only our types")
+	check(u.strength("spearman/novice", UnitDB.item_key("polearm", "spear", 4, 3)) > u.strength("spearman/novice", UnitDB.item_key("polearm", "spear", 1, 1)), "better weapons, stronger")
+	check(u.strength("spearman/elite") > u.strength("spearman/novice"), "rank matters")
+	check(u.strength("mounted_spearman/novice") > u.strength("spearman/novice") and u.speed_factor("mounted_spearman/novice") > 1.0, "horses: stronger, faster")
 
-	# every people's raised soldiers are valid, with real gear
-	var combos := 0
+	# raising: men and their equipment go into the group
 	for c in u.cultures():
 		check(econ.cultures.has(c), "troops for an unknown people " + c)
 		check(u.names.has(c), "no names for " + c)
@@ -50,55 +49,75 @@ func _init() -> void:
 				continue
 			var rng0 := RandomNumberGenerator.new()
 			rng0.seed = 3
-			for key in u.raise(rng0, c, t, 40):
-				combos += 1
+			var g0 := Group.new()
+			u.raise_into(g0, rng0, c, t, 40)
+			check(g0.troop_count() == 40, "%s %s: raised 40" % [c, t])
+			for key in g0.troops:
 				check(u.is_unit(key), "not a unit: " + key)
-				check(u.strength(key) > 0.0 and u.wage(key) > 0.0, "no stats: " + key)
-				for it in u.gear(key):
-					check(not u.item_info(it).is_empty(), "%s: unknown gear %s" % [key, it])
-	print("%d kinds of soldier raised" % combos)
+			for id in g0.items:
+				check(not u.item_info(id).is_empty(), "unknown item " + id)
+			var eq0 := g0.equipment(u)
+			check(eq0["spare"].is_empty(), "%s %s: everyone raised is equipped, nothing spare" % [c, t])
 	for c in econ.cultures:
 		check(u.cultures().has(c), "no troops for " + c)
 
-	# better soldiers cost and weigh more
-	var novice := UnitDB.make_key("torc", "polearm", 3, 1, true, false, 2, 1, false, "novice")
-	var elite := UnitDB.make_key("torc", "polearm", 3, 1, true, false, 2, 1, false, "elite")
-	var heavy := UnitDB.make_key("torc", "polearm", 3, 1, true, true, 2, 1, false, "novice")
-	var rider := UnitDB.make_key("torc", "polearm", 3, 1, true, false, 2, 1, true, "novice")
-	var better := UnitDB.make_key("torc", "polearm", 4, 3, true, false, 2, 1, false, "novice")
-	check(u.strength(elite) > u.strength(novice) and u.wage(elite) > u.wage(novice), "experience matters")
-	check(u.strength(heavy) > u.strength(novice) and u.wage(heavy) == u.wage(novice), "heavy armour: stronger, same wage")
-	check(u.strength(rider) > u.strength(novice) and u.speed_factor(rider) > 1.0, "horses: stronger, faster")
-	check(u.strength(better) > u.strength(novice) and u.wage(better) == u.wage(novice), "better weapons: stronger, same wage")
-	check(u.promoted(novice) == UnitDB.make_key("torc", "polearm", 3, 1, true, false, 2, 1, false, "trained"), "promotion keeps gear")
-	check(u.promoted(elite) == "", "no promotion past elite")
-	check(u.name(UnitDB.make_key("thalassoi", "polearm", 2, 1, true, true, 2, 1, false, "veteran"), true) == "veteran Thalassian heavy hoplites", "plural")
-
-	# raising and training a group
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
+	# equipment: each type takes the best of its kind, higher ranks first; the rest is spare
 	var g := Group.new()
-	g.add_all(u.raise(rng, "ulus", "warband", 200))
-	check(g.troop_count() == 200, "raised 200")
-	var mounted := 0
-	for key in g.troops:
-		if u.unit(key)["mounted"]:
-			mounted += int(g.troops[key])
-	check(mounted > 120, "the Ulus ride (%d of 200)" % mounted)
-	var p := Group.new()
-	p.add_all(u.raise(rng, "torc", "peasants", 30))
+	g.add_troops("spearman/veteran", 2)
+	g.add_troops("spearman/novice", 3)
+	g.add_troops("archer/novice", 2)
+	var best_spear := UnitDB.item_key("polearm", "spear", 4, 2)
+	var plain_spear := UnitDB.item_key("polearm", "spear", 1, 1)
+	var sword := UnitDB.item_key("melee", "sword", 3, 1)
+	var bow := UnitDB.item_key("ranged", "bow", 2, 1)
+	var mail := UnitDB.item_key("heavy", "armour", 3, 1)
+	var linen := UnitDB.item_key("light", "armour", 1, 1)
+	g.add_item(best_spear, 2)
+	g.add_item(plain_spear, 6)
+	g.add_item(sword, 3)
+	g.add_item(bow, 1)
+	g.add_item(mail, 2)
+	g.add_item(linen, 10)
+	var eq := g.equipment(u)
+	check(eq["use"]["spearman/veteran"]["weapons"].get(best_spear, 0) == 2, "veterans get the best spears")
+	check(eq["use"]["spearman/novice"]["weapons"].get(plain_spear, 0) == 3, "novices the plain ones")
+	check(eq["use"]["archer/novice"]["weapons"].get(bow, 0) == 1, "one bow for two archers")
+	check(not eq["use"]["archer/novice"]["weapons"].has(sword), "archers don't take swords")
+	check(eq["spare"].get(plain_spear, 0) == 3 and eq["spare"].get(sword, 0) == 3, "the rest is spare")
+	check(eq["use"]["spearman/veteran"]["armour"].get(mail, 0) == 2, "best armour to the highest rank")
+	check(eq["spare"].get(linen, 0) == 5, "spare armour")
+	var before := g.strength(u)
+	g.add_item(UnitDB.item_key("polearm", "spear", 4, 3), 3)
+	check(g.strength(u) > before, "better weapons in the inventory are taken up")
+
+	# ranks don't change equipment
+	var gg := Group.new()
+	gg.add_troops("fighter/novice", 10)
+	gg.add_item(sword, 10)
+	var items_before := gg.items.duplicate()
 	var promoted := 0
-	for d in 200:
-		promoted += p.train(1.0, u)
-	check(p.troop_count() == 30, "training keeps everyone")
-	check(promoted >= 30, "200 days of drill promote everyone at least once (%d)" % promoted)
-	print("after 200 days: " + p.describe_troops(u))
+	for d in 300:
+		promoted += gg.train(1.0, u)
+	check(promoted >= 10 and gg.troop_count() == 10, "training promotes")
+	check(gg.items == items_before, "promotion leaves the equipment alone")
+	print("after 300 days: " + gg.describe_troops(u))
+
+	# horses: given from the inventory, they make the mounted variant
+	gg.add_item(u.horse(), 4)
+	var top := "fighter/seasoned"
+	var had := int(gg.troops.get(top, 0))
+	check(had >= 2 and gg.give_horses(u, top, 10) == mini(4, had), "only as many horses as are spare")
+	var mk := u.with_horse(top, true)
+	check(gg.troops.has(mk), "mounted variant")
+	check(gg.give_horses(u, mk, -2) == 2 and int(gg.equipment(u)["spare"].get(u.horse(), 0)) == 2, "dismounting returns horses")
 
 	# characters
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
 	for c in econ.cultures:
 		var h := Hero.generate(rng, u, 1, c, "trader")
 		check(h.name != "" and h.skill("trade") >= 1, "bad trader for " + c)
-		check(not h.equipment.is_empty(), "%s trader has no gear" % c)
+		check(h.equipment.has("weapon") and h.equipment.has("armour"), "%s trader has no gear" % c)
 	var lord := Hero.generate(rng, u, 2, "ulus", "lord")
 	print("sample lord: %s, %d, %s, leadership %d, gear %s" % [lord.name, lord.age, lord.traits, lord.skill("leadership"), lord.equipment.values()])
 	print("FAILURES: %d" % failures)

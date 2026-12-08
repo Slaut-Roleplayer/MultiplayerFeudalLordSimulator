@@ -1,7 +1,10 @@
 class_name PartyPanel
 extends PanelContainer
-## A group's roll: its heroes, then each kind of soldier with how many, what they carry,
-## their strength, wage and progress towards the next level.
+## A group's roll: its heroes; its soldiers by type and rank, with what they use, their
+## strength, wage and progress to the next rank, and buttons to put them on horses or take
+## them off; then the spare equipment in the inventory.
+
+signal changed
 
 const PANEL := Color(0.16, 0.14, 0.12, 0.97)
 const TEXT := Color("efe3c8")
@@ -62,35 +65,74 @@ func refresh() -> void:
 		_body.add_child(_label("%s — level %d, %d/%d hit points" % [h.name, h.level, h.hp, h.max_hp()], TEXT, 14))
 
 	_body.add_child(_label("Soldiers", TEXT, 17))
+	var eq := group.equipment(units)
 	var grid := GridContainer.new()
 	grid.columns = 7
-	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("h_separation", 16)
 	_body.add_child(grid)
-	for t in ["", "Soldier", "Strength", "Wage", "To next level", "Gear", "Worth"]:
+	for t in ["", "Soldier", "Strength", "Wage", "To next rank", "Uses", "Horses"]:
 		grid.add_child(_label(t, MUTED, 13))
 	var keys := group.troops.keys()
 	keys.sort_custom(func(a: String, b: String) -> bool:
 		var ua := units.unit(a)
 		var ub := units.unit(b)
-		return ua["level"] > ub["level"] or (ua["level"] == ub["level"] and int(group.troops[a]) > int(group.troops[b])))
+		return ua["type"] < ub["type"] or (ua["type"] == ub["type"] and (ua["mounted"] != ub["mounted"] and ub["mounted"]
+			or ua["mounted"] == ub["mounted"] and ua["rank"] > ub["rank"])))
+	var spare_horses := int(eq["spare"].get(units.horse(), 0))
 	for k in keys:
 		var n := int(group.troops[k])
 		var u := units.unit(k)
 		grid.add_child(_label(str(n), TEXT, 14))
 		grid.add_child(_label(units.name(k, n > 1), TEXT, 14))
-		grid.add_child(_label("%.1f" % units.strength(k), TEXT, 14))
+		grid.add_child(_label("%.0f" % group.stack_strength(units, k, eq["use"][k]), TEXT, 14))
 		grid.add_child(_label("%.1f" % units.wage(k), TEXT, 14))
-		var step := units.xp_to_next(u["level"])
-		var prog := "—" if step == INF else "%d%%" % roundi(100.0 * float(group.troop_xp.get(k, 0.0)) / (step * n))
-		grid.add_child(_label(prog, MUTED, 14))
-		var gear := PackedStringArray()
-		for it in units.gear(k):
-			gear.append(units.item_name(it))
-		var gl := _label(", ".join(gear), MUTED, 13)
-		gl.custom_minimum_size.x = 300
-		gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		grid.add_child(gl)
-		grid.add_child(_label("%d" % units.gear_value(k), MUTED, 14))
+		var step := units.xp_to_next(u["rank"])
+		grid.add_child(_label("—" if step == INF else "%d%%" % roundi(100.0 * float(group.troop_xp.get(k, 0.0)) / (step * n)), MUTED, 14))
+		var uses := PackedStringArray()
+		for slot in ["weapons", "armour"]:
+			var got := 0
+			for id in eq["use"][k][slot]:
+				uses.append("%d %s" % [eq["use"][k][slot][id], units.item_name(id)])
+				got += int(eq["use"][k][slot][id])
+			if got < n:
+				uses.append("%d without %s" % [n - got, "weapon" if slot == "weapons" else "armour"])
+		var ul := _label(", ".join(uses), MUTED, 13)
+		ul.custom_minimum_size.x = 330
+		ul.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		grid.add_child(ul)
+		var hb := HBoxContainer.new()
+		if u["mounted"]:
+			hb.add_child(_button("− horse", func() -> void: group.give_horses(units, k, -1)))
+		else:
+			hb.add_child(_button("+ horse", func() -> void: group.give_horses(units, k, 1), spare_horses > 0))
+		grid.add_child(hb)
+
+	_body.add_child(_label("Inventory", TEXT, 17))
+	var spare: Dictionary = eq["spare"]
+	if spare.is_empty():
+		_body.add_child(_label("Nothing spare: everything is in use.", MUTED, 14))
+	else:
+		var ids := spare.keys()
+		ids.sort_custom(func(a: String, b: String) -> bool: return units.item_kind(a) < units.item_kind(b) or (units.item_kind(a) == units.item_kind(b) and units.item_power(a) > units.item_power(b)))
+		var lines := PackedStringArray()
+		for id in ids:
+			lines.append("%d %s" % [spare[id], units.item_name(id)])
+		var il := _label(", ".join(lines), MUTED, 14)
+		il.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_body.add_child(il)
+
+
+func _button(text: String, action: Callable, enabled := true) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.disabled = not enabled
+	b.add_theme_font_size_override("font_size", 13)
+	b.pressed.connect(func() -> void:
+		action.call()
+		changed.emit()
+		refresh())
+	return b
 
 
 func _label(text: String, color: Color, size_px: int) -> Label:

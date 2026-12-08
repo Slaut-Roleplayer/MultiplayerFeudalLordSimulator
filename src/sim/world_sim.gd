@@ -183,8 +183,7 @@ func _make_caravan(home: Market, clan: String, landed: bool) -> Group:
 	boss.clan = clan
 	c.heroes.append(boss)
 	c.name = "%s's caravan" % boss.name
-	c.add_all(units.raise(rng, home.culture, "caravan_guard", rng.randi_range(9, 15)))
-	c.items = {UnitDB.item_key("polearm", "spear", 3, 1): 4, "round_shield": 4, "horse": 2} # spares
+	units.raise_into(c, rng, home.culture, "caravan_guard", rng.randi_range(9, 15))
 	c.cargo = db.zeros()
 	c.basis = db.zeros()
 	c.gold = CARAVAN_GOLD
@@ -209,8 +208,8 @@ func _spawn_ships() -> void:
 		c.naval = true
 		# a crew of sailors and a few marines, no outriders
 		c.troops = {}
-		c.add_all(units.raise(rng, m.culture, "crew", rng.randi_range(6, 11)))
-		c.items = {UnitDB.item_key("polearm", "spear", 3, 1): 2, "round_shield": 2}
+		c.items = {}
+		units.raise_into(c, rng, m.culture, "crew", rng.randi_range(6, 11))
 		c.apply_skills(Group.BOAT_SPEED, BOAT_CAPACITY) # at sea, armour and horses don't set the pace
 		c.name = "%s's ship" % c.leader().name
 		c.pos = world.harbours[m.id]
@@ -243,11 +242,11 @@ func _spawn_garrisons() -> void:
 		var k: float = DEFENCE_FACTOR.get(s.get("defences", "none"), 1.0)
 		match s["role"]:
 			"town":
-				g.add_all(units.raise(rng, m.culture, "garrison", clampi(int((30 + pop / 400.0) * k), 20, 400)))
+				units.raise_into(g, rng, m.culture, "garrison", clampi(int((30 + pop / 400.0) * k), 20, 400))
 			"castle":
-				g.add_all(units.raise(rng, m.culture, "garrison", clampi(int((25 + pop / 150.0) * k), 15, 200)))
+				units.raise_into(g, rng, m.culture, "garrison", clampi(int((25 + pop / 150.0) * k), 15, 200))
 			_:
-				g.add_all(units.raise(rng, m.culture, "militia", clampi(int(pop / 150.0 * k), 5, 60)))
+				units.raise_into(g, rng, m.culture, "militia", clampi(int(pop / 150.0 * k), 5, 60))
 		if s["role"] != "village":
 			var captain := Hero.generate(rng, units, _new_id(), m.culture, "warrior")
 			captain.clan = g.clan

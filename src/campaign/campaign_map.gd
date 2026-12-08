@@ -91,7 +91,7 @@ func _ready() -> void:
 	player_group.gold = player.gold
 	var start_rng := RandomNumberGenerator.new()
 	start_rng.seed = 42
-	player_group.add_all(sim.units.raise(start_rng, START_FACTION, "peasants", 6))
+	sim.units.raise_into(player_group, start_rng, START_FACTION, "peasants", 6)
 	party = PartyToken.new()
 	party.world = world
 	party.arms = CoatOfArms.from_code(PLAYER_ARMS)
@@ -316,6 +316,7 @@ func _build_hud() -> void:
 
 	party_panel = PartyPanel.new()
 	party_panel.visible = false
+	party_panel.changed.connect(_on_player_changed)
 	party_panel.set_anchors_preset(Control.PRESET_CENTER)
 	party_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	party_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
