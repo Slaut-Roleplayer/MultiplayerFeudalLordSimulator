@@ -49,6 +49,9 @@ func _ready() -> void:
 	add_child(map)
 	map.setup(world)
 	map_size = world.map_size
+	var symbols := SymbolLayer.new()
+	add_child(symbols)
+	symbols.setup(world)
 	var rivers := RiverLayer.new()
 	add_child(rivers)
 	rivers.setup(world, map)

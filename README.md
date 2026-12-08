@@ -109,3 +109,7 @@ python tools/map_import/import_world.py D:/Roleplay/ClaudeTooling/worlds/map
 ```
 
 A party covers about 20 map units a day on open grassland (roughly 160 to 260 km, since the squash makes x and y differ), about twice that on roads, much slower in forest, hills, marsh and when fording rivers.
+
+## Credits
+
+- Map symbols (trees, mountains): Cartography Pack by Kenney (www.kenney.nl), CC0.

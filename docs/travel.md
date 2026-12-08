@@ -109,3 +109,13 @@ Ships run long voyages for thin margins for now; they need their own tuning.
   actually leaves the shore instead. Springs are drawn thinner.
 - Rivers have the same ink banks as coastlines (`river_ink.gdshader`), erased over water so the
   ink runs on into the coastline at the mouth.
+
+## Forests and mountains
+
+Drawn by `SymbolLayer` from Kenney's Cartography Pack (CC0, `assets/map_symbols/`, rebuilt with
+`tools/map_symbols/make_symbols.py <unzipped pack>`). The pack's outline symbols get their insides
+filled so the ones in front hide the ones behind; the game tints the fill with the land's colour.
+Each forest biome scatters its own mix of trees, thinned by noise into woods and clearings;
+grassland, savanna and scrub get the odd lone tree or bush; hexes of terrain cost 5+ get peaks,
+bigger where rougher. Everything is laid out top to bottom, so trees stack into a forest.
+They are only drawn: movement still uses the terrain costs.
