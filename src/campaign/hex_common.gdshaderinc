@@ -22,8 +22,11 @@ uniform float water_noise = 0.5;
 uniform float warp = 0.55; // smooth bending of the grid before painting, in hex widths
 uniform float blend = 0.22; // width of the soft blend between two lands
 
+// No sine: the same numbers on every GPU, and in WorldData.painted_water() on the CPU.
 float hash2(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+	vec3 p3 = fract(vec3(p.x, p.y, p.x) * 0.1031);
+	p3 += dot(p3, p3.yzx + 33.33);
+	return fract((p3.x + p3.y) * p3.z);
 }
 
 float vnoise(vec2 p) {
@@ -31,6 +34,11 @@ float vnoise(vec2 p) {
 	vec2 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// Fine bumps for the land's relief texture.
+float fbm(vec2 p) {
+	return vnoise(p) * 0.55 + vnoise(p * 2.03 + 1.7) * 0.3 + vnoise(p * 4.1 + 3.1) * 0.15;
 }
 
 // map point in unsquashed units -> hex column, row

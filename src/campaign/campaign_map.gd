@@ -11,7 +11,7 @@ extends Node2D
 const SPEEDS := [0.0, 0.25, 0.45, 0.7]
 const SPEED_NAMES := ["Paused", "Normal", "Fast", "Fastest"]
 const MIN_ZOOM := 0.22
-const MAX_ZOOM := 8.0 # the map is painted live, so it stays sharp this close
+const MAX_ZOOM := 200.0 # close enough to see each house; the map is painted live, so it stays sharp
 const BG := Color("1b1815")
 const PANEL := Color(0.16, 0.14, 0.12, 0.94)
 const TEXT := Color("efe3c8")
@@ -25,6 +25,7 @@ var camera: Camera2D
 var layer: SettlementLayer
 var group_layer: GroupLayer
 var road_layer: RoadLayer
+var symbols: SymbolLayer
 var river_layer: RiverLayer
 var party: PartyToken
 var map_size := Vector2.ZERO
@@ -49,13 +50,17 @@ func _ready() -> void:
 	add_child(map)
 	map.setup(world)
 	map_size = world.map_size
-	var symbols := SymbolLayer.new()
-	add_child(symbols)
-	symbols.setup(world)
 	var rivers := RiverLayer.new()
 	add_child(rivers)
 	rivers.setup(world, map)
 	river_layer = rivers
+	symbols = SymbolLayer.new()
+	add_child(symbols)
+	move_child(symbols, rivers.get_index()) # under the rivers
+	var buildings := BuildingLayer.new()
+	add_child(buildings)
+	move_child(buildings, symbols.get_index() + 1) # above the trees, under the rivers
+	symbols.setup(world, rivers, buildings)
 
 	layer = SettlementLayer.new()
 	layer.world = world
@@ -502,6 +507,17 @@ func _run_cli() -> void:
 		hours += float(args["hours"])
 		_refresh_date()
 	if args.has("screenshot"):
+		if not symbols.is_built:
+			await symbols.built
+		for shot in args.get("shots", "").split(";", false):
+			# extra views in the same run: zoom,settlement_id,path
+			var f := shot.split(",")
+			_set_zoom(float(f[0]))
+			camera.position = world.by_id[int(f[1])]["pos"]
+			for i in 4:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(f[2])
 		for i in 4:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw

@@ -18,14 +18,18 @@ from PIL import Image
 
 SYMBOLS = [
     "treePine", "treePineLarge", "treePineTall", "treePineTallLarge", "treePineTallLow",
-    "treePines", "treePinesSmall", "treeTall", "bush", "palm", "palmLarge",
+    "treePines", "bush", "palm", "palmLarge",
     "rocksMountain", "rocksA", "rocksB", "rocks", "rocksTall",
+    "house", "houseSmall", "houseChimney", "houseTall", "houses", "houseViking", "stable",
+    "tower", "towerLow", "well",
 ]
+# Drawn here, in the pack's ink style: leafy trees (the pack has none that look right).
+ROUND_TREES = 5
 INK = (34, 30, 27)
 PAD = 8
 
 
-def fill_inside(img: Image.Image, silhouette: bool = False) -> Image.Image:
+def fill_inside(img: Image.Image, silhouette: bool = False, closed_bottom: bool = False) -> Image.Image:
     """Fills what the outline encloses. Mountains are open at the bottom, so for them
     (silhouette=True) everything below the top outline counts as inside."""
     a = np.asarray(img.convert("RGBA"))[:, :, 3].astype(np.float32) / 255.0
@@ -46,7 +50,7 @@ def fill_inside(img: Image.Image, silhouette: bool = False) -> Image.Image:
     outside = np.zeros((h, w), bool)
     q = deque()
     for x in range(w):
-        for y in (0, h - 1):
+        for y in ((0,) if closed_bottom else (0, h - 1)):
             if open_[y, x] and not outside[y, x]:
                 outside[y, x] = True
                 q.append((y, x))
@@ -77,15 +81,62 @@ def _compose(a: np.ndarray, inside: np.ndarray) -> Image.Image:
     return Image.fromarray(out.clip(0, 255).astype(np.uint8), "RGBA")
 
 
+def round_tree(seed: int) -> Image.Image:
+    """A leafy tree: a lumpy round crown on a short trunk, as an ink outline."""
+    rng = np.random.default_rng(seed)
+    S = 4  # supersampling
+    w, h = 128 * S, 140 * S
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    cx, cy, R = w / 2, 62 * S, 40 * S * rng.uniform(0.85, 1.05)
+    crown = np.zeros((h, w), bool)
+    lobes = []
+    n = int(rng.integers(8, 11))
+    for k in range(n):
+        ang = k / n * 2 * np.pi + rng.uniform(-0.2, 0.2)
+        d = R * rng.uniform(0.6, 0.7)
+        r = R * rng.uniform(0.34, 0.44)
+        lobes.append((cx + np.cos(ang) * d, cy + np.sin(ang) * d * 0.85, r))
+    lobes.append((cx, cy, R * 0.6))
+    line = 5.5 * S
+    outer = np.zeros((h, w), bool)
+    for x0, y0, r in lobes:
+        dist = np.hypot(xx - x0, yy - y0)
+        crown |= dist < r
+        outer |= dist < r + line
+    ink = outer & ~crown
+    # trunk: two lines from under the crown down to the ground
+    # a short trunk that widens a little at the foot
+    top = cy + R * 0.7
+    bottom = cy + R + 16 * S
+    tw = 5 * S * rng.uniform(0.9, 1.15)
+    for side in (-1, 1):
+        x = cx + side * (tw + (yy - top).clip(0) / (bottom - top) * 2.5 * S)
+        ink |= (np.abs(xx - x) < line / 2) & (yy > top) & (yy < bottom) & ~crown
+    # a nick of shade low on the crown's right side
+    x0, y0 = cx + R * 0.35, cy + R * 0.25
+    dist = np.hypot(xx - x0, yy - y0)
+    ink |= (np.abs(dist - R * 0.3) < line * 0.4) & (xx > x0) & (yy > y0 - R * 0.1) & crown
+    a = Image.fromarray((ink * 255).astype(np.uint8), "L").resize((w // S, h // S), Image.LANCZOS)
+    im = Image.new("RGBA", a.size, INK + (0,))
+    im.putalpha(a)
+    return im
+
+
 def main() -> None:
     src = Path(sys.argv[1]) / "PNG" / "Retina"
     dst = Path(__file__).resolve().parents[2] / "assets" / "map_symbols"
     dst.mkdir(parents=True, exist_ok=True)
     tiles = []
     for name in SYMBOLS:
-        im = fill_inside(Image.open(src / f"{name}.png"), silhouette=name.startswith("rocks"))
+        raw = Image.open(src / f"{name}.png").convert("RGBA")
+        raw = raw.crop(raw.getchannel("A").getbbox())  # the outline touches the bottom edge
+        im = fill_inside(raw, silhouette=name.startswith("rocks"),
+            closed_bottom=name.startswith(("house", "stable", "tower", "well")))
         box = im.getchannel("A").getbbox()
         tiles.append((name, im.crop(box)))
+    for k in range(ROUND_TREES):
+        im = fill_inside(round_tree(101 + k))
+        tiles.append((f"treeRound{k + 1}", im.crop(im.getchannel("A").getbbox())))
     # one row per symbol height class is plenty: simple shelf packing
     width = 1024
     x = y = shelf = 0

@@ -47,6 +47,13 @@ void fragment() {
 		float e = 0.5 / relief_res;
 		float ex = elevation(us + vec2(e, 0.0)) - elevation(us - vec2(e, 0.0));
 		float ey = elevation(us + vec2(0.0, e)) - elevation(us - vec2(0.0, e));
+		// small hills and folds on top of the big relief: the rougher the land, the deeper
+		vec2 ut = vec2(us.x / squash, us.y) * 1.4;
+		float amp = 14.0 + 0.05 * clamp(elev, 0.0, 4000.0);
+		float d = 0.08;
+		float f0 = fbm(ut);
+		ex += (fbm(ut + vec2(d, 0.0)) - f0) * amp * (2.0 * e * 1.4 / squash / d);
+		ey += (fbm(ut + vec2(0.0, d)) - f0) * amp * (2.0 * e * 1.4 / d);
 		float light = clamp(1.0 + (-ex * 0.7 - ey * 0.7) / 700.0, 0.55, 1.4);
 		col *= light;
 		col = mix(col, vec3(0.93, 0.92, 0.88), 0.18 * clamp(elev / 3500.0, 0.0, 1.0));
