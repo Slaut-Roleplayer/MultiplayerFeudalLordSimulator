@@ -49,6 +49,7 @@ var battle_screen: BattleScreen
 var market_panel: MarketPanel
 var here := {} # the settlement we are in, if any
 var market_button: Button
+var attack_button: Button
 var pursuit: Group # the group we are marching after
 var _pursuit_hours := 0.0
 var sheet: CharacterSheet
@@ -232,9 +233,27 @@ func _open_market() -> void:
 		market_panel.open(sim, player_group, here)
 
 
+## At a village: fight its militia; if none are left standing, the village lies open.
+func _attack_village() -> void:
+	var g: Group = sim.garrisons.get(here.get("id", -1))
+	if g == null:
+		return
+	if g.fit_count() == 0:
+		loot_panel.open(sim, player_group, g, sim.loot_of(g, true))
+	else:
+		_attack(g)
+
+
+## What can be done at the settlement we are in.
+func _set_here(s: Dictionary) -> void:
+	here = s
+	var open := not s.is_empty() and not bool(s.get("ruin", false))
+	market_button.disabled = not open
+	attack_button.visible = open and s["role"] == "village" and sim.garrisons.has(s["id"])
+
+
 func _travel_to(point: Vector2) -> void:
-	here = {}
-	market_button.disabled = true
+	_set_here({})
 	market_panel.visible = false
 	var g := group_layer.pick(point)
 	if g != null:
@@ -264,8 +283,7 @@ func _on_arrived(target: Dictionary) -> void:
 		status_label.text = "Arrived. The warband makes camp."
 	else:
 		status_label.text = "Arrived at %s." % target["name"]
-		here = target
-		market_button.disabled = false
+		_set_here(target)
 		layer.set_selected(target)
 		_update_context()
 		_offer_event(events.draw("arrive", ARRIVE_EVENT_CHANCE))
@@ -379,6 +397,12 @@ func _build_hud() -> void:
 	market_button.disabled = true
 	market_button.pressed.connect(_open_market)
 	row.add_child(market_button)
+	attack_button = Button.new()
+	attack_button.text = "Attack the village"
+	attack_button.focus_mode = Control.FOCUS_NONE
+	attack_button.visible = false
+	attack_button.pressed.connect(_attack_village)
+	row.add_child(attack_button)
 	var pb := Button.new()
 	pb.text = "Party"
 	pb.focus_mode = Control.FOCUS_NONE
@@ -496,9 +520,15 @@ func _show_info(s: Dictionary) -> void:
 		kind = "Mine"
 	var col := world.faction_colour(s["faction"]).to_html(false)
 	var lines := PackedStringArray()
+	if s.get("ruin", false):
+		info_title.text = "Ruins of %s" % s["name"]
+		lines.append("[color=#a99a80]An abandoned village of the %s.[/color]" % _esc(world.faction_name(s["faction"])))
+		info_body.text = "\n".join(lines)
+		return
 	lines.append("[color=#a99a80]%s[/color]" % kind)
 	lines.append("[color=#%s]■[/color] %s  ·  %s (%s)" % [col, _esc(world.faction_name(s["faction"])), _esc(world.clan_name(s["clan"])), world.clan_kind(s["clan"])])
-	lines.append("Population %s" % _thousands(s["population"]))
+	var mk := sim.market_of(s["id"])
+	lines.append("Population %s (usual %s)" % [_thousands(int(mk.people)), _thousands(int(mk.ref_people))])
 	if s["defences"] != "" and s["defences"] != "none":
 		lines.append("Defences: %s" % _esc(s["defences"]))
 	var gar: Group = sim.garrisons.get(s["id"])
@@ -565,6 +595,8 @@ func _show_group(g: Group) -> void:
 	var lines := PackedStringArray()
 	var col := world.faction_colour(g.faction).to_html(false)
 	var owner := "Free traders" if g.clan == "" else "%s of %s" % ["Ship" if g.naval else "Caravan", _esc(world.clan_name(g.clan))]
+	if not g.journey.is_empty():
+		owner = "%d people on the move, %d armed men" % [g.people, g.troop_count()]
 	lines.append("[color=#%s]■[/color] %s  ·  %s%s" % [col, owner, _esc(world.faction_name(g.faction)), "" if g.landed else "  ·  landless"])
 	var boss := g.leader()
 	if boss != null:
@@ -648,10 +680,11 @@ func _battle_over(rep: Dictionary) -> void:
 		party_panel.refresh()
 
 
-## Midnight for the player's band: wages are paid and the men drill.
+## Midnight for the player's band: wages are paid and the wounded rest.
 func _player_day() -> void:
 	player_group.gold -= player_group.wages(sim.units)
-	sim.drill(player_group)
+	sim.heal_day(player_group)
+	layer.queue_redraw() # villages ruined or founded overnight
 	var news := Upkeep.day(player_group, sim.db, sim.units, sim.rng)
 	for line in news:
 		journal.append("%s: %s" % [_date(), line])
@@ -672,7 +705,7 @@ func _update_context() -> void:
 	for m in sim.markets:
 		if near == null or m.pos.distance_squared_to(party.position) < near.pos.distance_squared_to(party.position):
 			near = m
-	events.context = {"role": here.get("role", ""), "culture": near.culture if near != null else "torc",
+	events.context = {"role": "" if here.get("ruin", false) else here.get("role", ""), "culture": near.culture if near != null else "torc",
 		"settlement": here.get("name", "")}
 	player_group.pos = party.position
 
@@ -826,8 +859,7 @@ func _run_cli() -> void:
 						tb.give_order("advance")
 				battle_screen.refresh()
 	if args.has("market"):
-		here = world.by_id[int(args["market"])]
-		market_button.disabled = false
+		_set_here(world.by_id[int(args["market"])])
 		_open_market()
 	if args.has("event"):
 		_update_context()

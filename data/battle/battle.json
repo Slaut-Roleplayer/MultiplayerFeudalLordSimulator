@@ -103,5 +103,9 @@
   "_doc": "The beaten side's men wounded in the battle can't get away: the winner may take them prisoner, up to base_limit + per_level × the leader's Prisoner Keeping. Prisoners can be sold as slaves in villages.",
   "base_limit": 10,
   "per_level": 5
+ },
+ "xp": {
+  "_doc": "Soldiers learn only in battle: every man still standing gains per_enemy_fallen × enemy men fallen / his side's men at the start.",
+  "per_enemy_fallen": 30
  }
 }

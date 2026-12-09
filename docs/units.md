@@ -11,8 +11,8 @@ A unit is a people, a type, shield or not, and a rank, written
 
 Three types: **fighter** (melee weapons), **spearman** (polearms), **archer** (ranged
 weapons), and their mounted variants. Ranks: novice, trained, seasoned, veteran, elite.
-Every group drills each day (0.5 experience per man, plus 0.6 per level of the best Drill
-among its heroes); when a stack has banked enough (60, 120, 240, 480 per man) men go up a
+Soldiers learn only in battle: every man still standing gains 30 × enemy men fallen / his
+side's men at the start (`xp` in data/battle/battle.json); when a stack has banked enough (60, 120, 240, 480 per man) men go up a
 rank, one at a time. **A rank changes nothing about equipment**: promoted men take their own
 equipment with them.
 
@@ -66,11 +66,11 @@ The horse and the shield are plain items (`items.json`).
 ## Who has whom
 
 - **Towns and castles** keep a garrison under a captain: 30 + population/400 in towns,
-  25 + population/150 in castles, scaled by their defences. **Villages** keep a militia,
-  population/150 men.
+  25 + population/150 in castles, scaled by their defences. **Villages** keep a militia of
+  most of their able-bodied men: a sixth of their people (docs/population.md).
 - **Caravans** hire 9–15 guards, a few mounted; **ships** 6–11 crew.
-- **The player** starts with 6 novices. Press **P** for the party screen; wages are paid and
-  the men drill at midnight.
+- **The player** starts with 6 novices. Press **P** for the party screen; wages are paid at
+  midnight.
 - When raising, peoples that cannot field heavy armour (Reindeer clans, Ndari) get light
   armour instead, and steppe peoples put a share of their men on horses (Ulus 85%, Vagari
   50%, Reindeer 20%).

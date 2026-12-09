@@ -47,6 +47,19 @@ func _build_near() -> void:
 		near.append(ids)
 
 
+## A market added during the game: its nearest neighbours (theirs stay as they were).
+func add_market(m: Market) -> void:
+	var ds := []
+	for b in markets:
+		if b != m:
+			ds.append([m.pos.distance_squared_to(b.pos), b.slot])
+	ds.sort_custom(func(x, y): return x[0] < y[0])
+	var ids := PackedInt32Array()
+	for i in mini(NEAR, ds.size()):
+		ids.append(ds[i][1])
+	near.append(ids)
+
+
 ## Rebuild everything (at setup).
 func build_near_harbour() -> void:
 	near_harbour.clear()

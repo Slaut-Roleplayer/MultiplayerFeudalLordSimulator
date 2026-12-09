@@ -6,6 +6,7 @@ var sim: WorldSim
 var me: Group
 var them: Group
 var offer := {}
+var _sword := false # this village was already put to the sword after this battle
 
 
 func open(p_sim: WorldSim, p_me: Group, p_them: Group, p_offer: Dictionary) -> void:
@@ -13,6 +14,7 @@ func open(p_sim: WorldSim, p_me: Group, p_them: Group, p_offer: Dictionary) -> v
 	me = p_me
 	them = p_them
 	offer = p_offer
+	_sword = false
 	refresh()
 	visible = true
 
@@ -26,6 +28,7 @@ func refresh() -> void:
 	row.add_child(button("Take everything", func() -> void: _take(offer.duplicate(true))))
 	row.add_child(label("   your silver %d   ·   cargo %d of %d" % [me.gold, me.cargo_weight(sim.db), me.capacity], MUTED, 14))
 	_body.add_child(row)
+	_village()
 	var caps: Dictionary = offer.get("prisoners", {})
 	if not caps.is_empty():
 		var n := 0
@@ -56,6 +59,28 @@ func refresh() -> void:
 			_body.add_child(_line("%d %s" % [q, sim.db.goods[gi]["name"]], func() -> void: _take({"cargo": {gi: q}})))
 	if offer["silver"] <= 0.0 and offer["items"].is_empty() and offer["cargo"].is_empty() and caps.is_empty():
 		_body.add_child(label("Nothing left worth taking.", MUTED, 14))
+
+
+## A beaten village militia: the village lies open.
+func _village() -> void:
+	if them.kind != "garrison" or not sim.slot_of.has(them.home):
+		return
+	var m := sim.market_of(them.home)
+	if m.role != "village" or m.ruined:
+		return
+	_body.add_child(label("%s lies open: %d people" % [m.settlement["name"], m.people], TEXT, 17))
+	var h := HBoxContainer.new()
+	var room := me.captive_room()
+	h.add_child(button("Carry off villagers (room for %d)" % room, func() -> void:
+		Population.enslave(m, me, room)
+		changed.emit()
+		refresh(), room > 0))
+	h.add_child(button("Put the village to the sword", func() -> void:
+		Population.put_to_sword(m)
+		_sword = true
+		changed.emit()
+		refresh(), not _sword))
+	_body.add_child(h)
 
 
 func _line(text: String, action: Callable) -> HBoxContainer:

@@ -36,7 +36,10 @@ var slot := 0 # index in WorldSim.markets
 var pos := Vector2.ZERO
 var culture := ""
 var role := ""
-var pop_k := 1.0 # population / 1000
+var pop_k := 1.0 # population / 1000 (with its district)
+var people := 0.0 # the settlement's population (see Population)
+var ref_people := 0.0 # its reference population: the starting one
+var ruined := false
 var harbour := false # boats can dock here
 var on_road := false # a road passes close by (refreshed when roads are built)
 
@@ -68,6 +71,8 @@ func setup(p_db: EconomyDB, s: Dictionary, slot_index: int) -> void:
 	for d in s.get("district", []):
 		district_pop += float(d["pop"])
 	pop_k = maxf(0.05, (s["population"] + district_pop) / 1000.0)
+	people = float(s["population"])
+	ref_people = float(s.get("ref_population", people))
 	stock = db.zeros()
 	produce = db.zeros()
 	consume = db.zeros()
@@ -304,7 +309,47 @@ func fill(g: int) -> float:
 	return stock[g] / ref[g] if ref[g] > 0.01 else 1.0
 
 
+## The population changed: what its people make, use and earn scales with them.
+func set_people(n: float) -> void:
+	n = maxf(0.0, n)
+	var old := pop_k
+	people = n
+	settlement["population"] = int(round(n))
+	pop_k = maxf(0.05, (n + _district_pop()) / 1000.0)
+	var k := pop_k / old
+	if absf(k - 1.0) < 0.0001:
+		return
+	for g in db.count():
+		produce[g] *= k
+		consume[g] *= k
+	for w in workshops:
+		w["capacity"] *= k
+	recompute()
+
+
+func _district_pop() -> float:
+	var d := 0.0
+	for x in settlement.get("district", []):
+		d += float(x["pop"])
+	return d
+
+
+## Abandoned: nothing is made, used or traded here any more.
+func ruin() -> void:
+	ruined = true
+	people = 0.0
+	settlement["population"] = 0
+	settlement["ruin"] = true
+	for a in [stock, produce, consume, desired, ref, incoming]:
+		a.fill(0.0)
+	workshops.clear()
+	gold = 0.0
+	income = 0.0
+
+
 func daily() -> void:
+	if ruined:
+		return
 	# make, less when the stores are already overflowing
 	for g in db.count():
 		if produce[g] > 0.0:

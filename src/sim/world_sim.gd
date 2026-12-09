@@ -221,8 +221,9 @@ func _spawn_ships() -> void:
 		groups.append(c)
 
 
-## Every settlement keeps soldiers at home: a garrison under a captain in towns and castles,
-## a militia of villagers in villages. Bigger and better walled places keep more.
+## Every settlement keeps soldiers at home: a garrison under a captain in towns and castles
+## (bigger and better walled places keep more), and in villages a militia of most of the
+## able-bodied men (Population.militia_size).
 const DEFENCE_FACTOR := {"none": 0.6, "thorn hedges": 0.8, "thorn hedge and a ditch": 0.9, "wagon ring": 0.9,
 	"ditch and palisade": 1.0, "palisade and a guard house": 1.0, "palisaded compound": 1.0,
 	"walled caravanserai": 1.1, "walls of stone or brick": 1.3, "walled compound and a fort over the shafts": 1.2,
@@ -251,7 +252,7 @@ func _spawn_garrisons() -> void:
 			"castle":
 				units.raise_into(g, rng, m.culture, "garrison", clampi(int((25 + pop / 150.0) * k), 15, 200))
 			_:
-				units.raise_into(g, rng, m.culture, "militia", clampi(int(pop / 150.0 * k), 5, 60))
+				units.raise_into(g, rng, m.culture, "militia", Population.militia_size(m))
 		if s["role"] != "village":
 			var captain := Hero.generate(rng, units, _new_id(), m.culture, "warrior")
 			captain.clan = g.clan
@@ -260,12 +261,8 @@ func _spawn_garrisons() -> void:
 			g.name = "Garrison of %s" % s["name"]
 		else:
 			g.name = "Militia of %s" % s["name"]
+		g.militia_seen = g.troop_count()
 		garrisons[m.id] = g
-
-
-## A day of drill: every soldier gains a little experience, more under a hero with Drill.
-const DRILL_XP := 0.5 # per man per day, without a drillmaster
-const DRILL_PER_LEVEL := 0.6 # more per man per day, per level of the best Drill in the group
 
 
 ## A day of rest for the wounded (battle.json "wounds"), faster with Wound Care.
@@ -275,14 +272,6 @@ func heal_day(g: Group) -> int:
 	var w: Dictionary = Battle.rules()["wounds"]
 	var share := float(w["heal_per_day"]) * (1.0 + 0.2 * g.party_skill("wound_care"))
 	return g.heal(units, rng, share, float(w["rider_loses_horse"]), float(w["horse_loses_rank"]))
-
-
-func drill(g: Group) -> void:
-	heal_day(g)
-	var best := 0
-	for h in g.heroes:
-		best = maxi(best, h.skill("drill"))
-	g.train(DRILL_XP + DRILL_PER_LEVEL * best, units)
 
 
 ## Two groups fight. Near the player (or with the player in it, with_player) the battle is
@@ -317,6 +306,19 @@ func finish_battle(a: Group, b: Group, report: Dictionary, with_player: bool) ->
 		Upkeep.after_battle([a, b][w], true)
 		Upkeep.after_battle(loser, false)
 	return report
+
+
+## Soldiers learn only in battle (battle.json "xp"): every man still standing gains
+## per_enemy_fallen × enemy men fallen / his side's men at the start, and stacks promote.
+func battle_xp(a: Group, b: Group, report: Dictionary) -> void:
+	var lost: Array = report["lost"]
+	var per := float(Battle.rules()["xp"]["per_enemy_fallen"])
+	var groups := [a, b]
+	for s in 2:
+		var g: Group = groups[s]
+		var start := g.fit_count() + int(lost[s])
+		if start > 0 and int(lost[1 - s]) > 0:
+			g.train(per * float(lost[1 - s]) / start, units)
 
 
 ## What can be taken from a beaten group: {"items": {id: n}, "silver": x, "cargo": {good: units}}.
@@ -445,7 +447,7 @@ func advance(h: float) -> void:
 
 
 func _move(h: float) -> void:
-	for c in groups:
+	for c: Group in groups.duplicate(): # arrivals leave the list
 		if c.wait > 0.0:
 			c.wait -= h
 			continue
@@ -457,9 +459,14 @@ func _move(h: float) -> void:
 				if c.mode == WorldData.MODE_LAND and world.river[hx] >= 2:
 					crossings[hx] = crossings.get(hx, 0.0) + h
 			if arrived:
+				if not c.journey.is_empty():
+					Population.arrive(self, c)
+					continue
 				if c.target >= 0:
 					sell_captives(c, c.target)
 				CaravanAI.on_arrival(self, c)
+		elif not c.journey.is_empty():
+			Population.arrive(self, c) # no road there: they stop where they are
 		elif c.target == -1:
 			var here: int = c.at if c.at >= 0 else slot_of.get(c.home, 0)
 			c.at = here
@@ -586,6 +593,8 @@ func peddler_pair_count() -> int:
 func _local_trade_pair(pair: Array) -> void:
 	var v: Market = pair[0]
 	var c: Market = pair[1]
+	if v.ruined or c.ruined:
+		return
 	add_traffic(v.slot, c.slot, 0.3) # villagers walk to market every day
 	for g in pair[2]:
 		var vs := v.stock[g] - v.desired[g] * 1.2
@@ -617,9 +626,11 @@ func _carry(from: Market, to: Market, g: int, amt: float) -> void:
 
 func _wages() -> void:
 	for g in garrisons.values():
-		drill(g)
+		heal_day(g)
 	for c in groups:
-		drill(c)
+		heal_day(c)
+		if not c.journey.is_empty():
+			continue # refugees and settlers draw no wages
 		c.gold -= c.wages(units)
 		if c.gold > CARAVAN_KEEP:
 			var send := (c.gold - CARAVAN_KEEP) * 0.5
@@ -741,6 +752,44 @@ func save_roads(path: String) -> Error:
 		return FileAccess.get_open_error()
 	f.store_string(JSON.stringify(world.roads.to_dict()))
 	return OK
+
+
+## A settlement founded during the game (Population.found_village): its market, set up and
+## calibrated like the others, its neighbours and its trade with them.
+func add_market(s: Dictionary) -> Market:
+	var m := Market.new()
+	m.setup(db, s, markets.size())
+	for g in db.count():
+		m.produce[g] *= float(calibration.get("production " + db.goods[g]["id"], 1.0))
+	for w in m.workshops:
+		w["capacity"] *= float(calibration.get("workshop " + db.goods[db.recipes[w["recipe"]]["output"]]["id"], 1.0))
+	m.recompute()
+	for g in db.count():
+		m.stock[g] = m.desired[g] * 0.8 + m.produce[g] * 6.0
+		if db.goods[g]["cat"] == "labour" and m.produce[g] <= 0.0:
+			m.stock[g] = 0.0
+	m.gold = m.income * 10.0
+	slot_of[m.id] = m.slot
+	markets.append(m)
+	index.add_market(m)
+	m.on_road = world.roads.nearest(m.pos, 2) >= 0
+	# trade with its town and its neighbours, as at setup
+	var c: Market = markets[slot_of.get(s["bound_to"], m.slot)]
+	if c != m:
+		var goods := PackedInt32Array()
+		for g in db.count():
+			if (m.produce[g] > 0.0 or m.desired[g] > 0.0) and (c.produce[g] > 0.0 or c.desired[g] > 0.0 or c.workshops.size() > 0):
+				goods.append(g)
+		_pairs.append([m, c, goods])
+	var near: PackedInt32Array = index.near[m.slot]
+	for k in mini(PEDDLER_NEIGHBOURS, near.size()):
+		var b := markets[near[k]]
+		var goods := PackedInt32Array()
+		for g in db.count():
+			if (m.produce[g] > 0.0 or m.desired[g] > 0.0) and (b.produce[g] > 0.0 or b.desired[g] > 0.0):
+				goods.append(g)
+		_peddler_pairs.append([m, b, goods, PEDDLER_SHARE])
+	return m
 
 
 # --- Queries --------------------------------------------------------------------

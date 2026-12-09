@@ -73,12 +73,17 @@ func _draw_bonds(s: Dictionary, k: float) -> void:
 		return
 	for vid in centre["villages"]:
 		var v: Dictionary = world.by_id.get(vid, {})
-		if not v.is_empty():
+		if not v.is_empty() and not v.get("ruin", false):
 			draw_dashed_line(centre["pos"], v["pos"], Color(INK, 0.75), 1.6 * k, 5.0 * k, true)
 
 
 func _draw_marker(s: Dictionary, k: float) -> void:
 	var p: Vector2 = s["pos"]
+	if s.get("ruin", false):
+		var r := 3.0 * k
+		draw_line(p + Vector2(-r, -r), p + Vector2(r, r), Color(INK, 0.7), 1.4 * k)
+		draw_line(p + Vector2(-r, r), p + Vector2(r, -r), Color(INK, 0.7), 1.4 * k)
+		return
 	var col := world.faction_colour(s["faction"])
 	var edge := INK if col.get_luminance() > 0.3 else PAPER
 	var hot := s == hovered or s == selected
@@ -109,7 +114,7 @@ var _order: Array[Dictionary] = []
 
 
 func _by_importance() -> Array[Dictionary]:
-	if _order.is_empty():
+	if _order.size() != world.settlements.size(): # villages are founded during the game
 		var rank := {"town": 0, "castle": 1, "village": 2}
 		_order = world.settlements.duplicate()
 		_order.sort_custom(func(a, b):
@@ -123,7 +128,7 @@ func _by_importance() -> Array[Dictionary]:
 ## Returns the screen-space-sized rectangle it took (in map units), or an empty one.
 func _draw_name(s: Dictionary, k: float, strong: bool, placed: Array) -> Rect2:
 	var fs: int = {"town": 15, "castle": 13, "village": 12}[s["role"]] + (1 if strong else 0)
-	var text: String = s["name"]
+	var text: String = ("Ruins of " + s["name"]) if s.get("ruin", false) else s["name"]
 	var sz := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 	var lift: float = {"town": 12.0, "castle": 10.0, "village": 7.0}[s["role"]]
 	var p: Vector2 = s["pos"]

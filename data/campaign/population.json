@@ -1,0 +1,19 @@
+{
+ "_doc": "Settlement populations (src/sim/world/population.gd, docs/population.md). Each settlement's reference population is its starting one; only the player's doings may change it for good.",
+ "growth_per_day": 0.003,
+ "_doc_growth": "Daily change = population \u00d7 growth_per_day \u00d7 (1 \u2212 r), r = the mean of the settlement's, its culture's and the world's population over their reference. Natural change keeps a settlement between natural_bounds \u00d7 its reference (it can only fall below by violence).",
+ "natural_bounds": [
+  0.75,
+  1.5
+ ],
+ "militia_share": 0.1666667,
+ "_doc_militia": "A village's militia is most of its able-bodied men: this share of its people. Fallen or captured militiamen are people lost; the militia refills from the people by militia_refill of the gap a day.",
+ "militia_refill": 0.1,
+ "ruin_below": 0.25,
+ "_doc_ruin": "A village under this share of its reference population is abandoned: its people leave as refugees for the nearest village of their culture, leaving a ruin.",
+ "put_to_sword": 0.3,
+ "_doc_put_to_sword": "Share of a beaten village's people killed when the player puts it to the sword.",
+ "settlers_share": 0.5,
+ "_doc_settlers": "When a village is lost, settlers leave the most crowded town (of the same culture, or of another if the player destroyed it): this share of the lost village's reference population. The new village gets the lost one's reference population.",
+ "new_village_min_hexes": 4
+}
