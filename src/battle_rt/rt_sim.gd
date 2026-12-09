@@ -43,10 +43,15 @@ var hero_move := Vector2.ZERO
 var hero_aim := Vector2.ZERO
 var hero_attack := false
 
+var commanders := [null, null] # side -> RTCommander, or null where the player commands
+var under_fire := [0.0, 0.0] # arrows that struck each side lately (fades)
 var _gear_next := {} # "side|key" -> how many of that stack have taken their gear
 var _wound_p := [0.4, 0.4]
 var _hash := {}
 var _flee_tick := 0.0
+var _skirmish_keep := 0.6
+var _flip := false
+var _sw_speed := 0.5
 
 
 static func rules() -> Dictionary:
@@ -61,6 +66,8 @@ func setup(me: Group, foe: Group, p_units: UnitDB, world: WorldData, p_rng: Rand
 	rng = p_rng
 	groups = [me, foe]
 	field = Vector2(float(r["field"][0]), float(r["field"][1]))
+	_skirmish_keep = float(r["skirmish_keep"])
+	_sw_speed = float(r["formations"]["shieldwall"]["speed"])
 	terrain = Battle.terrain_at(world, (me.pos + foe.pos) * 0.5) if world != null else {"name": "open ground", "ranged": 1.0, "mounted": 1.0}
 	var total := 0
 	for s in 2:
@@ -83,6 +90,7 @@ func setup(me: Group, foe: Group, p_units: UnitDB, world: WorldData, p_rng: Rand
 		soldiers.append(hero)
 		# when the hero fights on his own (hero_ai), he charges
 		orders[0]["hero"] = {"order": "charge", "formation": "loose", "fire": true, "skirmish": false, "anchor": hero.pos, "facing": Vector2.RIGHT}
+	commanders[1] = RTCommanders.make(RTCommanders.LATEST)
 	for s in 2:
 		_wave(s)
 	log.append("The battle is joined on %s." % terrain.get("name", "open ground"))
@@ -166,6 +174,7 @@ func _make(s: int, k: String) -> RTSoldier:
 	m.max_hp = m.hp
 	if m.weapon == "ranged":
 		m.ammo = int(r["weapons"]["ranged"]["ammo"])
+	_fit_out(m)
 	var home: Vector2 = orders[s][m.group]["anchor"]
 	var edge := 40.0 if s == 0 else field.x - 40.0
 	m.pos = Vector2(edge if time > 0.0 else home.x, home.y) + Vector2(rng.randf_range(-30, 30), rng.randf_range(-60, 60))
@@ -208,8 +217,16 @@ func _make_hero(h: Hero) -> RTSoldier:
 	m.hp = float(hr["hp"])
 	m.max_hp = m.hp
 	m.ammo = int(r["weapons"]["ranged"]["ammo"]) if m.weapon == "ranged" else 0
+	_fit_out(m)
 	m.pos = Vector2(170.0, field.y * 0.5)
 	return m
+
+
+## What doesn't change about a man during the battle: his reach, his range, his speed.
+func _fit_out(m: RTSoldier) -> void:
+	m.reach = float(r["weapons"][m.weapon]["reach"]) + 2.0 * float(r["radius"])
+	m.shot = float(r["weapons"]["ranged"]["range"]) * float(terrain.get("ranged", 1.0)) if m.weapon == "ranged" else 0.0
+	m.speed = float(r["speed"]["mounted" if m.mounted else "foot"]) * (float(terrain.get("mounted", 1.0)) if m.mounted else 1.0)
 
 
 func _side_name(s: int) -> String:
@@ -223,7 +240,10 @@ func order(s: int, which: Array, what: String, at := Vector2.ZERO) -> void:
 	for gr in which:
 		var o: Dictionary = orders[s][gr]
 		o["order"] = what
+		o.erase("target")
 		match what:
+			"engage": # charge one enemy group (at = Vector2(group index, 0))
+				o["target"] = RTSim.GROUPS[int(at.x)]
 			"move":
 				o["anchor"] = at
 				o["facing"] = (_enemy_centre(s) - at).normalized() if _enemy_centre(s) != at else o["facing"]
@@ -266,25 +286,24 @@ func _enemy_centre(s: int) -> Vector2:
 	return c / n if n > 0 else Vector2(field.x - 200.0 if s == 0 else 200.0, field.y * 0.5)
 
 
-## The enemy's commander: archers shoot from where they stand, the rest charge after a while.
-func _enemy_orders() -> void:
-	if time >= float(r["enemy_charge_after"]) and orders[1]["infantry"]["order"] == "hold":
-		order(1, ["infantry", "cavalry"], "charge")
-		order(1, ["missile_cavalry"], "charge")
-
-
 # --- the step ----------------------------------------------------------------------
 
 func step(dt: float) -> void:
 	if state == "done":
 		return
 	time += dt
-	_enemy_orders()
-	if hero_ai:
-		_auto_orders()
+	if hero_ai and commanders[0] == null: # the hero fighting on his own: his men get a commander too
+		commanders[0] = RTCommanders.make(RTCommanders.LATEST)
+	for side in 2:
+		if commanders[side] != null:
+			commanders[side].think(self, side, dt)
 	_rehash()
 	_slots()
-	for m in soldiers:
+	# every other step the other way round, so neither side always moves (and strikes) first
+	_flip = not _flip
+	var n := soldiers.size()
+	for i in n:
+		var m: RTSoldier = soldiers[n - 1 - i if _flip else i]
 		if m.gone:
 			continue
 		m.cooldown = maxf(0.0, m.cooldown - dt)
@@ -296,6 +315,8 @@ func step(dt: float) -> void:
 			_soldier_step(m, dt)
 	_separate()
 	_arrows_step(dt)
+	if int(time * 30.0) % 90 == 0:
+		soldiers = soldiers.filter(func(m: RTSoldier) -> bool: return not m.gone)
 	_morale_step(dt)
 	for s in 2:
 		if _active_count(s) < cap[s] * float(r["wave_at"]) and morale[s] >= float(r["morale"]["rout_at"]):
@@ -303,18 +324,18 @@ func step(dt: float) -> void:
 	_check_end()
 
 
-## With hero_ai (tests), the player's side fights like the enemy.
-func _auto_orders() -> void:
-	if time >= float(r["enemy_charge_after"]) and orders[0]["infantry"]["order"] == "hold":
-		order(0, ["infantry", "cavalry", "missile_cavalry"], "charge")
-
-
 func _active_count(s: int) -> int:
-	var n := 0
-	for m in soldiers:
-		if m.side == s and m.active() and m != hero:
-			n += 1
-	return n
+	if _count_at != time:
+		_count_at = time
+		_counts = [0, 0]
+		for m in soldiers:
+			if m.active() and m != hero:
+				_counts[m.side] += 1
+	return int(_counts[s])
+
+
+var _counts := [0, 0]
+var _count_at := -1.0
 
 
 # --- formations --------------------------------------------------------------------
@@ -392,29 +413,28 @@ func _soldier_step(m: RTSoldier, dt: float) -> void:
 	m.think_in -= dt
 	if m.think_in <= 0.0 or m.target == null or not m.target.active():
 		m.think_in = 0.4
-		m.target = _nearest_enemy(m)
+		m.target = _nearest_enemy(m, o.get("target", ""))
 	var t := m.target
-	var wr: Dictionary = r["weapons"][m.weapon]
 	var dist := m.pos.distance_to(t.pos) if t != null else INF
-	var reach := float(wr["reach"]) + 2.0 * float(r["radius"])
-	var shooter := m.weapon == "ranged" and m.ammo > 0
+	var shooter := m.ammo > 0 and m.shot > 0.0
 	var want := m.slot
-	if t != null and shooter and o["fire"] and dist <= float(wr["range"]) * float(terrain.get("ranged", 1.0)):
+	var attacking: bool = o["order"] == "charge" or o["order"] == "engage"
+	if t != null and shooter and o["fire"] and dist <= m.shot:
 		# skirmishers keep their distance; others shoot from where they are
-		if o["skirmish"] and dist < float(wr["range"]) * float(r["skirmish_keep"]):
+		if o["skirmish"] and dist < m.shot * _skirmish_keep:
 			want = m.pos + (m.pos - t.pos).normalized() * 60.0
-		elif o["order"] == "charge":
+		elif attacking:
 			want = m.pos
 		_shoot(m, t)
-	elif t != null and (o["order"] == "charge" or dist <= reach + 25.0 or (shooter == false and m.weapon == "ranged" and dist < 120.0)):
+	elif t != null and (attacking or dist <= m.reach + 25.0 or (not shooter and m.shot > 0.0 and dist < 120.0)):
 		want = t.pos
-		if dist <= reach:
+		if dist <= m.reach:
 			want = m.pos
 			_strike(m, t)
-	_move_toward(m, want, dt)
+	_move_toward(m, want, dt, o["formation"] == "shieldwall")
 	if t != null and dist < 200.0:
-		m.facing = (t.pos - m.pos).normalized()
-	elif m.vel.length() > 5.0:
+		m.facing = (t.pos - m.pos) / maxf(dist, 0.01)
+	elif m.vel.length_squared() > 25.0:
 		m.facing = m.vel.normalized()
 
 
@@ -449,31 +469,133 @@ func _flee_step(m: RTSoldier, dt: float) -> void:
 		m.gone = true # off the field: alive, and out of the battle
 
 
-func _move_toward(m: RTSoldier, p: Vector2, dt: float) -> void:
-	var sp := float(r["speed"]["mounted" if m.mounted else "foot"])
-	if m.mounted:
-		sp *= float(terrain.get("mounted", 1.0))
+func _move_toward(m: RTSoldier, p: Vector2, dt: float, wall := false) -> void:
+	var sp := m.speed * (_sw_speed if wall and not m.fleeing else 1.0)
 	var d := p - m.pos
-	if d.length() < 2.0:
-		m.vel = m.vel * 0.5
+	var l := d.length()
+	if l < 2.0:
+		m.vel *= 0.5
 		return
-	m.vel = m.vel.lerp(d.normalized() * minf(sp, d.length() / maxf(dt, 0.001)), minf(1.0, dt * 6.0))
+	m.vel = m.vel.lerp(d / l * minf(sp, l / maxf(dt, 0.001)), minf(1.0, dt * 6.0))
 	m.pos += m.vel * dt
 	m.pos.y = clampf(m.pos.y, 0.0, field.y)
 	if not m.fleeing:
 		m.pos.x = clampf(m.pos.x, 0.0, field.x)
 
 
-func _nearest_enemy(m: RTSoldier) -> RTSoldier:
+func _nearest_enemy(m: RTSoldier, only := "") -> RTSoldier:
+	if only != "":
+		var t := _nearest_enemy_in(m, only)
+		if t != null:
+			return t
+	# look through the grid in widening rings first; the whole field only if nobody is near
+	var radius := 48.0
+	while radius <= 96.0:
+		var best: RTSoldier = null
+		var bd := INF
+		for e in _near(m.pos, radius):
+			if e.side != m.side and e.active():
+				var d: float = e.pos.distance_squared_to(m.pos)
+				if d < bd:
+					bd = d
+					best = e
+		if best != null and bd <= radius * radius:
+			return best
+		radius *= 2.0
+	var far: RTSoldier = null
+	var fd := INF
+	for e in soldiers:
+		if e.side != m.side and e.active():
+			var d := e.pos.distance_squared_to(m.pos)
+			if d < fd:
+				fd = d
+				far = e
+	return far
+
+
+func _nearest_enemy_in(m: RTSoldier, gr: String) -> RTSoldier:
 	var best: RTSoldier = null
 	var bd := INF
 	for e in soldiers:
-		if e.side != m.side and e.active():
+		if e.side != m.side and e.group == gr and e.active():
 			var d := e.pos.distance_squared_to(m.pos)
 			if d < bd:
 				bd = d
 				best = e
 	return best
+
+
+# --- what a commander can see -------------------------------------------------------
+
+## {men, power, ranged (power of its bows), centre, ammo (share left), engaged (men within
+## reach of an enemy)} for a side's group.
+func group_info(s: int, gr: String) -> Dictionary:
+	var ck := "%d|%s" % [s, gr]
+	if _info_at == time and _info.has(ck):
+		return _info[ck]
+	if _info_at != time:
+		_info.clear()
+		_info_at = time
+	_info[ck] = _group_info(s, gr)
+	return _info[ck]
+
+
+var _info := {}
+var _info_at := -1.0
+
+
+func _group_info(s: int, gr: String) -> Dictionary:
+	var men := 0
+	var power := 0.0
+	var ranged := 0.0
+	var c := Vector2.ZERO
+	var ammo := 0
+	var ammo_max := 0
+	for m in soldiers:
+		if m.side == s and m.group == gr and m.active():
+			men += 1
+			var p := (m.atk + m.def) * m.hp / 60.0 * (1.4 if m.mounted else 1.0)
+			power += p
+			if m.weapon == "ranged":
+				ranged += p
+				ammo += m.ammo
+				ammo_max += int(r["weapons"]["ranged"]["ammo"])
+			c += m.pos
+	return {"men": men, "power": power, "ranged": ranged, "centre": c / men if men > 0 else orders[s][gr]["anchor"] if gr in orders[s] else Vector2.ZERO,
+		"ammo": float(ammo) / ammo_max if ammo_max > 0 else 0.0}
+
+
+## The nearest enemy man to a point, and how far.
+func nearest_enemy_to(s: int, p: Vector2) -> Array:
+	var radius := 96.0
+	while radius <= 96.0:
+		var b: RTSoldier = null
+		var d2 := INF
+		for e in _near(p, radius):
+			if e.side != s and e.active():
+				var d: float = e.pos.distance_to(p)
+				if d < d2:
+					d2 = d
+					b = e
+		if b != null and d2 <= radius:
+			return [b, d2]
+		radius *= 2.0
+	var best: RTSoldier = null
+	var bd := INF
+	for e in soldiers:
+		if e.side != s and e.active():
+			var d := e.pos.distance_to(p)
+			if d < bd:
+				bd = d
+				best = e
+	return [best, bd]
+
+
+func side_power(s: int) -> float:
+	var p := 0.0
+	for gr in GROUPS:
+		p += float(group_info(s, gr)["power"])
+	return p
 
 
 # --- blows and arrows --------------------------------------------------------------
@@ -486,7 +608,7 @@ func _strike(m: RTSoldier, t: RTSoldier) -> void:
 
 
 func _blow(m: RTSoldier, t: RTSoldier) -> void:
-	var def := _def_of(t)
+	var def := _def_of(t, m.mounted)
 	var hit := clampf(m.atk / (m.atk + def), float(r["hit"]["min"]), float(r["hit"]["max"]))
 	if rng.randf() > hit:
 		return
@@ -494,16 +616,26 @@ func _blow(m: RTSoldier, t: RTSoldier) -> void:
 	var k := float(wr["damage"])
 	if m.mounted and m.vel.length() >= float(r["charge"]["min_speed"]):
 		k *= float(r["charge"]["bonus"])
+		if _form_of(m) == "wedge":
+			k *= float(r["formations"]["wedge"]["charge"])
 	if m.weapon == "polearm" and t.mounted:
 		k *= float(wr["vs_riders"])
 	_hurt(t, m.atk * float(r["damage"]["per_atk"]) * k * _armour(def) * rng.randf_range(0.7, 1.3))
 
 
-func _def_of(t: RTSoldier) -> float:
+## A man's defence: his own, a standing shield wall's, a square's against riders.
+func _def_of(t: RTSoldier, against_rider := false) -> float:
 	var d := t.def
-	if t.shield and t.side < 2 and t.group in orders[t.side] and orders[t.side][t.group]["formation"] == "shieldwall":
+	var form := _form_of(t)
+	if t.shield and form == "shieldwall" and t.vel.length() < 20.0:
 		d += float(r["formations"]["shieldwall"]["def_bonus"])
+	if against_rider and form == "square":
+		d += float(r["formations"]["square"]["vs_riders"])
 	return d
+
+
+func _form_of(t: RTSoldier) -> String:
+	return orders[t.side][t.group]["formation"] if t.group in orders[t.side] else ""
 
 
 func _armour(def: float) -> float:
@@ -525,6 +657,8 @@ func _shoot(m: RTSoldier, t: RTSoldier) -> void:
 
 func _arrows_step(dt: float) -> void:
 	var rad := float(r["radius"])
+	for side in 2:
+		under_fire[side] *= pow(0.7, dt) # fades over a few seconds
 	for a in arrows.duplicate():
 		var v: Vector2 = a["vel"]
 		var p: Vector2 = a["pos"] + v * dt
@@ -536,7 +670,8 @@ func _arrows_step(dt: float) -> void:
 				var from_front: bool = e.facing.dot(-v.normalized()) > 0.3
 				var block := 0.0
 				if e.shield and from_front:
-					block = float(r["shield_block"]["wall" if orders[e.side].get(e.group, {}).get("formation", "") == "shieldwall" else "front"])
+					block = float(r["shield_block"]["wall" if _form_of(e) == "shieldwall" and e.vel.length() < 20.0 else "front"])
+				under_fire[e.side] += 1.0
 				if rng.randf() >= block:
 					_hurt(e, float(a["dmg"]) * _armour(_def_of(e)) * rng.randf_range(0.7, 1.3))
 				hit = true
@@ -654,16 +789,28 @@ func _near(p: Vector2, radius: float) -> Array:
 	return out
 
 
-## Men don't stand inside each other.
+## Men don't stand inside each other: pairs in the same or neighbouring cells push apart.
 func _separate() -> void:
 	var rad := float(r["radius"]) * 2.0
-	for m in soldiers:
-		if m.gone:
-			continue
-		for o: RTSoldier in _near(m.pos, rad):
-			if o == m or o.gone:
-				continue
-			var d: Vector2 = m.pos - o.pos
-			var l: float = d.length()
-			if l < rad and l > 0.01:
-				m.pos += d / l * (rad - l) * 0.5
+	var rad2 := rad * rad
+	for c: Vector2i in _hash:
+		var here: Array = _hash[c]
+		for dx in [0, 1]:
+			for dy in [-1, 0, 1]:
+				if dx == 0 and dy == -1:
+					continue
+				var other: Array = here if dx == 0 and dy == 0 else _hash.get(c + Vector2i(dx, dy), [])
+				if other.is_empty():
+					continue
+				for i in here.size():
+					var m: RTSoldier = here[i]
+					var j0: int = i + 1 if other == here else 0
+					for j in range(j0, other.size()):
+						var o: RTSoldier = other[j]
+						var d: Vector2 = m.pos - o.pos
+						var l2: float = d.length_squared()
+						if l2 < rad2 and l2 > 0.0001:
+							var l := sqrt(l2)
+							var push: Vector2 = d / l * (rad - l) * 0.5
+							m.pos += push
+							o.pos -= push

@@ -39,8 +39,11 @@ run out (20 a man). A man's hit points are his unit's.
 Each fallen man is taken from his group at once: dead, or wounded (by the same share as
 other battles). Each loss costs his side morale; below 25 its men start to run, and a side
 with nobody left standing (or broken with men still waiting) loses. The victors then cut
-down runners as in other battles. If you fall, your men fight on. The enemy's archers shoot
-from where they stand; the rest of them charge after a few seconds.
+down runners as in other battles. If you fall, your men fight on.
+
+Formations matter: a shield wall moves at half speed, and its men with shields defend +4
+and stop more arrows while standing; a square defends +5 against riders; riders charging in
+a wedge strike ×1.25; a loose formation is harder to hit with arrows.
 
 The report goes to the same place as other battles: loot, prisoners, experience.
 
@@ -48,3 +51,46 @@ The report goes to the same place as other battles: loot, prisoners, experience.
 
 Men are sorted into infantry, cavalry, archers and horse archers by class; groups the
 player makes himself are for later.
+
+
+## The enemy's commander
+
+Every version is kept in `src/battle_rt/commanders/` (`RTCommanders.make(version)`), so
+they can fight one another: `tests/rt_tournament.gd -- --seeds=3 --versions=1,7,9 --same`
+(`--same`: both armies alike, so only the commanders differ; without it, random armies of
+the same size; every match is fought twice with the sides swapped). The enemy is led by
+the latest (`RTCommanders.LATEST`).
+
+| version | what it does | how it did (identical armies) |
+|---|---|---|
+| 1 | archers shoot where they stand; everyone else charges after 6 s | the baseline |
+| 2 | weighs the bows: shield wall and let the archers shoot, or advance and charge; riders hunt archers | even with 1 on random armies |
+| 3 | 2, reading the field: shield wall under arrows, square against riders, archers fall back, riders hit from behind | worst of 1-4 |
+| 4 | hammer and anvil: infantry advances, stands off if outshooting, riders wait on the flank | lost 8 of 8 to version 1 |
+| 5 | everything moves at once, archers advance to range | lost 6 of 6 to version 1 |
+| 6 | 1, with riders held back until the infantry is locked in | lost to 1 (1.5 of 6) |
+| 7 | 1, but the infantry receives the charge in a shield wall | beat 1 (5.5 of 6) |
+| 8 | 7, no battle left hanging (idle archers go in) | beat 7 (4 of 6), lost to 1 (2 of 6) |
+| 9 | 8, archers keep their place until out of arrows, the enemy wavers, or 3 minutes | beat 1 (4 of 6), even with 7 (3 of 6), no draws: **in the game** |
+
+What the tests taught: in this battle the side that arrives strung out loses, so charging
+first, or sending riders in alone, costs more than any clever plan wins; receiving the
+charge in a shield wall is the best single trick found so far. On random armies (not alike),
+the armies decide almost every battle and the commander only the margin.
+
+## How many men
+
+Measured on the machine that builds the game (tests/rt_load.gd; the battle steps 30 times a
+second, and a 60 fps frame has 16.7 ms, so a step should stay well under 8 ms):
+
+| at most on the field | average step in the fighting | worst step |
+|---|---|---|
+| 150 | 1.1 ms | 8 ms |
+| 300 | 2.6 ms | 15 ms |
+| 500 | 5.8 ms | 41 ms |
+| 800 | 10.5 ms | 71 ms |
+| 1200 | 25.5 ms | 220 ms |
+| 2000 | 61 ms | 520 ms |
+
+So about 400-500 before it stutters (300 is the default, `max_on_field`). Drawing the
+circles is not counted; a faster computer will do better.

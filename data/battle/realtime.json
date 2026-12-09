@@ -71,18 +71,25 @@
   },
   "loose": {
    "spacing": 30.0,
-   "width": 20
+   "width": 20,
+   "_doc": "spread out: fewer arrows find a man"
   },
   "shieldwall": {
    "spacing": 12.0,
    "width": 30,
-   "def_bonus": 4.0
+   "def_bonus": 4.0,
+   "speed": 0.5,
+   "_doc": "tight and slow (speed \u00d70.5); men with shields standing (not running) defend +def_bonus and stop more arrows"
   },
   "square": {
-   "spacing": 14.0
+   "spacing": 14.0,
+   "vs_riders": 5.0,
+   "_doc": "men in a square defend +vs_riders against riders"
   },
   "wedge": {
-   "spacing": 15.0
+   "spacing": 15.0,
+   "charge": 1.25,
+   "_doc": "riders charging in a wedge strike \u00d7charge"
   }
  },
  "skirmish_keep": 0.6,

@@ -25,6 +25,10 @@ var gone := false # dead, or fled off the field
 var target: RTSoldier
 var slot := Vector2.ZERO # where his formation wants him
 var think_in := 0.0 # seconds until he looks for a new target
+# worked out once when he comes onto the field
+var reach := 27.0 # how close he must be to strike (centre to centre)
+var shot := 0.0 # how far he shoots (0: no bow)
+var speed := 42.0
 
 
 func active() -> bool:
