@@ -47,7 +47,7 @@ func _init() -> void:
 					killed[va][1] += int(rep["lost"][0])
 					killed[vb][0] += int(rep["lost"][0])
 					killed[vb][1] += int(rep["lost"][1])
-					print("v%d (side 0) vs v%d (side 1), armies %d: %s wins; lost %s, %.0f s of battle  [%.0f s so far]" % [va, vb, 1000 + sd,
+					print("v%d (side 0) vs v%d (side 1), armies %d on %s: %s wins; lost %s, %.0f s of battle  [%.0f s so far]" % [va, vb, 1000 + sd, rep["terrain"],
 						("v%d" % va) if win == 0 else (("v%d" % vb) if win == 1 else "nobody"), rep["lost"], rep["time"], (Time.get_ticks_msec() - t0) / 1000.0])
 	for v in versions:
 		print("commander v%d: %.1f wins; killed %d, lost %d" % [v, score[v], killed[v][0], killed[v][1]])
@@ -63,7 +63,8 @@ func _battle(units: UnitDB, w: WorldData, seed: int, v0: int, v1: int) -> Dictio
 		if sim.state == "done":
 			break
 	var rep := sim.report.duplicate()
-	rep["time"] = sim.time
 	if sim.state != "done":
-		rep = {"winner": -1, "lost": sim.lost, "time": sim.time}
+		rep = {"winner": -1, "lost": sim.lost}
+	rep["time"] = sim.time
+	rep["terrain"] = sim.terrain.get("name", "")
 	return rep

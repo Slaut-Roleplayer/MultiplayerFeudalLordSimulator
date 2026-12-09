@@ -30,4 +30,6 @@ static func make(version: int) -> RTCommander:
 			return CommanderV10.new()
 		11:
 			return CommanderV11.new()
+		12:
+			return CommanderV12.new()
 	return CommanderV9.new()

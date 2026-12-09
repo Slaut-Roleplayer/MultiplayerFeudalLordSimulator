@@ -55,7 +55,22 @@
  "shield_block": {
   "front": 0.6,
   "wall": 0.85,
-  "_doc": "chance a shield stops an arrow from the front (in a shield wall: wall)"
+  "_doc": "chance a shield stops an arrow from the front (in a shield wall: wall); from the flank it stops half as many, from behind none"
+ },
+ "from": {
+  "_doc": "Where a blow or an arrow comes from, against the way the man faces (a man faces the enemy he fights). Front: within front_arc (dot of his facing and the way to the attacker above it); rear: below rear_arc; flank: in between. On the flank or from behind, his defence counts for def of itself and his shield for shield of what it gives, and a man felled there costs his side morale times its spirits. Men in a square have no flank or rear.",
+  "front_arc": 0.3,
+  "rear_arc": -0.3,
+  "flank": {
+   "def": 0.75,
+   "shield": 0.5,
+   "morale": 1.5
+  },
+  "rear": {
+   "def": 0.5,
+   "shield": 0.0,
+   "morale": 2.0
+  }
  },
  "morale": {
   "start": 70.0,

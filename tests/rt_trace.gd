@@ -26,7 +26,7 @@ func _init() -> void:
 		if sim.state == "done":
 			break
 	_snap(sim)
-	print("winner: side %s; lost %s" % [sim.report.get("winner", -1), sim.lost])
+	print("on %s, winner: side %s; lost %s, %.0f s" % [sim.terrain.get("name", ""), sim.report.get("winner", -1), sim.lost, sim.time])
 	var ks: Array = sim.kills.keys()
 	ks.sort()
 	for k in ks:

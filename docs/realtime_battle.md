@@ -45,6 +45,12 @@ Formations matter: a shield wall moves at half speed, and its men with shields d
 and stop more arrows while standing; a square defends +5 against riders; riders charging in
 a wedge strike ×1.25; a loose formation is harder to hit with arrows.
 
+Where a blow comes from counts (`from` in realtime.json). A man faces the enemy he fights
+(or, if none is near, where he goes). A blow or arrow from his flank meets only 3/4 of his
+defence and half his shield; from behind, half his defence and no shield. A man felled on
+the flank costs his side 1.5 times the usual spirits, from behind twice. Men in a square
+have no flank and no rear.
+
 The report goes to the same place as other battles: loot, prisoners, experience.
 
 ## Groups
@@ -74,6 +80,7 @@ the latest (`RTCommanders.LATEST`).
 | 9 | 8, archers keep their place until out of arrows, the enemy wavers, or 3 minutes | beat 1 (4 of 6), even with 7 (3 of 6), no draws: **in the game** |
 | 10 | 4's hammer and anvil redone after tracing 4's losses: 9, but the riders wait on the wing, meet enemy riders that come close, raid archers only with the way clear, go round into the enemy infantry's back once it is locked | beat 4 (5 of 6), lost 6 of 6 to 1 and to 9 |
 | 11 | 10, but the riders first go for the enemy's riders, and flank only once those are beaten | lost to 1 (1 of 6), to 9 (0 of 6), to 4 (2 of 6) |
+| 12 | (after flank and rear blows began to count) 9, but the infantry forms a square when free enemy riders come close, and the riders go for the enemy's riders, above all those fighting my infantry | lost to 1 (3 of 8) and to 9 (2 of 8) |
 
 (Results for 1-9 were taken before group centres became the middle man's place; after it,
 1 vs 4 went 5-1 and 1 vs 9 went 2-4.)
@@ -105,6 +112,25 @@ whom (`RTSim.kills`: "side group>enemy group, blade or arrow").
   chance and damage don't look at which way he faces, and losses cost a side the same
   spirits wherever they come from. So going round only keeps the riders out of the fight
   longer, while a charge from the front gets the same charge bonus.
+
+Blows from the flank and from behind were then made to count (see Fighting), and the
+tournament now fights each seed on its own spot of the map (so on its ground: woods, marsh,
+hills, open). Results with identical armies, 4 seeds (3 on open ground, 1 in woods), each
+fought twice, 8 battles a pairing:
+
+| | v1 | v4 | v9 | v10 | v11 | v12 |
+|---|---|---|---|---|---|---|
+| v1 | | 6 | 4 | 8 | 5 | 5 |
+| v4 | 2 | | 2 | 1 | 5 | |
+| v9 | 4 | 6 | | 8 | 7 | 6 |
+| v10 | 0 | 7 | 0 | | 4 | |
+| v11 | 3 | 3 | 1 | 4 | | |
+| v12 | 3 | | 2 | | | |
+
+(wins of the row's version against the column's.) The rule shows in the traces both ways:
+version 10's riders were cut down from behind (39 of them by the enemy's riders) as they
+rode past the enemy's riders towards his archers. Flanking still doesn't pay here: the
+versions that send everything in at once (1, 9) still win.
 
 ## How many men
 

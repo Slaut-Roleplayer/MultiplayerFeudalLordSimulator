@@ -15,6 +15,7 @@ var atk := 5.0
 var def := 2.0
 var weapon := "melee" # melee, polearm, ranged
 var shield := false
+var shield_def := 0.0 # what his shield adds to his defence (lost from behind)
 var mounted := false
 var female := false
 var cooldown := 0.0 # seconds until the next blow or shot

@@ -36,7 +36,7 @@ var time := 0.0
 var state := "fighting" # fighting, done
 var report := {}
 var log: Array[String] = []
-var kills := {} # "side group>enemy group (blade|arrow)" -> men felled; for tests/rt_trace.gd
+var kills := {} # "side group>enemy group blade|arrow front|flank|rear" -> men felled; for tests/rt_trace.gd
 
 var hero: RTSoldier
 var hero_ai := false
@@ -170,7 +170,8 @@ func _make(s: int, k: String) -> RTSoldier:
 	m.atk = (float(units.rules["base"]["atk"]) + float(t["atk"]) + units.item_power(gear[0])) * rank
 	m.def = float(units.rules["base"]["def"]) + float(t["def"]) + units.item_power(gear[1])
 	if m.shield:
-		m.def += units.item_power(units.shield()) * 0.6
+		m.shield_def = units.item_power(units.shield()) * 0.6
+		m.def += m.shield_def
 	m.hp = float(units.hp(k))
 	m.max_hp = m.hp
 	if m.weapon == "ranged":
@@ -621,7 +622,8 @@ func _strike(m: RTSoldier, t: RTSoldier) -> void:
 
 
 func _blow(m: RTSoldier, t: RTSoldier) -> void:
-	var def := _def_of(t, m.mounted)
+	var from := _quarter(t, m.pos)
+	var def := _def_of(t, m.mounted, from)
 	var hit := clampf(m.atk / (m.atk + def), float(r["hit"]["min"]), float(r["hit"]["max"]))
 	if rng.randf() > hit:
 		return
@@ -633,14 +635,31 @@ func _blow(m: RTSoldier, t: RTSoldier) -> void:
 			k *= float(r["formations"]["wedge"]["charge"])
 	if m.weapon == "polearm" and t.mounted:
 		k *= float(wr["vs_riders"])
-	_hurt(t, m.atk * float(r["damage"]["per_atk"]) * k * _armour(def) * rng.randf_range(0.7, 1.3), m.group, "blade")
+	_hurt(t, m.atk * float(r["damage"]["per_atk"]) * k * _armour(def) * rng.randf_range(0.7, 1.3), m.group, "blade", from)
 
 
-## A man's defence: his own, a standing shield wall's, a square's against riders.
-func _def_of(t: RTSoldier, against_rider := false) -> float:
+## Where a blow from `p` falls on a man: "front", "flank" or "rear" (a square has no flank
+## and no rear).
+func _quarter(t: RTSoldier, p: Vector2) -> String:
+	if _form_of(t) == "square" or p == t.pos:
+		return "front"
+	var dot := t.facing.dot((p - t.pos).normalized())
+	var fr: Dictionary = r["from"]
+	if dot > float(fr["front_arc"]):
+		return "front"
+	return "rear" if dot < float(fr["rear_arc"]) else "flank"
+
+
+## A man's defence against a blow from `from`: his own (less on the flank, less still from
+## behind, where his shield helps less or not at all), a standing shield wall's (from the
+## front), a square's against riders.
+func _def_of(t: RTSoldier, against_rider := false, from := "front") -> float:
 	var d := t.def
 	var form := _form_of(t)
-	if t.shield and form == "shieldwall" and t.vel.length() < 20.0:
+	if from != "front":
+		var k: Dictionary = r["from"][from]
+		d = (t.def - t.shield_def) * float(k["def"]) + t.shield_def * float(k["shield"])
+	elif t.shield and form == "shieldwall" and t.vel.length() < 20.0:
 		d += float(r["formations"]["shieldwall"]["def_bonus"])
 	if against_rider and form == "square":
 		d += float(r["formations"]["square"]["vs_riders"])
@@ -680,30 +699,32 @@ func _arrows_step(dt: float) -> void:
 		var hit := false
 		for e in _near(p, rad + 4.0):
 			if e.side != int(a["side"]) and e.alive and not e.gone and e.pos.distance_to(p) <= rad:
-				var from_front: bool = e.facing.dot(-v.normalized()) > 0.3
+				var from := _quarter(e, p - v)
 				var block := 0.0
-				if e.shield and from_front:
-					block = float(r["shield_block"]["wall" if _form_of(e) == "shieldwall" and e.vel.length() < 20.0 else "front"])
+				if e.shield and from != "rear":
+					block = float(r["shield_block"]["wall" if from == "front" and _form_of(e) == "shieldwall" and e.vel.length() < 20.0 else "front"])
+					if from == "flank":
+						block *= 0.5
 				under_fire[e.side] += 1.0
 				if rng.randf() >= block:
-					_hurt(e, float(a["dmg"]) * _armour(_def_of(e)) * rng.randf_range(0.7, 1.3), a["by"], "arrow")
+					_hurt(e, float(a["dmg"]) * _armour(_def_of(e, false, from)) * rng.randf_range(0.7, 1.3), a["by"], "arrow", from)
 				hit = true
 				break
 		if hit or float(a["left"]) <= 0.0:
 			arrows.erase(a)
 
 
-func _hurt(t: RTSoldier, dmg: float, by := "", how := "") -> void:
+func _hurt(t: RTSoldier, dmg: float, by := "", how := "", from := "front") -> void:
 	t.hp -= dmg
 	if t.hp <= 0.0 and t.alive:
-		_fall(t)
+		_fall(t, from)
 		if by != "":
-			var k := "%d %s>%s %s" % [1 - t.side, by, t.group, how]
+			var k := "%d %s>%s %s %s" % [1 - t.side, by, t.group, how, from]
 			kills[k] = int(kills.get(k, 0)) + 1
 
 
 ## A man falls: taken from his group at once, dead or only wounded.
-func _fall(t: RTSoldier) -> void:
+func _fall(t: RTSoldier, from := "front") -> void:
 	t.alive = false
 	t.gone = true
 	if t == hero:
@@ -716,7 +737,8 @@ func _fall(t: RTSoldier) -> void:
 	else:
 		g.remove_men(units, t.key, 1)
 	lost[t.side] += 1
-	morale[t.side] -= float(r["morale"]["per_loss"]) / maxf(1.0, start_men[t.side])
+	var k := 1.0 if from == "front" else float(r["from"][from]["morale"])
+	morale[t.side] -= float(r["morale"]["per_loss"]) * k / maxf(1.0, start_men[t.side])
 
 
 # --- spirits -----------------------------------------------------------------------
