@@ -94,6 +94,23 @@ func refresh() -> void:
 		fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_body.add_child(fl)
 		_body.add_child(_label("Buy food in villages and towns (Market). More kinds, and finer ones, lift the men's spirits.", MUTED, 12))
+		var prow := HBoxContainer.new()
+		prow.add_child(_label("Pay:  ", TEXT, 14))
+		var pay := OptionButton.new()
+		pay.focus_mode = Control.FOCUS_NONE
+		var levels: Array = Upkeep.rules()["pay"]["levels"]
+		for i in levels.size():
+			var l: Dictionary = levels[i]
+			pay.add_item("%s (morale %+d)" % [l["name"], int(l["morale"])])
+			if absf(float(l["rate"]) - group.pay_rate) < 0.01:
+				pay.select(i)
+		pay.item_selected.connect(func(i: int) -> void:
+			group.pay_rate = float(levels[i]["rate"])
+			changed.emit()
+			refresh())
+		prow.add_child(pay)
+		prow.add_child(_label("   wages %.1f silver a day" % group.wages(units), MUTED, 13))
+		_body.add_child(prow)
 
 	_body.add_child(_label("Heroes", TEXT, 17))
 	for h in group.heroes:
@@ -176,8 +193,10 @@ func refresh() -> void:
 			acts.add_child(_button("+ horse", func() -> void: group.give_horses(units, k, 1), spare_horse))
 		grid.add_child(acts)
 
+	if group.slaves > 0:
+		_body.add_child(_label("Slaves: %d women (sharing the captives' room: %d free)" % [group.slaves, group.captive_room()], TEXT, 15))
 	if not group.prisoners.is_empty():
-		_body.add_child(_label("Prisoners (%d of %d)" % [group.prisoner_count(), group.prisoner_limit()], TEXT, 17))
+		_body.add_child(_label("Prisoners (%d, room for %d captives in all)" % [group.prisoner_count(), group.prisoner_limit()], TEXT, 17))
 		var pr := PackedStringArray()
 		for k in group.prisoners:
 			var pn := int(group.prisoners[k])

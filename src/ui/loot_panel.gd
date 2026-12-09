@@ -32,7 +32,7 @@ func refresh() -> void:
 		for k in caps:
 			n += int(caps[k])
 		_body.add_child(label("Prisoners: their wounded can't get away", TEXT, 17))
-		var room := me.prisoner_limit() - me.prisoner_count()
+		var room := me.captive_room()
 		var h := HBoxContainer.new()
 		var l := label("%d wounded men (you can keep %d more)" % [n, room], TEXT, 14)
 		l.custom_minimum_size.x = 260

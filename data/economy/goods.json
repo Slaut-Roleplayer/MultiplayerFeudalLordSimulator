@@ -1,5 +1,5 @@
 {
- "_doc": "Trade goods. price = base price in silver. weight = per unit (a caravan carries a few hundred). decay = share of the stock lost per day. cat: food, drink, animal, material, craft, luxury, labour. demand_per_1000: units a day per 1000 people that settlements take in, by role (slaves: nobody produces them, they come only from prisoners sold there).",
+ "_doc": "Trade goods. price = base price in silver. weight = per unit (a caravan carries a few hundred). decay = share of the stock lost per day. cat: food, drink, animal, material, craft, luxury, labour. demand_per_1000: units a day per 1000 people that settlements take in, by role (slaves: nobody produces them, they come only from prisoners sold there). supply_per_1000: units a day per 1000 people that settlements of a role bring to market.",
  "goods": [
   {
    "id": "grain",
@@ -380,6 +380,22 @@
     "village": 0.2,
     "town": 0.05,
     "castle": 0.02
+   }
+  },
+  {
+   "id": "slave_women",
+   "name": "slave women",
+   "cat": "labour",
+   "price": 110,
+   "weight": 0,
+   "decay": 0.0,
+   "demand_per_1000": {
+    "town": 0.04,
+    "castle": 0.02,
+    "village": 0.0
+   },
+   "supply_per_1000": {
+    "town": 0.04
    }
   }
  ]

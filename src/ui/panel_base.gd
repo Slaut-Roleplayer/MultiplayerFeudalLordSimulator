@@ -4,6 +4,7 @@ extends PanelContainer
 ## close button, labels and buttons.
 
 signal changed
+signal closed
 
 const PANEL := Color(0.16, 0.14, 0.12, 0.97)
 const TEXT := Color("efe3c8")
@@ -49,7 +50,9 @@ func title(text: String, close_text := "Close") -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(spacer)
-	head.add_child(button(close_text, func() -> void: visible = false))
+	head.add_child(button(close_text, func() -> void:
+		visible = false
+		closed.emit()))
 	_body.add_child(head)
 
 

@@ -63,6 +63,45 @@ func _init() -> void:
 	var gold := c.gold
 	var sold := sim.sell_captives(c, sim.slot_of[67])
 	check(sold == 3 and c.gold > gold, "an AI group sells its captives where it arrives")
+
+	# pay: more pay, higher spirits; no pay, low spirits; wages follow the rate
+	var paid := _band(sim, rng, 20, {"grain": 100.0})
+	var stingy := _band(sim, rng, 20, {"grain": 100.0})
+	paid.pay_rate = 2.0
+	stingy.pay_rate = 0.0
+	for d in 20:
+		Upkeep.day(paid, db, u, rng)
+		Upkeep.day(stingy, db, u, rng)
+	print("double pay %d, no pay %d" % [paid.morale, stingy.morale])
+	check(paid.morale > stingy.morale + 20, "pay moves morale")
+	check(paid.wages(u) > 0.0 and stingy.wages(u) == 0.0, "wages follow the pay rate")
+
+	# guarding prisoners costs no morale; slave women raise it, eat, and take captive room
+	var with_pris := _band(sim, rng, 20, {"grain": 200.0})
+	var without := _band(sim, rng, 20, {"grain": 200.0})
+	with_pris.prisoners = {"torc/fighter/noshield/novice": 6}
+	for d in 20:
+		Upkeep.day(with_pris, db, u, rng)
+		Upkeep.day(without, db, u, rng)
+	check(absf(with_pris.morale - without.morale) < 0.5, "guarding prisoners costs no morale")
+	var keep := _band(sim, rng, 20, {"grain": 200.0})
+	var room := keep.captive_room()
+	keep.slaves = 4
+	check(keep.captive_room() == room - 4, "slaves take captive room")
+	check(Upkeep.mouths(keep) == keep.troop_count() + 1 + 4, "slaves eat")
+	var plain2 := _band(sim, rng, 20, {"grain": 200.0})
+	for d in 20:
+		Upkeep.day(keep, db, u, rng)
+		Upkeep.day(plain2, db, u, rng)
+	check(keep.morale > plain2.morale + 3, "slave women raise morale (%d vs %d)" % [keep.morale, plain2.morale])
+
+	# slave women are bought and sold in towns
+	var m := town
+	m.market.stock[sim.db.index["slave_women"]] = 3.0
+	var buyer := _band(sim, rng, 10, {})
+	var g0 := buyer.gold
+	check(m.buy_slave(buyer) and buyer.slaves == 1 and buyer.gold < g0, "buy a slave woman in a town")
+	check(m.sell_slave(buyer) and buyer.slaves == 0, "and sell her again")
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)
 

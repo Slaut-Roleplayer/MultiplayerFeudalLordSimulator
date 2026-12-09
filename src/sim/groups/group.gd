@@ -30,6 +30,8 @@ var morale_target := 50.0
 var morale_why := {} # what sets the target: reason -> points
 var morale_memory := 0.0 # recent battles, fading
 var hungry_days := 0
+var pay_rate := 1.0 # wages are multiplied by this (Upkeep pay levels)
+var slaves := 0 # generic slaves held (named ones will be heroes); they share the prisoners' space
 var slow_days := 0
 var gear := {} # unit key -> {item id: count}: what that stack holds and uses
 var items := {} # item id -> count: the spare inventory
@@ -130,6 +132,11 @@ func prisoner_count() -> int:
 	for k in prisoners:
 		n += int(prisoners[k])
 	return n
+
+
+## Room left for captives: prisoners and slaves share it.
+func captive_room() -> int:
+	return prisoner_limit() - prisoner_count() - slaves
 
 
 ## How many prisoners the band can keep: a base, more with the leader's Prisoner Keeping.
@@ -390,7 +397,7 @@ func wages(units: UnitDB) -> float:
 	var w := 0.0
 	for u in troops:
 		w += units.wage(u) * int(troops[u])
-	return w
+	return w * pay_rate
 
 
 ## Fighting strength with the equipment the men use (men without a weapon or armour fight

@@ -1,0 +1,90 @@
+{
+ "_doc": "Events after battles.",
+ "events": [
+  {
+   "id": "fallen_enemy_lord",
+   "trigger": "won",
+   "weight": 2,
+   "cooldown_days": 10,
+   "title": "Among the fallen",
+   "text": "Among the enemy dead lies a man in good armour, still breathing.",
+   "choices": [
+    {
+     "text": "Take him prisoner",
+     "needs": {
+      "captive_room_at_least": 1
+     },
+     "outcome": {
+      "text": "He will fetch a price, or a ransom.",
+      "effects": {
+       "prisoners": 1
+      }
+     }
+    },
+    {
+     "text": "Strip his armour and leave him",
+     "outcome": {
+      "text": "Good armour.",
+      "effects": {
+       "items": {
+        "heavy/armour/2/2": 1
+       }
+      }
+     }
+    },
+    {
+     "text": "Have him tended and let him go",
+     "outcome": {
+      "text": "He swears he will remember you.",
+      "effects": {
+       "renown": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "after_defeat",
+   "trigger": "lost",
+   "weight": 3,
+   "cooldown_days": 5,
+   "title": "After the rout",
+   "text": "The survivors drift back to the fire one by one, looking at you.",
+   "choices": [
+    {
+     "text": "Speak to them",
+     "roll": {
+      "skill": "leadership",
+      "attr": "charisma",
+      "dc": 11
+     },
+     "success": {
+      "text": "They are beaten, not broken.",
+      "effects": {
+       "morale": 8
+      }
+     },
+     "failure": {
+      "text": "Your words ring hollow.",
+      "effects": {
+       "morale": -4
+      }
+     }
+    },
+    {
+     "text": "Open a cask",
+     "needs": {
+      "gold_at_least": 20
+     },
+     "outcome": {
+      "text": "Drink dulls the shame.",
+      "effects": {
+       "gold": -20,
+       "morale": 5
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

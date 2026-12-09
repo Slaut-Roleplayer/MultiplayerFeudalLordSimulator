@@ -18,7 +18,7 @@ static func rules() -> Dictionary:
 
 ## Mouths to feed: every man, wounded or not, the heroes and the prisoners.
 static func mouths(g: Group) -> int:
-	return g.troop_count() + g.heroes.size() + g.prisoner_count()
+	return g.troop_count() + g.heroes.size() + g.prisoner_count() + g.slaves
 
 
 static func is_food(db: EconomyDB, gi: int) -> bool:
@@ -54,6 +54,15 @@ static func speed_factor(g: Group) -> float:
 	if g.slow_days > 0:
 		f *= 0.8
 	return f
+
+
+## The pay level nearest a rate: {rate, name, morale}.
+static func pay_level(rate: float) -> Dictionary:
+	var best: Dictionary = rules()["pay"]["levels"][0]
+	for l in rules()["pay"]["levels"]:
+		if absf(float(l["rate"]) - rate) < absf(float(best["rate"]) - rate):
+			best = l
+	return best
 
 
 ## A battle remembered: won or lost.
@@ -107,8 +116,12 @@ static func day(g: Group, db: EconomyDB, units: UnitDB, rng: RandomNumberGenerat
 	var over := g.troop_count() + g.heroes.size() - g.size_limit()
 	if over > 0:
 		why["too many men"] = float(m["over_limit_per_man"]) * over
-	if g.prisoner_count() > 0:
-		why["captives"] = float(m["prisoners_share"]) * g.prisoner_count() / maxf(1.0, g.fit_count())
+	var pay := pay_level(g.pay_rate)
+	if float(pay["morale"]) != 0.0:
+		why[pay["name"]] = float(pay["morale"])
+	if g.slaves > 0:
+		var sl: Dictionary = r["slaves"]
+		why["slaves"] = minf(float(sl["max"]), float(sl["per_slave_share"]) * g.slaves / maxf(1.0, g.fit_count()))
 	if absf(g.morale_memory) >= 0.5:
 		why["recent battles"] = g.morale_memory
 	g.morale_memory *= float(m["battle_memory_days"])

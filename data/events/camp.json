@@ -1,0 +1,297 @@
+{
+ "_doc": "Events in camp: pay, morale, prisoners, slaves.",
+ "events": [
+  {
+   "id": "back_pay",
+   "trigger": "day",
+   "weight": 4,
+   "cooldown_days": 12,
+   "if": {
+    "pay_below": 1.0,
+    "men_at_least": 4
+   },
+   "title": "The men want their pay",
+   "text": "A grizzled veteran speaks for the rest: they signed on for full pay, and they mean to have it.",
+   "choices": [
+    {
+     "text": "Pay them a bonus now: 4 silver a man",
+     "cost": {
+      "gold_per_man": 4
+     },
+     "outcome": {
+      "text": "That quiets them.",
+      "effects": {
+       "morale": 10
+      }
+     }
+    },
+    {
+     "text": "Promise full pay within a week",
+     "outcome": {
+      "text": "They will hold you to it.",
+      "flag": "promised_pay",
+      "next": "promise_due",
+      "next_in_days": 7
+     }
+    },
+    {
+     "text": "Stare him down",
+     "roll": {
+      "skill": "leadership",
+      "attr": "charisma",
+      "dc": 12
+     },
+     "success": {
+      "text": "He backs off, and the rest with him.",
+      "effects": {
+       "morale": 2
+      }
+     },
+     "failure": {
+      "text": "That night some of them leave.",
+      "effects": {
+       "lose_men": [
+        1,
+        4
+       ],
+       "morale": -5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "promise_due",
+   "trigger": "chain",
+   "if": {
+    "flag": "promised_pay"
+   },
+   "title": "A promise kept?",
+   "text": "A week has passed. The men are waiting to see what your word is worth.",
+   "choices": [
+    {
+     "text": "Pay what you promised: 6 silver a man",
+     "cost": {
+      "gold_per_man": 6
+     },
+     "outcome": {
+      "text": "Your word is good.",
+      "effects": {
+       "morale": 8
+      },
+      "unflag": "promised_pay"
+     }
+    },
+    {
+     "text": "Not yet",
+     "outcome": {
+      "text": "They will remember.",
+      "effects": {
+       "morale": -15
+      },
+      "unflag": "promised_pay"
+     }
+    }
+   ]
+  },
+  {
+   "id": "prisoner_talks",
+   "trigger": "day",
+   "weight": 2,
+   "cooldown_days": 15,
+   "if": {
+    "prisoners_at_least": 3
+   },
+   "title": "A prisoner wants to talk",
+   "text": "One of the prisoners says his family would pay to have him back.",
+   "choices": [
+    {
+     "text": "Hear him out",
+     "roll": {
+      "skill": "persuasion",
+      "attr": "charisma",
+      "dc": 11
+     },
+     "success": {
+      "text": "A rider comes back four days later with a purse. You let him go.",
+      "effects": {
+       "gold": [
+        60,
+        140
+       ],
+       "prisoners": -1
+      }
+     },
+     "failure": {
+      "text": "He was lying, of course.",
+      "effects": {
+       "morale": -1
+      }
+     }
+    },
+    {
+     "text": "Tell him to be quiet",
+     "outcome": {
+      "text": "He is quiet."
+     }
+    }
+   ]
+  },
+  {
+   "id": "prisoner_plot",
+   "trigger": "day",
+   "weight": 3,
+   "cooldown_days": 15,
+   "if": {
+    "prisoners_per_man_at_least": 0.4
+   },
+   "title": "Whispers among the prisoners",
+   "text": "A guard has overheard the prisoners talking low at night. They are planning something.",
+   "choices": [
+    {
+     "text": "Hang the ringleader",
+     "outcome": {
+      "text": "The rest are quiet after that.",
+      "effects": {
+       "prisoners": -1,
+       "morale": 1
+      }
+     }
+    },
+    {
+     "text": "Double the guard",
+     "outcome": {
+      "text": "Your men lose sleep over it.",
+      "effects": {
+       "morale": -3
+      }
+     }
+    },
+    {
+     "text": "Let them talk",
+     "outcome": {
+      "text": "Nothing comes of it, for now.",
+      "next": "prisoner_break",
+      "next_in_days": 3
+     }
+    }
+   ]
+  },
+  {
+   "id": "prisoner_break",
+   "trigger": "chain",
+   "if": {
+    "prisoners_at_least": 1
+   },
+   "title": "The prisoners break out",
+   "text": "In the dark before dawn the prisoners rush the guards.",
+   "choices": [
+    {
+     "text": "Rally the guard",
+     "roll": {
+      "skill": "leadership",
+      "attr": "charisma",
+      "dc": 12
+     },
+     "success": {
+      "text": "They are beaten back into their ropes.",
+      "effects": {
+       "wound": [
+        1,
+        2
+       ]
+      }
+     },
+     "failure": {
+      "text": "Most of them get away into the night.",
+      "effects": {
+       "prisoners": -99,
+       "wound": [
+        1,
+        3
+       ],
+       "morale": -5
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "herb_woman",
+   "trigger": "day",
+   "weight": 2,
+   "cooldown_days": 25,
+   "if": {
+    "slaves_at_least": 1,
+    "wounded_at_least": 2
+   },
+   "title": "A healer among the women",
+   "text": "One of the slave women knows herbs, and asks to see to your wounded.",
+   "choices": [
+    {
+     "text": "Let her",
+     "outcome": {
+      "text": "Within days the wounded are on their feet.",
+      "effects": {
+       "heal": [
+        2,
+        5
+       ]
+      }
+     }
+    },
+    {
+     "text": "Keep her away from the men",
+     "outcome": {
+      "text": "As you wish."
+     }
+    }
+   ]
+  },
+  {
+   "id": "drinking_contest",
+   "trigger": "day",
+   "weight": 2,
+   "cooldown_days": 20,
+   "if": {
+    "morale_above": 55,
+    "men_at_least": 6
+   },
+   "title": "A drinking contest",
+   "text": "Your men have challenged each other to a drinking contest, and want you to judge.",
+   "choices": [
+    {
+     "text": "Join in",
+     "outcome": {
+      "text": "A night to remember, and a slow morning.",
+      "effects": {
+       "morale": 6,
+       "slow_days": 1,
+       "food": {
+        "beer": -4
+       }
+      }
+     }
+    },
+    {
+     "text": "Allow it, but keep the watch sober",
+     "outcome": {
+      "text": "Good cheer and a guarded camp.",
+      "effects": {
+       "morale": 3
+      }
+     }
+    },
+    {
+     "text": "Forbid it",
+     "outcome": {
+      "text": "Long faces.",
+      "effects": {
+       "morale": -3
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -145,8 +145,8 @@ func calibrate() -> void:
 		m.recompute()
 		for g in db.count():
 			m.stock[g] = m.desired[g] * 0.8 + m.produce[g] * 6.0
-			if db.goods[g]["cat"] == "labour":
-				m.stock[g] = 0.0 # only what is sold there from prisoners
+			if db.goods[g]["cat"] == "labour" and m.produce[g] <= 0.0:
+				m.stock[g] = 0.0 # only what is sold there
 		m.gold = m.income * 10.0
 
 
@@ -349,7 +349,7 @@ func _captives(loser: Group, n: int) -> Dictionary:
 func take_loot(winner: Group, loser: Group, take: Dictionary) -> Dictionary:
 	var got := {"items": {}, "silver": 0.0, "cargo": {}, "prisoners": {}}
 	# prisoners first: their equipment stays behind in the beaten side's inventory
-	var cells := winner.prisoner_limit() - winner.prisoner_count()
+	var cells := winner.captive_room()
 	for k in take.get("prisoners", {}):
 		var n := mini(mini(int(take["prisoners"][k]), int(loser.wounded.get(k, 0))), cells)
 		if n <= 0:

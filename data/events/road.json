@@ -1,0 +1,666 @@
+{
+ "_doc": "Events on the road. See docs/events.md for the format.",
+ "events": [
+  {
+   "id": "deserters",
+   "trigger": "day",
+   "weight": 3,
+   "cooldown_days": 25,
+   "if": {
+    "in": "wild",
+    "men_at_least": 3
+   },
+   "title": "Men by the roadside",
+   "text": "Your scouts find a dozen ragged men sitting by a cold fire: what is left of some lord's beaten warband.",
+   "choices": [
+    {
+     "text": "Offer them a place in your band",
+     "roll": {
+      "skill": "leadership",
+      "attr": "charisma",
+      "dc": 11
+     },
+     "success": {
+      "text": "They look at each other, then at your men's full bellies, and get up.",
+      "effects": {
+       "recruits": {
+        "template": "militia",
+        "n": [
+         3,
+         6
+        ]
+       },
+       "morale": 2
+      }
+     },
+     "failure": {
+      "text": "They want no more lords. By morning they are gone."
+     }
+    },
+    {
+     "text": "Take what they have",
+     "needs": {
+      "men_at_least": 8
+     },
+     "outcome": {
+      "text": "They don't fight. They don't have much either.",
+      "effects": {
+       "gold": [
+        10,
+        40
+       ],
+       "items": {
+        "polearm/spear/1/0": [
+         1,
+         3
+        ]
+       },
+       "morale": -2
+      },
+      "flag": "harsh"
+     }
+    },
+    {
+     "text": "Leave them be",
+     "outcome": {
+      "text": "You ride on."
+     }
+    }
+   ]
+  },
+  {
+   "id": "slaver",
+   "trigger": "day",
+   "weight": 2,
+   "cooldown_days": 30,
+   "if": {
+    "in": "wild"
+   },
+   "title": "A slaver's string",
+   "text": "A slaver driving a string of women toward the markets offers you some of them, cheap, to lighten his load.",
+   "choices": [
+    {
+     "text": "Buy two",
+     "cost": {
+      "gold": 160
+     },
+     "needs": {
+      "captive_room_at_least": 2
+     },
+     "outcome": {
+      "text": "He counts the silver twice.",
+      "effects": {
+       "slaves": 2
+      }
+     }
+    },
+    {
+     "text": "Haggle him down",
+     "needs": {
+      "captive_room_at_least": 2,
+      "gold_at_least": 100
+     },
+     "roll": {
+      "skill": "trade",
+      "attr": "charisma",
+      "dc": 12
+     },
+     "success": {
+      "text": "He grumbles but takes a hundred for two.",
+      "effects": {
+       "gold": -100,
+       "slaves": 2
+      }
+     },
+     "failure": {
+      "text": "He takes offence and drives on.",
+      "next": "slaver_grudge",
+      "next_in_days": 6
+     }
+    },
+    {
+     "text": "Cut their ropes and send him off",
+     "needs": {
+      "men_at_least": 6
+     },
+     "outcome": {
+      "text": "The women scatter into the hills. Some of your men think you mad.",
+      "effects": {
+       "renown": 3,
+       "morale": -3
+      },
+      "flag": "freed_slaves"
+     }
+    },
+    {
+     "text": "Pass by",
+     "outcome": {
+      "text": "The string shuffles on."
+     }
+    }
+   ]
+  },
+  {
+   "id": "slaver_grudge",
+   "trigger": "chain",
+   "title": "The slaver's friends",
+   "text": "Riders on the road behind you: the slaver you sent packing, with hired blades.",
+   "choices": [
+    {
+     "text": "Turn and fight",
+     "outcome": {
+      "text": "They spread out to meet you.",
+      "fight": {
+       "name": "Slaver's hirelings",
+       "template": "caravan_guard",
+       "n": [
+        5,
+        9
+       ],
+       "gold": [
+        40,
+        120
+       ],
+       "on_win": "slaver_beaten"
+      }
+     }
+    },
+    {
+     "text": "Pay him off",
+     "cost": {
+      "gold": 80
+     },
+     "outcome": {
+      "text": "Silver settles it."
+     }
+    },
+    {
+     "text": "Outpace them",
+     "roll": {
+      "skill": "wayfinding",
+      "attr": "intelligence",
+      "dc": 12
+     },
+     "success": {
+      "text": "You lose them in the hills."
+     },
+     "failure": {
+      "text": "They catch you at a ford.",
+      "fight": {
+       "name": "Slaver's hirelings",
+       "template": "caravan_guard",
+       "n": [
+        5,
+        9
+       ],
+       "gold": [
+        40,
+        120
+       ],
+       "on_win": "slaver_beaten"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "slaver_beaten",
+   "trigger": "chain",
+   "title": "The slaver's string",
+   "text": "Among the slaver's baggage are the women he still had in ropes.",
+   "choices": [
+    {
+     "text": "Keep them",
+     "needs": {
+      "captive_room_at_least": 1
+     },
+     "outcome": {
+      "text": "They follow your carts.",
+      "effects": {
+       "slaves": [
+        2,
+        4
+       ]
+      }
+     }
+    },
+    {
+     "text": "Let them go",
+     "outcome": {
+      "text": "They go.",
+      "effects": {
+       "renown": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "tracks",
+   "trigger": "day",
+   "weight": 3,
+   "cooldown_days": 15,
+   "if": {
+    "in": "wild",
+    "men_at_least": 5
+   },
+   "title": "Fresh tracks",
+   "text": "Hoofprints and boot marks cross the road: a band of a dozen or so, heading into the woods, a day old at most.",
+   "choices": [
+    {
+     "text": "Follow them",
+     "roll": {
+      "skill": "tracking",
+      "attr": "intelligence",
+      "dc": 11
+     },
+     "success": {
+      "text": "The trail leads to a hollow with smoke rising from it.",
+      "next": "bandit_camp"
+     },
+     "failure": {
+      "text": "You lose the trail at a stream, and half a day with it.",
+      "effects": {
+       "slow_days": 1
+      }
+     }
+    },
+    {
+     "text": "Keep to the road",
+     "outcome": {
+      "text": "Not your business."
+     }
+    }
+   ]
+  },
+  {
+   "id": "bandit_camp",
+   "trigger": "chain",
+   "title": "A camp in the hollow",
+   "text": "Outlaws, by the look of them: lean-tos, a stolen ox on a spit, a few sentries half asleep.",
+   "choices": [
+    {
+     "text": "Creep up and strike at dusk",
+     "roll": {
+      "skill": "tactics",
+      "attr": "intelligence",
+      "dc": 12
+     },
+     "success": {
+      "text": "You are among them before they reach their spears.",
+      "fight": {
+       "name": "Outlaws",
+       "template": "militia",
+       "n": [
+        4,
+        8
+       ],
+       "gold": [
+        60,
+        160
+       ],
+       "on_win": "bandit_hoard"
+      }
+     },
+     "failure": {
+      "text": "A sentry sees you coming and shouts.",
+      "fight": {
+       "name": "Outlaws",
+       "template": "militia",
+       "n": [
+        9,
+        14
+       ],
+       "gold": [
+        60,
+        160
+       ],
+       "on_win": "bandit_hoard"
+      }
+     }
+    },
+    {
+     "text": "Attack at once",
+     "outcome": {
+      "text": "You go straight in.",
+      "fight": {
+       "name": "Outlaws",
+       "template": "militia",
+       "n": [
+        8,
+        13
+       ],
+       "gold": [
+        60,
+        160
+       ],
+       "on_win": "bandit_hoard"
+      }
+     }
+    },
+    {
+     "text": "Leave them",
+     "outcome": {
+      "text": "You back away quietly."
+     }
+    }
+   ]
+  },
+  {
+   "id": "bandit_hoard",
+   "trigger": "chain",
+   "title": "The outlaws' hoard",
+   "text": "Under a flat stone: a sack of coin, rings, a few good blades. Your men crowd round.",
+   "choices": [
+    {
+     "text": "Share it out among the men",
+     "outcome": {
+      "text": "Cheers all round.",
+      "effects": {
+       "gold": [
+        40,
+        90
+       ],
+       "morale": 10
+      }
+     }
+    },
+    {
+     "text": "Keep it for the war chest",
+     "outcome": {
+      "text": "Some muttering.",
+      "effects": {
+       "gold": [
+        100,
+        200
+       ],
+       "morale": -4
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "fever",
+   "trigger": "day",
+   "weight": 3,
+   "cooldown_days": 20,
+   "if": {
+    "wounded_at_least": 3
+   },
+   "title": "Fever in the camp",
+   "text": "Some of the wounded are burning up, and the men sleeping next to them are coughing.",
+   "choices": [
+    {
+     "text": "Keep the sick apart and tend them",
+     "roll": {
+      "skill": "wound_care",
+      "attr": "intelligence",
+      "dc": 11
+     },
+     "success": {
+      "text": "The fever breaks.",
+      "effects": {
+       "heal": [
+        1,
+        3
+       ]
+      }
+     },
+     "failure": {
+      "text": "Some don't wake up.",
+      "effects": {
+       "lose_men": [
+        1,
+        3
+       ],
+       "morale": -4
+      }
+     }
+    },
+    {
+     "text": "March on and hope",
+     "outcome": {
+      "text": "It spreads.",
+      "effects": {
+       "wound": [
+        2,
+        4
+       ],
+       "morale": -2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "wild_horses",
+   "trigger": "day",
+   "weight": 1,
+   "cooldown_days": 40,
+   "if": {
+    "in": "wild"
+   },
+   "title": "Wild horses",
+   "text": "A small herd grazes in a meadow below the road.",
+   "choices": [
+    {
+     "text": "Try to catch some",
+     "roll": {
+      "skill": "riding",
+      "attr": "agility",
+      "dc": 12
+     },
+     "success": {
+      "text": "You bring two of them in on ropes.",
+      "effects": {
+       "items": {
+        "horse/1": 2
+       }
+      }
+     },
+     "failure": {
+      "text": "One of your men is kicked badly.",
+      "effects": {
+       "wound": 1
+      }
+     }
+    },
+    {
+     "text": "Watch them and ride on",
+     "outcome": {
+      "text": "Fine animals.",
+      "effects": {
+       "morale": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "stuck_cart",
+   "trigger": "day",
+   "weight": 2,
+   "cooldown_days": 20,
+   "if": {
+    "in": "wild"
+   },
+   "title": "A merchant in trouble",
+   "text": "A merchant's cart is stuck to the axles in mud. He waves you down.",
+   "choices": [
+    {
+     "text": "Help him out",
+     "outcome": {
+      "text": "He pays for the help, and tells everyone he meets.",
+      "effects": {
+       "gold": [
+        10,
+        30
+       ],
+       "renown": 1,
+       "morale": 1
+      }
+     }
+    },
+    {
+     "text": "Help yourselves to his goods",
+     "needs": {
+      "men_at_least": 4
+     },
+     "outcome": {
+      "text": "He can only watch.",
+      "effects": {
+       "gold": [
+        50,
+        120
+       ],
+       "food": {
+        "wine": [
+         2,
+         5
+        ]
+       },
+       "renown": -3
+      },
+      "flag": "robbed_merchant",
+      "next": "robbed_asking",
+      "next_in_days": 5
+     }
+    },
+    {
+     "text": "Ride past",
+     "outcome": {
+      "text": "His curses follow you."
+     }
+    }
+   ]
+  },
+  {
+   "id": "robbed_asking",
+   "trigger": "chain",
+   "if": {
+    "flag": "robbed_merchant"
+   },
+   "title": "Questions on the road",
+   "text": "A lord's riders stop you: a merchant was robbed on this road, and they are asking every band they meet.",
+   "choices": [
+    {
+     "text": "Talk your way out",
+     "roll": {
+      "skill": "persuasion",
+      "attr": "charisma",
+      "dc": 13
+     },
+     "success": {
+      "text": "They ride on.",
+      "unflag": "robbed_merchant"
+     },
+     "failure": {
+      "text": "They don't believe a word.",
+      "fight": {
+       "name": "A lord's riders",
+       "template": "garrison",
+       "n": [
+        5,
+        9
+       ],
+       "on_win": "riders_beaten"
+      },
+      "unflag": "robbed_merchant"
+     }
+    },
+    {
+     "text": "Pay them to look the other way",
+     "cost": {
+      "gold": 120
+     },
+     "outcome": {
+      "text": "They count it and ride on.",
+      "unflag": "robbed_merchant"
+     }
+    },
+    {
+     "text": "Fight",
+     "outcome": {
+      "text": "Steel it is.",
+      "fight": {
+       "name": "A lord's riders",
+       "template": "garrison",
+       "n": [
+        5,
+        9
+       ],
+       "on_win": "riders_beaten"
+      },
+      "unflag": "robbed_merchant"
+     }
+    }
+   ]
+  },
+  {
+   "id": "riders_beaten",
+   "trigger": "chain",
+   "title": "Word will spread",
+   "text": "You have killed a lord's men. Someone will hear of it.",
+   "choices": [
+    {
+     "text": "So be it",
+     "outcome": {
+      "text": "Your men look at you differently now.",
+      "effects": {
+       "renown": 4,
+       "morale": 3
+      },
+      "flag": "outlaw"
+     }
+    }
+   ]
+  },
+  {
+   "id": "game",
+   "trigger": "day",
+   "weight": 3,
+   "cooldown_days": 10,
+   "if": {
+    "in": "wild",
+    "food_days_below": 5
+   },
+   "title": "Game in the woods",
+   "text": "Your outriders have seen deer at the edge of the forest.",
+   "choices": [
+    {
+     "text": "Hunt",
+     "roll": {
+      "skill": "tracking",
+      "attr": "intelligence",
+      "dc": 10
+     },
+     "success": {
+      "text": "Venison tonight.",
+      "effects": {
+       "food": {
+        "livestock": [
+         3,
+         6
+        ]
+       },
+       "morale": 3
+      }
+     },
+     "failure": {
+      "text": "The deer are gone; you have lost the afternoon.",
+      "effects": {
+       "slow_days": 1
+      }
+     }
+    },
+    {
+     "text": "No time",
+     "outcome": {
+      "text": "You press on."
+     }
+    }
+   ]
+  }
+ ]
+}

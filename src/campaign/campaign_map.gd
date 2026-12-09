@@ -9,6 +9,7 @@ extends Node2D
 ##   --xp=N (give the player experience)  --sheet (open the character sheet)  --party (the party screen)  --spares (put some spare gear in the player's inventory)
 ##   --meet (meet the nearest caravan)  --fight (and attack it)  --market=SETTLEMENT_ID
 ##   --strong=N (add N warriors before fighting)  --rounds=N (play N steps of the battle)
+##   --event=ID (open an event)
 
 ## Game hours per real second: Normal about 96 s a day, Fast about 53 s, Fastest about 34 s.
 const SPEEDS := [0.0, 0.25, 0.45, 0.7]
@@ -108,6 +109,8 @@ func _ready() -> void:
 	var start_rng := RandomNumberGenerator.new()
 	start_rng.seed = 42
 	sim.units.raise_into(player_group, start_rng, START_FACTION, "peasants", 6)
+	events = CampaignEvents.new()
+	events.setup(sim, player_group, player, sim.rng)
 	party = PartyToken.new()
 	party.world = world
 	party.arms = CoatOfArms.from_code(PLAYER_ARMS)
@@ -256,6 +259,8 @@ func _on_arrived(target: Dictionary) -> void:
 		here = target
 		market_button.disabled = false
 		layer.set_selected(target)
+		_update_context()
+		_offer_event(events.draw("arrive", ARRIVE_EVENT_CHANCE))
 		_show_info(target)
 	_set_speed(0)
 
@@ -379,7 +384,9 @@ func _build_hud() -> void:
 	encounter.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	encounter.grow_vertical = Control.GROW_DIRECTION_BOTH
 	encounter.attack.connect(_attack)
-	encounter.leave.connect(func() -> void: encounter.visible = false)
+	encounter.leave.connect(func() -> void:
+		encounter.visible = false
+		_show_pending_event())
 	encounter.spoils.connect(func(other: Group, loot: Dictionary) -> void:
 		encounter.visible = false
 		loot_panel.open(sim, player_group, other, loot))
@@ -388,8 +395,13 @@ func _build_hud() -> void:
 	battle_screen = BattleScreen.new()
 	battle_screen.finished.connect(_battle_over)
 	hud.add_child(battle_screen)
+	event_panel = EventPanel.new()
+	event_panel.changed.connect(_on_player_changed)
+	event_panel.fight.connect(_event_battle)
+	hud.add_child(event_panel)
 	loot_panel = LootPanel.new()
 	loot_panel.changed.connect(_on_player_changed)
+	loot_panel.closed.connect(_show_pending_event)
 	hud.add_child(loot_panel)
 	market_panel = MarketPanel.new()
 	market_panel.changed.connect(_on_player_changed)
@@ -620,6 +632,16 @@ var _foe: Group
 func _battle_over(rep: Dictionary) -> void:
 	sim.finish_battle(player_group, _foe, rep, true)
 	encounter.report(rep, player_group, _foe)
+	_update_context()
+	var next := {}
+	if not _event_fight.is_empty():
+		var key := "on_win" if rep["winner"] == 0 else ("on_loss" if rep["winner"] == 1 else "")
+		if key != "" and _event_fight.has(key):
+			next = events.by_id(_event_fight[key])
+		_event_fight = {}
+	if next.is_empty():
+		next = events.draw("won" if rep["winner"] == 0 else "lost", 0.5) if rep["winner"] >= 0 else {}
+	_pending_event = next
 	group_layer.queue_redraw()
 	_on_player_changed()
 	if party_panel.visible:
@@ -642,9 +664,53 @@ func _player_day() -> void:
 	_on_player_changed()
 	if party_panel.visible:
 		party_panel.refresh()
+	_update_context()
+	_offer_event(events.draw("day", DAY_EVENT_CHANCE))
+
+
+const DAY_EVENT_CHANCE := 0.3 # a night with something happening
+const ARRIVE_EVENT_CHANCE := 0.4
+
+
+## Where the band is, for the events: in a settlement or in the wild, and among which people.
+func _update_context() -> void:
+	var near: Market = null
+	for m in sim.markets:
+		if near == null or m.pos.distance_squared_to(party.position) < near.pos.distance_squared_to(party.position):
+			near = m
+	events.context = {"role": here.get("role", ""), "culture": near.culture if near != null else "torc",
+		"settlement": here.get("name", "")}
+	player_group.pos = party.position
+
+
+func _offer_event(e: Dictionary) -> void:
+	if e.is_empty():
+		return
+	if event_panel.visible or battle_screen.visible or encounter.visible or loot_panel.visible:
+		_pending_event = e
+		return
+	_set_speed(0)
+	event_panel.open(e, events)
+
+
+func _show_pending_event() -> void:
+	if not _pending_event.is_empty():
+		var e := _pending_event
+		_pending_event = {}
+		_offer_event(e)
+
+
+## An event led to a fight: an enemy band raised on the spot, fought on the battle screen.
+func _event_battle(spec: Dictionary) -> void:
+	_event_fight = spec
+	_attack(events.make_enemy(spec))
 
 
 var journal: Array[String] = [] # what happened to the band, latest last
+var events: CampaignEvents
+var event_panel: EventPanel
+var _event_fight := {} # the fight an event started: its on_win / on_loss
+var _pending_event := {}
 
 
 func _date() -> String:
@@ -776,6 +842,9 @@ func _run_cli() -> void:
 		here = world.by_id[int(args["market"])]
 		market_button.disabled = false
 		_open_market()
+	if args.has("event"):
+		_update_context()
+		event_panel.open(events.by_id(args["event"]), events)
 	if args.has("party"):
 		_toggle_party()
 	if args.has("screenshot"):

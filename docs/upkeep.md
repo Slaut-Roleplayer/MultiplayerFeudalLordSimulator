@@ -42,3 +42,28 @@ A new band fed on grain alone sits near 50; one eating five kinds, with wine and
 - **Hunger**: after 2 hungry days, 4% of the fit men fall sick (wounded) each day.
 - **Prisoners rise** (below 40, with at least one prisoner for every two fit men, 25% a
   night): they all escape and 6% of the guards are hurt.
+
+
+## Pay
+
+The party screen sets the band's pay; wages are multiplied by it, and it moves morale
+(`pay` in `data/units/upkeep.json`):
+
+| pay | morale |
+|---|---|
+| no pay | −35 |
+| half pay | −18 |
+| three-quarter pay | −7 |
+| full pay | 0 |
+| a quarter more | +5 |
+| half again | +9 |
+| double pay | +15 |
+
+Guarding prisoners does not affect morale.
+
+## Slaves
+
+Generic slave women: they take captive room (prisoners + slaves ≤ the prisoner limit), eat a
+ration each, and raise morale by 40 × slaves / fit men, at most +15 (`slaves` in
+`upkeep.json`). Bought and sold in town slave markets (see trade.md). Named slave companions
+are for later.

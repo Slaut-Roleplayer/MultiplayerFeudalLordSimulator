@@ -1,0 +1,184 @@
+{
+ "_doc": "Events on arriving in settlements.",
+ "events": [
+  {
+   "id": "volunteers",
+   "trigger": "arrive",
+   "weight": 3,
+   "cooldown_days": 15,
+   "if": {
+    "in": "village",
+    "morale_above": 45
+   },
+   "title": "Young men at the gate",
+   "text": "A few of the village's young men have heard of your band and want to join.",
+   "choices": [
+    {
+     "text": "Take them on",
+     "outcome": {
+      "text": "They say their goodbyes.",
+      "effects": {
+       "recruits": {
+        "template": "peasants",
+        "n": [
+         2,
+         5
+        ]
+       }
+      }
+     }
+    },
+    {
+     "text": "Send them home",
+     "outcome": {
+      "text": "Their mothers thank you."
+     }
+    }
+   ]
+  },
+  {
+   "id": "feud",
+   "trigger": "arrive",
+   "weight": 2,
+   "cooldown_days": 30,
+   "if": {
+    "in": "village"
+   },
+   "title": "A village feud",
+   "text": "Two families are at each other's throats over a field, and the headman asks you to judge.",
+   "choices": [
+    {
+     "text": "Hear both sides and judge fairly",
+     "roll": {
+      "skill": "persuasion",
+      "attr": "charisma",
+      "dc": 11
+     },
+     "success": {
+      "text": "Both families accept your word. The village sends food to your camp.",
+      "effects": {
+       "food": {
+        "grain": [
+         4,
+         8
+        ],
+        "livestock": [
+         1,
+         3
+        ]
+       },
+       "renown": 2
+      }
+     },
+     "failure": {
+      "text": "Neither side is happy, and both blame you.",
+      "effects": {
+       "renown": -1
+      }
+     }
+    },
+    {
+     "text": "Side with the richer family",
+     "outcome": {
+      "text": "They show their gratitude in silver.",
+      "effects": {
+       "gold": [
+        30,
+        60
+       ],
+       "renown": -1
+      }
+     }
+    },
+    {
+     "text": "Stay out of it",
+     "outcome": {
+      "text": "Not your quarrel."
+     }
+    }
+   ]
+  },
+  {
+   "id": "brawl_in_town",
+   "trigger": "arrive",
+   "weight": 2,
+   "cooldown_days": 20,
+   "if": {
+    "in": "town",
+    "morale_below": 60,
+    "men_at_least": 5
+   },
+   "title": "A brawl in the tavern",
+   "text": "Your men have smashed up a tavern, and the town watch is at your camp.",
+   "choices": [
+    {
+     "text": "Pay for the damage",
+     "cost": {
+      "gold": 40
+     },
+     "outcome": {
+      "text": "The watch leaves satisfied."
+     }
+    },
+    {
+     "text": "Stand by your men",
+     "outcome": {
+      "text": "Your men cheer you; the town won't forget.",
+      "effects": {
+       "morale": 5,
+       "renown": -2
+      }
+     }
+    },
+    {
+     "text": "Hand over the worst of them",
+     "outcome": {
+      "text": "Two men are flogged in the square.",
+      "effects": {
+       "wound": 2,
+       "morale": -6
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "slave_auction",
+   "trigger": "arrive",
+   "weight": 2,
+   "cooldown_days": 20,
+   "if": {
+    "in": "town",
+    "captive_room_at_least": 1
+   },
+   "title": "An auction in the square",
+   "text": "Slaves are being auctioned in the square. The bidding is slow today.",
+   "choices": [
+    {
+     "text": "Bid for one",
+     "roll": {
+      "skill": "trade",
+      "attr": "charisma",
+      "dc": 10
+     },
+     "success": {
+      "text": "Yours, for a fair price.",
+      "effects": {
+       "gold": -70,
+       "slaves": 1
+      }
+     },
+     "failure": {
+      "text": "A local outbids you."
+     }
+    },
+    {
+     "text": "Watch and move on",
+     "outcome": {
+      "text": "You move on."
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -53,3 +53,10 @@ ancient designs, with the metal recoloured by material (copper and bronze leaf-b
 and steel gladii); the armour is drawn in the same flat style by the build script (hide coat,
 quilted linen, leather, studded and scaled leather; rawhide lamellar, copper scale, bronze
 muscle cuirass, iron mail, steel lamellar); the horse is "pixel horse" by alizard (CC0).
+
+
+## Slave market
+
+Slave women are a good (`slave_women`, labour, base price 110): towns breed a small supply and
+towns and castles buy them. The market screen's "Slave market" buys or sells one at a time at
+the market price, within your captive room.

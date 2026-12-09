@@ -83,6 +83,22 @@ func refresh() -> void:
 		else:
 			_body.add_child(label("Nobody here buys slaves.", MUTED, 14))
 
+	# slaves for the band
+	if mer.slaves_for_sale() > 0 or (me.slaves > 0 and mer.buys_women()):
+		_body.add_child(label("Slave market", TEXT, 18))
+		var sh := HBoxContainer.new()
+		sh.add_child(label("%d slave women for sale at about %d each. You hold %d; room for %d more captives.   " % [
+			mer.slaves_for_sale(), mer.women_price(), me.slaves, me.captive_room()], TEXT, 14))
+		sh.add_child(button("Buy 1", func() -> void:
+			mer.buy_slave(me)
+			changed.emit()
+			refresh(), mer.slaves_for_sale() > 0 and me.captive_room() > 0 and me.gold >= mer.women_price()))
+		sh.add_child(button("Sell 1", func() -> void:
+			mer.sell_slave(me)
+			changed.emit()
+			refresh(), me.slaves > 0 and mer.buys_women()))
+		_body.add_child(sh)
+
 	# goods
 	_body.add_child(label("Goods", TEXT, 18))
 	var grid := GridContainer.new()

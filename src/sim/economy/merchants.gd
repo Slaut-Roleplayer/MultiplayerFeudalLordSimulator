@@ -180,11 +180,51 @@ func buy_item(g: Group, id: String) -> bool:
 ## Horses are not sold as goods to players: the horse dealer sells them one by one, out of the
 ## same herd the caravans trade.
 func sells_good(gi: int) -> bool:
-	return market.stock[gi] >= 1.0 and gi != _horses() and gi != _slaves()
+	return market.stock[gi] >= 1.0 and gi != _horses() and market.db.goods[gi]["cat"] != "labour"
 
 
 func buys_good(gi: int) -> bool:
-	return market.desired[gi] > 0.0 and gi != _horses() and gi != _slaves()
+	return market.desired[gi] > 0.0 and gi != _horses() and market.db.goods[gi]["cat"] != "labour"
+
+
+func _women() -> int:
+	return market.db.index["slave_women"]
+
+
+## Slave women for sale here (generic slaves for a band).
+func slaves_for_sale() -> int:
+	return int(market.stock[_women()])
+
+
+func buys_women() -> bool:
+	return market.desired[_women()] > 0.0
+
+
+func women_price() -> float:
+	return roundf(market.price(_women()))
+
+
+## The group buys one generic slave, if it has the silver and the room.
+func buy_slave(g: Group) -> bool:
+	if slaves_for_sale() < 1 or g.captive_room() < 1:
+		return false
+	var r := market.sell_to_trader(_women(), 1.0, INF, g.gold)
+	if r[0] < 1.0:
+		return false
+	g.gold -= r[1]
+	g.slaves += 1
+	return true
+
+
+func sell_slave(g: Group) -> bool:
+	if g.slaves < 1 or not buys_women():
+		return false
+	var r := market.buy_from_trader(_women(), 1.0, 0.0)
+	if r[0] < 1.0:
+		return false
+	g.gold += r[1]
+	g.slaves -= 1
+	return true
 
 
 func _slaves() -> int:

@@ -104,9 +104,11 @@ func _setup_consumption() -> void:
 		if role == "village" and db.goods[g]["cat"] == "drink":
 			n = 0.0
 		consume[g] = n * extra * pop_k
-		# Labour (slaves): taken in by role, from prisoners sold there.
+		# Labour (slaves): taken in, and in some places brought to market, by role.
 		if db.goods[g].has("demand_per_1000"):
 			consume[g] = float(db.goods[g]["demand_per_1000"].get(role, 0.0)) * pop_k
+		if db.goods[g].has("supply_per_1000"):
+			produce[g] = float(db.goods[g]["supply_per_1000"].get(role, 0.0)) * pop_k
 		# Towns buy a little of every luxury, even foreign ones; villages don't.
 		if role == "town" and db.is_luxury[g] == 1 and needs[g] == 0.0:
 			consume[g] = db.exotic_luxury * pop_k

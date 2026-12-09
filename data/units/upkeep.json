@@ -20,8 +20,6 @@
   "hungry": -35,
   "unpaid": -20,
   "over_limit_per_man": -1.5,
-  "prisoners_share": -10,
-  "_doc_prisoners": "Times prisoners / fit men: guarding many captives wears on the men.",
   "battle_won": 12,
   "battle_lost": -18,
   "battle_memory_days": 0.85,
@@ -84,5 +82,50 @@
     "morale": -6
    }
   ]
+ },
+ "pay": {
+  "_doc": "Pay levels the player can set: wages are multiplied by the level, morale moves by its points.",
+  "levels": [
+   {
+    "rate": 0.0,
+    "name": "no pay",
+    "morale": -35
+   },
+   {
+    "rate": 0.5,
+    "name": "half pay",
+    "morale": -18
+   },
+   {
+    "rate": 0.75,
+    "name": "three-quarter pay",
+    "morale": -7
+   },
+   {
+    "rate": 1.0,
+    "name": "full pay",
+    "morale": 0
+   },
+   {
+    "rate": 1.25,
+    "name": "a quarter more",
+    "morale": 5
+   },
+   {
+    "rate": 1.5,
+    "name": "half again",
+    "morale": 9
+   },
+   {
+    "rate": 2.0,
+    "name": "double pay",
+    "morale": 15
+   }
+  ]
+ },
+ "slaves": {
+  "_doc": "Generic slaves held by the band (women): they share the prisoners' space, eat, and lift the men's morale by per_slave_share \u00d7 slaves per fit man, up to max.",
+  "per_slave_share": 40,
+  "max": 15
  }
 }
