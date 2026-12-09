@@ -81,7 +81,7 @@ func _riders(sim: RTSim, side: int, wavering: bool) -> void:
 	# enemy riders free and coming close: meet them
 	if int(their_cav["men"]) > 0 and int(their_cav["engaged"]) < int(their_cav["men"]) / 2:
 		var tc: Vector2 = their_cav["centre"]
-		if tc.distance_to(c) < 220.0 or tc.distance_to(mine) < 200.0 or (int(arch["men"]) > 0 and tc.distance_to(arch["centre"]) < 200.0):
+		if _threatens(sim, side, tc, c, mine, arch):
 			_hammer = "meet"
 			_order(sim, side, "cavalry", "engage", Vector2(RTSim.GROUPS.find("cavalry"), 0))
 			return
@@ -113,3 +113,8 @@ func _riders(sim: RTSim, side: int, wavering: bool) -> void:
 	# otherwise wait on the wing, beside the infantry
 	_hammer = "wait"
 	_order(sim, side, "cavalry", "move", _inside(sim, mine + wing * 240.0 - fwd * 30.0))
+
+
+## Whether enemy riders at `tc` threaten my riders, infantry or archers.
+func _threatens(_sim: RTSim, _side: int, tc: Vector2, c: Vector2, mine: Vector2, arch: Dictionary) -> bool:
+	return tc.distance_to(c) < 220.0 or tc.distance_to(mine) < 200.0 or (int(arch["men"]) > 0 and tc.distance_to(arch["centre"]) < 200.0)

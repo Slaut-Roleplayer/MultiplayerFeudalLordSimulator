@@ -3,7 +3,7 @@
 Before a fight you choose: **Fight it yourself** (this) or **Command from the rear** (the
 round-by-round battle screen, docs/battles.md). Rules in `data/battle/realtime.json`, keys
 in `data/battle/controls.json`; code in `src/battle_rt/` (`RTSim` the battle, `RTView` the
-screen, `RTSoldier` a man).
+screen, `RTSoldier` a man, `RTBattle` the battle's clashes, `ClashPanel` picking the men).
 
 ## On the field
 
@@ -12,8 +12,22 @@ Seen from above. Every man is a circle in his side's colour, with his weapon: a 
 shield; riders are bigger with an inner ring. You are the gold-ringed circle. Fallen men
 leave a mark.
 
-At most 300 men are on the field (each side gets its share by numbers); the rest come in
-waves from their side's edge when its men on the field fall under half its share.
+## Clashes
+
+A battle is fought in clashes. Before each, you pick the men you field, stack by stack (the
+screen starts with each stack by its share; "By share" and "None" reset it). Nobody else
+comes onto the field during a clash: it ends when one side's men have all fallen or run.
+
+At most 300 men are on the field. Each side's share goes by its numbers raised to the power
+0.5 (`field_share_power`), never more than it has: 300 men against 3000 field 72 against
+228; 20 against 3000 field all 20 against 280. The enemy fields his men by the share of
+each stack.
+
+After a clash the beaten side's spirits fall by 10 and the victor's rise by 5 (`between`).
+The enemy fights another clash while his fit men are at least 0.6 of yours in strength;
+otherwise he runs and is pursued, and you win. You choose: fight another clash (picking
+your men again) or withdraw (and be pursued). If you were struck down, you sit out the
+rest of the battle. The report counts every clash's fallen, and the rout.
 
 ## Controls
 
@@ -77,10 +91,11 @@ the latest (`RTCommanders.LATEST`).
 | 6 | 1, with riders held back until the infantry is locked in | lost to 1 (1.5 of 6) |
 | 7 | 1, but the infantry receives the charge in a shield wall | beat 1 (5.5 of 6) |
 | 8 | 7, no battle left hanging (idle archers go in) | beat 7 (4 of 6), lost to 1 (2 of 6) |
-| 9 | 8, archers keep their place until out of arrows, the enemy wavers, or 3 minutes | beat 1 (4 of 6), even with 7 (3 of 6), no draws: **in the game** |
+| 9 | 8, archers keep their place until out of arrows, the enemy wavers, or 3 minutes | beat 1 (4 of 6), even with 7 (3 of 6), no draws |
 | 10 | 4's hammer and anvil redone after tracing 4's losses: 9, but the riders wait on the wing, meet enemy riders that come close, raid archers only with the way clear, go round into the enemy infantry's back once it is locked | beat 4 (5 of 6), lost 6 of 6 to 1 and to 9 |
 | 11 | 10, but the riders first go for the enemy's riders, and flank only once those are beaten | lost to 1 (1 of 6), to 9 (0 of 6), to 4 (2 of 6) |
 | 12 | (after flank and rear blows began to count) 9, but the infantry forms a square when free enemy riders come close, and the riders go for the enemy's riders, above all those fighting my infantry | lost to 1 (3 of 8) and to 9 (2 of 8) |
+| 13 | (after waves were taken out) 10, but its riders meet enemy riders as soon as they head for any of its groups, its horse archers skirmish, its infantry forms a square against free riders | best of the last round (below): **in the game** |
 
 (Results for 1-9 were taken before group centres became the middle man's place; after it,
 1 vs 4 went 5-1 and 1 vs 9 went 2-4.)
@@ -131,6 +146,27 @@ fought twice, 8 battles a pairing:
 version 10's riders were cut down from behind (39 of them by the enemy's riders) as they
 rode past the enemy's riders towards his archers. Flanking still doesn't pay here: the
 versions that send everything in at once (1, 9) still win.
+
+### Without waves
+
+Waves were then taken out (battles are fought in clashes, see Clashes): each side fields
+its men once, so a beaten group stays beaten. With identical armies, 4 seeds (8 battles a
+pairing), the flanking versions came level with the charging ones: of 40 battles each,
+1 won 27, 4 won 27, 10 won 26, 9 won 21, 11 won 10, 12 won 9. Traced, version 10 lost to 1
+where the enemy had many riders: they ran down its horse archers and its infantry while
+its riders waited on the wing. Version 13 answers that (see the table). The best four,
+again on 8 seeds (16 battles a pairing, 48 each):
+
+| | v1 | v4 | v10 | v13 | of 48 |
+|---|---|---|---|---|---|
+| v1 | | 8 | 8 | 6 | 22 |
+| v4 | 8 | | 5 | 9 | 22 |
+| v10 | 8 | 11 | | 7 | 26 |
+| v13 | 10 | 7 | 9 | | 26 |
+
+Version 13 leads the enemy (level with 10, but it beat it 9-7, and beat 1 10-6). The best
+are close: no single plan wins everywhere, which army each wins with is the next thing to
+look at.
 
 ## How many men
 

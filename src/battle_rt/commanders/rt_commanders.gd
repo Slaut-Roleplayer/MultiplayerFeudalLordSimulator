@@ -3,7 +3,7 @@ extends RefCounted
 ## Every version of the enemy commander, kept so they can fight one another
 ## (tests/rt_tournament.gd). The latest one leads the enemy in the game.
 
-const LATEST := 9
+const LATEST := 13
 
 
 static func make(version: int) -> RTCommander:
@@ -32,4 +32,6 @@ static func make(version: int) -> RTCommander:
 			return CommanderV11.new()
 		12:
 			return CommanderV12.new()
+		13:
+			return CommanderV13.new()
 	return CommanderV9.new()

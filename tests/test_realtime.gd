@@ -37,7 +37,13 @@ func _init() -> void:
 	check(s2.report["winner"] == 0, "the riders win")
 	check(int(s2.report["lost"][0]) <= 12, "losing few")
 
-	# waves: a big battle never puts more than the cap on the field
+	# the field: the bigger army fields more, not ten times more; nobody comes in mid-clash
+	var most := int(RTSim.rules()["max_on_field"])
+	var caps := RTSim.field_caps(300, 3000)
+	print("300 against 3000 field %s" % [caps])
+	check(int(caps[0]) + int(caps[1]) <= most and int(caps[1]) > int(caps[0]) and int(caps[1]) < int(caps[0]) * 10, "the bigger army fields more, not in proportion")
+	var c2 := RTSim.field_caps(20, 3000)
+	check(int(c2[0]) == 20 and int(c2[0]) + int(c2[1]) == most, "a small band fields all, the rest of the field goes to the other")
 	var big_a := _band(units, rng, "warband", 400, "Big")
 	var big_b := _band(units, rng, "levy", 900, "Bigger")
 	var s3 := RTSim.new()
@@ -45,19 +51,33 @@ func _init() -> void:
 	big_b.pos = big_a.pos
 	s3.setup(big_a, big_b, units, w, rng, null)
 	s3.hero_ai = true
-	var most := 0
+	var on0 := s3.soldiers.size()
+	var grew := false
 	var t0 := Time.get_ticks_msec()
-	for i in 60 * 30:
+	for i in 90 * 30:
+		var before := s3.soldiers.filter(func(m: RTSoldier) -> bool: return m.active()).size()
 		s3.step(1.0 / 30.0)
-		var on := 0
-		for m in s3.soldiers:
-			if m.active():
-				on += 1
-		most = maxi(most, on)
+		if s3.soldiers.filter(func(m: RTSoldier) -> bool: return m.active()).size() > before:
+			grew = true
 		if s3.state == "done":
 			break
-	print("big battle: %d men at most on the field; %.1f ms a step" % [most, float(Time.get_ticks_msec() - t0) / maxf(1.0, s3.time * 30.0)])
-	check(most <= int(RTSim.rules()["max_on_field"]) + 5, "the cap holds")
+	print("big clash: %d men on the field; %.1f ms a step" % [on0, float(Time.get_ticks_msec() - t0) / maxf(1.0, s3.time * 30.0)])
+	check(on0 <= most and not grew, "the cap holds and nobody comes in mid-clash")
+
+	# a whole battle, clash after clash: it ends, and the numbers add up
+	var ba := _band(units, rng, "warband", 200, "Few")
+	var bb := _band(units, rng, "levy", 900, "Many")
+	ba.pos = Vector2(1000, 1000)
+	bb.pos = ba.pos
+	var a1 := ba.fit_count()
+	var b1 := bb.fit_count()
+	var rb := RTBattle.new()
+	rb.setup(ba, bb, units, w, rng, null)
+	rb.run_out(true, 300.0)
+	var rr := rb.report
+	print("200 against 900: %d clashes, winner %d; lost %s, wounded %s" % [rb.clashes, rr["winner"], rr["lost"], rr["wounded"]])
+	check(rb.state == "done" and rb.clashes >= 1, "the battle ends")
+	check(ba.troop_count() + int(rr["lost"][0]) - int(rr["wounded"][0]) == a1 and bb.troop_count() + int(rr["lost"][1]) - int(rr["wounded"][1]) == b1, "every man fallen in any clash or the rout is counted")
 
 	# orders and formations
 	var s4 := RTSim.new()

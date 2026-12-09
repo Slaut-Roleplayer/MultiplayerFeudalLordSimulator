@@ -7,10 +7,10 @@ extends RefCounted
 ## missile, missile cavalry). Each group follows an order (move, follow, hold, charge), a
 ## formation (line, loose, shield wall, square, wedge) and fire control (fire at will or
 ## hold fire, skirmish). The player's hero moves and strikes as the player says (hero_move,
-## hero_aim, hero_attack); with hero_ai he fights on his own (tests). At most max_on_field
-## men are on the field; the rest come in waves from their side's edge. Each fallen man is
-## taken from his group at once (dead, or wounded); a side whose spirits break runs. The
-## report has the same shape as TacticalBattle's, for WorldSim.finish_battle.
+## hero_aim, hero_attack); with hero_ai he fights on his own (tests). This is one clash of a
+## battle (RTBattle): each side fields the men picked for it, up to its share of
+## max_on_field (field_caps), and nobody else comes. Each fallen man is taken from his group
+## at once (dead, or wounded); a side whose men have all fallen or run loses the clash.
 
 const GROUPS := ["infantry", "cavalry", "missile", "missile_cavalry"]
 const PATH := "res://data/battle/realtime.json"
@@ -25,7 +25,6 @@ var terrain := {}
 var field := Vector2(1800, 1100)
 var soldiers: Array[RTSoldier] = []
 var arrows: Array[Dictionary] = [] # {pos, vel, side, dmg, left}
-var reserve := [{}, {}] # unit key -> men not yet on the field
 var cap := [0, 0]
 var orders := [{}, {}] # side -> group -> {order, formation, fire, skirmish, anchor, facing}
 var morale := [70.0, 70.0]
@@ -61,7 +60,8 @@ static func rules() -> Dictionary:
 	return _rules
 
 
-func setup(me: Group, foe: Group, p_units: UnitDB, world: WorldData, p_rng: RandomNumberGenerator, player: Hero = null) -> void:
+## `picks`: for each side, unit key -> men to field (empty: picked by pick_auto).
+func setup(me: Group, foe: Group, p_units: UnitDB, world: WorldData, p_rng: RandomNumberGenerator, player: Hero = null, picks: Array = [{}, {}]) -> void:
 	r = rules()
 	units = p_units
 	rng = p_rng
@@ -70,22 +70,19 @@ func setup(me: Group, foe: Group, p_units: UnitDB, world: WorldData, p_rng: Rand
 	_skirmish_keep = float(r["skirmish_keep"])
 	_sw_speed = float(r["formations"]["shieldwall"]["speed"])
 	terrain = Battle.terrain_at(world, (me.pos + foe.pos) * 0.5) if world != null else {"name": "open ground", "ranged": 1.0, "mounted": 1.0}
-	var total := 0
+	cap = field_caps(me.fit_count(), foe.fit_count())
+	var fielded := [{}, {}]
 	for s in 2:
 		var g: Group = groups[s]
-		for k in g.troops:
-			if g.fit(k) > 0:
-				reserve[s][k] = g.fit(k)
-		start_men[s] = g.fit_count()
-		total += start_men[s]
+		fielded[s] = picks[s] if s < picks.size() and not (picks[s] as Dictionary).is_empty() else pick_auto(g, int(cap[s]))
+		start_men[s] = 0
+		for k in fielded[s]:
+			start_men[s] += mini(int(fielded[s][k]), g.fit(k))
 		_wound_p[s] = Battle.wound_share(g)
 		morale[s] = float(r["morale"]["start"]) * Battle.start_morale(g, units)
 		for gr in GROUPS:
 			orders[s][gr] = {"order": "hold", "formation": "line", "fire": true, "skirmish": false,
 				"anchor": _home(s, gr), "facing": Vector2.RIGHT if s == 0 else Vector2.LEFT}
-	var most := int(r["max_on_field"])
-	for s in 2:
-		cap[s] = maxi(mini(start_men[s], 10), int(most * float(start_men[s]) / maxf(1.0, total)))
 	if player != null:
 		hero = _make_hero(player)
 		soldiers.append(hero)
@@ -93,7 +90,9 @@ func setup(me: Group, foe: Group, p_units: UnitDB, world: WorldData, p_rng: Rand
 		orders[0]["hero"] = {"order": "charge", "formation": "loose", "fire": true, "skirmish": false, "anchor": hero.pos, "facing": Vector2.RIGHT}
 	commanders[1] = RTCommanders.make(RTCommanders.LATEST)
 	for s in 2:
-		_wave(s)
+		for k in fielded[s]:
+			for i in mini(int(fielded[s][k]), groups[s].fit(k)):
+				soldiers.append(_make(s, k))
 	log.append("The battle is joined on %s." % terrain.get("name", "open ground"))
 
 
@@ -122,35 +121,48 @@ static func class_of(units: UnitDB, key: String) -> String:
 
 # --- men onto the field ------------------------------------------------------------
 
-## Men from the side's reserve onto the field, up to its share, at its edge.
-func _wave(s: int) -> void:
-	var room: int = int(cap[s]) - _active_count(s)
-	if room <= 0:
-		return
-	var keys: Array = reserve[s].keys()
-	var left := 0
-	for k in keys:
-		left += int(reserve[s][k])
-	if left == 0:
-		return
-	var take := mini(room, left)
-	var n := 0
-	while n < take:
-		var any := false
-		for k in keys:
-			if n >= take:
+## How many men each side may field, out of max_on_field: shares by numbers raised to
+## field_share_power (0.5: ten times the men field about three times as many), never more
+## than a side has; what one side can't fill goes to the other.
+static func field_caps(n0: int, n1: int) -> Array:
+	var rr := rules()
+	var most := int(rr["max_on_field"])
+	var p := float(rr["field_share_power"])
+	var w0 := pow(float(n0), p)
+	var w1 := pow(float(n1), p)
+	var c0 := mini(n0, roundi(most * w0 / maxf(0.001, w0 + w1)))
+	var c1 := mini(n1, most - c0)
+	c0 = mini(n0, most - c1)
+	return [c0, c1]
+
+
+## Up to n men of a group's fit men, each stack by its share (at least one of each in turn).
+static func pick_auto(g: Group, n: int) -> Dictionary:
+	var left := {}
+	var total := 0
+	for k in g.troops:
+		if g.fit(k) > 0:
+			left[k] = g.fit(k)
+			total += g.fit(k)
+	var out := {}
+	n = mini(n, total)
+	if n <= 0:
+		return out
+	# by share first, then one at a time round the stacks for what rounding left
+	var got := 0
+	for k in left:
+		var c := mini(int(left[k]), int(floor(float(n) * int(left[k]) / total)))
+		if c > 0:
+			out[k] = c
+			got += c
+	while got < n:
+		for k in left:
+			if got >= n:
 				break
-			if int(reserve[s][k]) <= 0:
-				continue
-			# by share of the reserve, at least one of each stack in turn
-			reserve[s][k] = int(reserve[s][k]) - 1
-			soldiers.append(_make(s, k))
-			n += 1
-			any = true
-		if not any:
-			break
-	if time > 0.0:
-		log.append("%s: %d more men come onto the field." % [_side_name(s), n])
+			if int(out.get(k, 0)) < int(left[k]):
+				out[k] = int(out.get(k, 0)) + 1
+				got += 1
+	return out
 
 
 func _make(s: int, k: String) -> RTSoldier:
@@ -178,8 +190,7 @@ func _make(s: int, k: String) -> RTSoldier:
 		m.ammo = int(r["weapons"]["ranged"]["ammo"])
 	_fit_out(m)
 	var home: Vector2 = orders[s][m.group]["anchor"]
-	var edge := 40.0 if s == 0 else field.x - 40.0
-	m.pos = Vector2(edge if time > 0.0 else home.x, home.y) + Vector2(rng.randf_range(-30, 30), rng.randf_range(-60, 60))
+	m.pos = home + Vector2(rng.randf_range(-30, 30), rng.randf_range(-60, 60))
 	m.facing = Vector2.RIGHT if s == 0 else Vector2.LEFT
 	m.think_in = rng.randf() * 0.4
 	return m
@@ -320,9 +331,6 @@ func step(dt: float) -> void:
 	if int(time * 30.0) % 90 == 0:
 		soldiers = soldiers.filter(func(m: RTSoldier) -> bool: return not m.gone)
 	_morale_step(dt)
-	for s in 2:
-		if _active_count(s) < cap[s] * float(r["wave_at"]) and morale[s] >= float(r["morale"]["rout_at"]):
-			_wave(s)
 	_check_end()
 
 
@@ -764,10 +772,7 @@ func _morale_step(dt: float) -> void:
 func _check_end() -> void:
 	var broken := [false, false]
 	for s in 2:
-		var left := 0
-		for k in reserve[s]:
-			left += int(reserve[s][k])
-		broken[s] = _active_count(s) == 0 and (left == 0 or morale[s] < float(r["morale"]["rout_at"]))
+		broken[s] = _active_count(s) == 0
 	if broken[0] or broken[1]:
 		var loser := 0 if broken[0] else 1
 		if broken[0] and broken[1]:
@@ -777,20 +782,15 @@ func _check_end() -> void:
 		finish(-1, -1)
 
 
-## The battle ends: the beaten side runs, and the victors cut down what they can.
+## The clash ends: the beaten side's men run (RTBattle decides whether the battle goes on).
 func finish(winner: int, routed: int, retreat := false) -> void:
 	if state == "done":
 		return
 	state = "done"
-	var line := ""
 	if routed >= 0:
-		var res := Battle.pursue(groups[routed], groups[1 - routed], units, rng)
-		lost[routed] += res[0]
-		hurt[routed] += res[1]
-		line = ("Your men break and run; %d more fall in the rout." if routed == 0 else "They break and run; %d more fall in the rout.") % res[0]
+		log.append("Your men break and run." if routed == 0 else "They break and run.")
 	else:
-		line = "Both sides draw off."
-	log.append(line)
+		log.append("Both sides draw off.")
 	report = {"winner": winner, "lost": lost, "wounded": hurt, "routed": routed, "terrain": terrain.get("name", ""),
 		"log": log, "start": start_men, "retreat": retreat}
 

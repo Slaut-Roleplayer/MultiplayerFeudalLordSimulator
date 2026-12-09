@@ -231,10 +231,8 @@ func _draw_hud() -> void:
 		var w := clampf(sim.morale[s] / 100.0, 0.0, 1.0) * 200.0
 		draw_rect(Rect2(16, y - 10, 200, 8), Color(0.2, 0.2, 0.2))
 		draw_rect(Rect2(16, y - 10, w, 8), colours[s])
-		var left := 0
-		for k in sim.reserve[s]:
-			left += int(sim.reserve[s][k])
-		_text(Vector2(224, y - 2), "%s%s" % ["yours" if s == 0 else "theirs", "  +%d" % left if left > 0 else ""], Color(0.9, 0.9, 0.85), 12)
+		var left: int = sim.groups[s].fit_count() - sim._active_count(s) # not on the field
+		_text(Vector2(224, y - 2), "%s%s" % ["yours" if s == 0 else "theirs", "  (%d kept back)" % left if left > 0 else ""], Color(0.9, 0.9, 0.85), 12)
 		y += 18.0
 	var lab := PackedStringArray()
 	for d in ["up", "left", "down", "right"]:
@@ -248,7 +246,7 @@ func _draw_hud() -> void:
 		_text(size * 0.5 - Vector2(40, 0), "Paused", Color(1, 1, 1), 24)
 	if sim.state == "done":
 		var w: int = sim.report["winner"]
-		var msg := "Victory" if w == 0 else ("Defeat" if w == 1 else "Both sides draw off")
+		var msg := "You win the clash" if w == 0 else ("You lose the clash" if w == 1 else "Both sides draw off")
 		draw_rect(Rect2(size * 0.5 - Vector2(220, 50), Vector2(440, 90)), Color(0, 0, 0, 0.7))
 		_text(size * 0.5 - Vector2(200, 10), msg, Color(1, 0.85, 0.4), 28)
 		_text(size * 0.5 - Vector2(200, -24), "You lost %d, they lost %d. Click to continue." % [sim.report["lost"][0], sim.report["lost"][1]], Color(0.95, 0.92, 0.84), 14)

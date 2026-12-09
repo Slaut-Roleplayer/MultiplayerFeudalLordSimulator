@@ -43,6 +43,8 @@ var event_panel: EventPanel
 var battle_choice: BattleChoice
 var hud: CanvasLayer
 var rt_view: RTView
+var rt_battle: RTBattle # the real-time battle under way, fought in clashes
+var clash_panel: ClashPanel
 var events: CampaignEvents
 var journal: Array[String] = [] # what happened to the band, latest last
 var _event_fight := {} # the fight an event started: its on_win / on_loss
@@ -473,6 +475,12 @@ func _build_hud() -> void:
 	battle_choice = BattleChoice.new()
 	battle_choice.chosen.connect(_fight)
 	hud.add_child(battle_choice)
+	clash_panel = ClashPanel.new()
+	clash_panel.fight.connect(_clash)
+	clash_panel.withdraw.connect(func() -> void:
+		rt_battle.withdraw()
+		_rt_over())
+	hud.add_child(clash_panel)
 	tavern_panel = TavernPanel.new()
 	tavern_panel.changed.connect(_on_player_changed)
 	hud.add_child(tavern_panel)
@@ -786,21 +794,38 @@ func _attack(other: Group) -> void:
 
 
 func _fight(real_time: bool) -> void:
+	battle_choice.visible = false
 	if real_time:
-		var rt := RTSim.new()
-		rt.setup(player_group, _foe, sim.units, world, sim.rng, player)
-		rt_view = RTView.new()
-		hud.add_child(rt_view)
-		rt_view.start(rt, world.faction_colour(START_FACTION), world.faction_colour(_foe.faction) if _foe.faction != START_FACTION else Color(0.75, 0.25, 0.2))
-		rt_view.finished.connect(func(rep: Dictionary) -> void:
-			rt_view.queue_free()
-			rt_view = null
-			_battle_over(rep))
+		rt_battle = RTBattle.new()
+		rt_battle.setup(player_group, _foe, sim.units, world, sim.rng, player)
+		clash_panel.ask(rt_battle)
 		return
 	var tb := TacticalBattle.new()
 	tb.setup(player_group, _foe, sim.units, world, sim.rng)
 	tb.start()
 	battle_screen.open(tb)
+
+
+## A clash of the real-time battle, with the men the player picked.
+func _clash(picks: Dictionary) -> void:
+	var rt := rt_battle.clash(picks)
+	rt_view = RTView.new()
+	hud.add_child(rt_view)
+	rt_view.start(rt, world.faction_colour(START_FACTION), world.faction_colour(_foe.faction) if _foe.faction != START_FACTION else Color(0.75, 0.25, 0.2))
+	rt_view.finished.connect(func(_rep: Dictionary) -> void:
+		rt_view.queue_free()
+		rt_view = null
+		rt_battle.clash_over()
+		if rt_battle.state == "between":
+			clash_panel.ask(rt_battle)
+		else:
+			_rt_over())
+
+
+func _rt_over() -> void:
+	var rep := rt_battle.report
+	rt_battle = null
+	_battle_over(rep)
 
 
 func _battle_over(rep: Dictionary) -> void:
@@ -991,11 +1016,14 @@ func _run_cli() -> void:
 				if args.has("strong"):
 					sim.units.raise_into(player_group, sim.rng, START_FACTION, "warband", int(args["strong"]))
 				_attack(near)
-				if args.has("rt"): # the real-time battle, run --rt=SECONDS with the hero fighting on his own
+				if args.has("rt"): # the real-time battle's first clash, run --rt=SECONDS with the hero fighting on his own
 					_fight(true)
-					rt_view.sim.hero_ai = true
-					for i in int(float(args["rt"]) * 30.0):
-						rt_view.sim.step(1.0 / 30.0)
+					if not args.has("pick"): # --pick: leave the screen where the men are picked
+						clash_panel.visible = false
+						_clash({})
+						rt_view.sim.hero_ai = true
+						for i in int(float(args["rt"]) * 30.0):
+							rt_view.sim.step(1.0 / 30.0)
 				else:
 					_fight(false)
 				for i in (0 if args.has("rt") else int(args.get("rounds", "0"))):

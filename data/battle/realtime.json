@@ -5,8 +5,14 @@
   1100
  ],
  "max_on_field": 300,
- "_doc_max": "At most this many soldiers on the field; each side gets its share by numbers, the rest come in waves from its edge when its men on the field fall under wave_at of its share.",
- "wave_at": 0.5,
+ "_doc_max": "A battle (RTBattle) is fought in clashes. In each, each side fields the men picked for it (the player picks his; the enemy by share of his stacks), at most max_on_field in all: shares by numbers raised to field_share_power (0.5: ten times the men field about three times as many), never more than a side has. No one else comes onto the field during a clash.",
+ "field_share_power": 0.5,
+ "between": {
+  "_doc": "After a clash: the beaten side's spirits (Group.morale) fall by loser, the victor's rise by winner. The enemy fights another clash only if his fit men's strength is at least fights_on_at of the player's; otherwise he runs and is pursued. The player chooses to fight another clash or withdraw (and be pursued).",
+  "loser": -10.0,
+  "winner": 5.0,
+  "fights_on_at": 0.6
+ },
  "radius": 6.0,
  "speed": {
   "foot": 42.0,
