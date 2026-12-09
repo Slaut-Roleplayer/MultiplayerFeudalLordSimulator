@@ -6,7 +6,15 @@ extends RefCounted
 const TEMPLATES := ["levy", "militia", "warband", "garrison", "caravan_guard", "peasants"]
 
 
-static func make(units: UnitDB, w: WorldData, seed: int, same: bool) -> RTSim:
+## The riders' army ("horde"): 55% horse archers, 25% other riders, the rest (20%) raised
+## from a random template. Only for these tests.
+const HORDE := {"rank": "seasoned", "mix": {"archer/noshield/light/mounted": 55, "fighter/shield/light/mounted": 15, "spearman/shield/heavy/mounted": 10}}
+
+
+## `kinds`: per army, "random" (1-3 random templates) or "horde". `flip`: the second army on
+## side 0 (the same two armies, sides swapped).
+static func make(units: UnitDB, w: WorldData, seed: int, same: bool, kinds := ["random", "random"], flip := false) -> RTSim:
+	units.rules["templates"]["_horde"] = HORDE
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var cultures := units.cultures()
@@ -27,9 +35,15 @@ static func make(units: UnitDB, w: WorldData, seed: int, same: bool) -> RTSim:
 		g.morale = plan[s]["morale"]
 		var r2 := RandomNumberGenerator.new()
 		r2.seed = plan[s]["seed"]
-		for p in plan[s]["parts"]:
-			units.raise_into(g, r2, plan[s]["culture"], p, size / plan[s]["parts"].size())
+		if kinds[s] == "horde":
+			units.raise_into(g, r2, plan[s]["culture"], "_horde", int(size * 0.8))
+			units.raise_into(g, r2, plan[s]["culture"], plan[s]["parts"][0], size - int(size * 0.8))
+		else:
+			for p in plan[s]["parts"]:
+				units.raise_into(g, r2, plan[s]["culture"], p, size / plan[s]["parts"].size())
 		groups.append(g)
+	if flip:
+		groups.reverse()
 	var sim := RTSim.new()
 	# a random spot on land, so the ground (woods, marsh, hills, open) differs by seed
 	var at := Vector2(1000, 1000)

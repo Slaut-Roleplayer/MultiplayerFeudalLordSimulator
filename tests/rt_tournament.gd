@@ -1,11 +1,12 @@
 extends SceneTree
 ## Commanders fight one another with large random armies (not part of the quick tests: slow).
-##   godot --headless --script res://tests/rt_tournament.gd -- --seeds=4 --versions=1,2,3 [--same]
+##   godot --headless --script res://tests/rt_tournament.gd -- --seeds=4 --versions=1,2,3 [--same] [--kind=horde]
 ## Each match is fought twice with the armies swapped, so neither side's luck decides it.
 
 const Armies := preload("res://tests/rt_armies.gd")
 
 var _same := false # --same: both armies alike, so only the commanders differ
+var _kind := "random" # --kind=horde: both armies riders' armies (tests/rt_armies.gd)
 
 
 func _init() -> void:
@@ -15,6 +16,7 @@ func _init() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	var seeds := int(args.get("seeds", "4"))
 	_same = args.has("same")
+	_kind = args.get("kind", "random")
 	var versions: Array = []
 	for v in String(args.get("versions", "1,2,3")).split(","):
 		versions.append(int(v))
@@ -56,7 +58,7 @@ func _init() -> void:
 
 ## A battle between two versions on the seed's armies.
 func _battle(units: UnitDB, w: WorldData, seed: int, v0: int, v1: int) -> Dictionary:
-	var sim := Armies.make(units, w, seed, _same)
+	var sim := Armies.make(units, w, seed, _same, [_kind, _kind])
 	sim.commanders = [RTCommanders.make(v0), RTCommanders.make(v1)]
 	for i in 30 * 900:
 		sim.step(1.0 / 30.0)

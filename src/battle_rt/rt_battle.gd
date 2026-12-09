@@ -23,7 +23,7 @@ var log: Array[String] = []
 var state := "pick" # pick (the player picks his men), fighting, between, done
 var report := {}
 var hero_down := false # struck down in a clash: he sits out the rest
-var commander := RTCommanders.LATEST # the enemy's
+var commander := 0 # the enemy's version; 0: as his army and his leader make it (RTCommanders.for_army)
 
 
 func setup(p_me: Group, p_foe: Group, p_units: UnitDB, p_world: WorldData, p_rng: RandomNumberGenerator, p_player: Hero = null) -> void:
@@ -53,7 +53,8 @@ func clash(picks: Dictionary) -> RTSim:
 			n += c
 	sim = RTSim.new()
 	sim.setup(me, foe, units, world, rng, null if hero_down else player, [mine, {}])
-	sim.commanders[1] = RTCommanders.make(commander)
+	if commander > 0:
+		sim.commanders[1] = RTCommanders.make(commander)
 	clashes += 1
 	state = "fighting"
 	return sim

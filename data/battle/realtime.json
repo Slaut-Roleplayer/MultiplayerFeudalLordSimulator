@@ -123,5 +123,43 @@
   "per_strength": 0.5,
   "per_agility": 0.25,
   "_doc": "a hero's hp, base atk and def, plus Strength and Agility, plus his weapon and armour"
+ },
+ "generals": {
+  "_doc": "Who commands the enemy (RTCommanders.for_army; versions in src/battle_rt/commanders/, results in docs/realtime_battle.md). An army whose fielded men are at least riders_share riders (horse archers and other riders) gets the riders' general. Otherwise its leader's traits choose: the personality with most of his traits, the default on a tie or with none.",
+  "riders": {
+   "commander": 16,
+   "riders_share": 0.6
+  },
+  "personalities": [
+   {
+    "name": "aggressive",
+    "commander": 1,
+    "traits": [
+     "brave",
+     "wrathful",
+     "proud",
+     "ambitious"
+    ]
+   },
+   {
+    "name": "defensive",
+    "commander": 14,
+    "traits": [
+     "craven",
+     "patient",
+     "paranoid",
+     "content"
+    ]
+   },
+   {
+    "name": "cunning",
+    "commander": 13,
+    "traits": [
+     "deceitful",
+     "diligent"
+    ]
+   }
+  ],
+  "default": 13
  }
 }

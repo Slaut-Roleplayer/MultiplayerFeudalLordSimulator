@@ -78,8 +78,22 @@ player makes himself are for later.
 Every version is kept in `src/battle_rt/commanders/` (`RTCommanders.make(version)`), so
 they can fight one another: `tests/rt_tournament.gd -- --seeds=3 --versions=1,7,9 --same`
 (`--same`: both armies alike, so only the commanders differ; without it, random armies of
-the same size; every match is fought twice with the sides swapped). The enemy is led by
-the latest (`RTCommanders.LATEST`).
+the same size; every match is fought twice with the sides swapped; `--kind=horde`: riders'
+armies). `tests/rt_versus.gd -- --a=16,13 --b=1,14 --army_a=horde` sets generals of one kind
+of army against generals of another.
+
+Who leads the enemy (`RTCommanders.for_army`, realtime.json `generals`): an army fielding at
+least 60% riders gets the riders' general (16). Otherwise its leader's traits choose a
+personality, the one with most of his traits (the default, cunning, on a tie or with none):
+
+| personality | traits | general |
+|---|---|---|
+| aggressive | brave, wrathful, proud, ambitious | 1: everyone charges |
+| defensive | craven, patient, paranoid, content | 14: lets the enemy come and breaks him on his line |
+| cunning (default) | deceitful, diligent | 13: hammer and anvil |
+
+The riders' army of the tests (`tests/rt_armies.gd`): 55% horse archers, 25% other riders,
+20% raised from a random template.
 
 | version | what it does | how it did (identical armies) |
 |---|---|---|
@@ -95,7 +109,10 @@ the latest (`RTCommanders.LATEST`).
 | 10 | 4's hammer and anvil redone after tracing 4's losses: 9, but the riders wait on the wing, meet enemy riders that come close, raid archers only with the way clear, go round into the enemy infantry's back once it is locked | beat 4 (5 of 6), lost 6 of 6 to 1 and to 9 |
 | 11 | 10, but the riders first go for the enemy's riders, and flank only once those are beaten | lost to 1 (1 of 6), to 9 (0 of 6), to 4 (2 of 6) |
 | 12 | (after flank and rear blows began to count) 9, but the infantry forms a square when free enemy riders come close, and the riders go for the enemy's riders, above all those fighting my infantry | lost to 1 (3 of 8) and to 9 (2 of 8) |
-| 13 | (after waves were taken out) 10, but its riders meet enemy riders as soon as they head for any of its groups, its horse archers skirmish, its infantry forms a square against free riders | best of the last round (below): **in the game** |
+| 13 | (after waves were taken out) 10, but its riders meet enemy riders as soon as they head for any of its groups, its horse archers skirmish, its infantry forms a square against free riders | best of its round (below): **cunning** |
+| 14 | defensive: shield wall where it stands (square against riders), archers behind it, riders on the wing meeting riders and striking infantry locked with its own, horse archers on the other wing; goes in when the enemy is upon it or wavers; attacks as 13 if nobody comes in 150 s | beat 1 (12-0), 9 (12-0), 10 (10-2), 13 (11-1); lost to 4 (4-8), which stands off and lets its bows work: **defensive** |
+| 15 | riders' army: horse archers skirmish from the start, riders guard them, then hunt archers | riders' armies both sides: lost to 1 (0-8), 9 (0-8), 13 (2-6), even with 14 |
+| 16 | 15 traced and redone: horse archers wait on their side and shoot whoever comes, unshielded men first; riders stay beside them; skirmishers now keep away from the nearest enemy | riders' armies both sides: beat 1 (6-2), 9 (7-1), 13 (8-0), 15 (5-3): **riders' general** |
 
 (Results for 1-9 were taken before group centres became the middle man's place; after it,
 1 vs 4 went 5-1 and 1 vs 9 went 2-4.)
@@ -167,6 +184,15 @@ again on 8 seeds (16 battles a pairing, 48 each):
 Version 13 leads the enemy (level with 10, but it beat it 9-7, and beat 1 10-6). The best
 are close: no single plan wins everywhere, which army each wins with is the next thing to
 look at.
+
+### Riders' armies
+
+Against a random army of the same size, a riders' army won almost always whoever led it
+(26-32 of 32 for each of 1, 9, 13, 14, 15): 80% seasoned riders is simply the stronger army,
+so generals were compared with riders' armies on both sides. Traced, version 15 lost because
+it rode its horse archers across the field into the enemy's waiting ones, and they shot at
+his riders, whose shields stop most arrows from the front. Version 16 waits and picks
+unshielded targets.
 
 ## How many men
 

@@ -79,6 +79,19 @@ func _init() -> void:
 	check(rb.state == "done" and rb.clashes >= 1, "the battle ends")
 	check(ba.troop_count() + int(rr["lost"][0]) - int(rr["wounded"][0]) == a1 and bb.troop_count() + int(rr["lost"][1]) - int(rr["wounded"][1]) == b1, "every man fallen in any clash or the rout is counted")
 
+	# who commands the enemy: a riders' army gets the riders' general, else the leader's traits
+	var gen: Dictionary = RTSim.rules()["generals"]
+	var ha := UnitDB.make_key("ulus", "archer", true, false, "seasoned")
+	var foot := UnitDB.make_key("ulus", "spearman", false, true, "seasoned")
+	check(RTCommanders.for_army(units, {ha: 80, foot: 20}, null) == int(gen["riders"]["commander"]), "a riders' army gets the riders' general")
+	var lord := Hero.new()
+	lord.traits = ["patient", "paranoid", "brave"]
+	check(RTCommanders.for_army(units, {foot: 100}, lord) == 14, "a patient, wary lord defends")
+	lord.traits = ["brave"]
+	check(RTCommanders.for_army(units, {foot: 100}, lord) == 1, "a brave lord attacks")
+	lord.traits = []
+	check(RTCommanders.for_army(units, {foot: 100}, lord) == int(gen["default"]), "no telling traits: the default")
+
 	# orders and formations
 	var s4 := RTSim.new()
 	var oa := _band(units, rng, "warband", 30, "A")

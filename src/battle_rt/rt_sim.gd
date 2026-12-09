@@ -88,7 +88,7 @@ func setup(me: Group, foe: Group, p_units: UnitDB, world: WorldData, p_rng: Rand
 		soldiers.append(hero)
 		# when the hero fights on his own (hero_ai), he charges
 		orders[0]["hero"] = {"order": "charge", "formation": "loose", "fire": true, "skirmish": false, "anchor": hero.pos, "facing": Vector2.RIGHT}
-	commanders[1] = RTCommanders.make(RTCommanders.LATEST)
+	commanders[1] = RTCommanders.make(RTCommanders.for_army(units, fielded[1], foe.leader()))
 	for s in 2:
 		for k in fielded[s]:
 			for i in mini(int(fielded[s][k]), groups[s].fit(k)):
@@ -424,15 +424,17 @@ func _soldier_step(m: RTSoldier, dt: float) -> void:
 	if m.think_in <= 0.0 or m.target == null or not m.target.active():
 		m.think_in = 0.4
 		m.target = _nearest_enemy(m, o.get("target", ""))
+		m.threat = (_nearest_enemy(m) if o.has("target") else m.target) if o["skirmish"] else null
 	var t := m.target
 	var dist := m.pos.distance_to(t.pos) if t != null else INF
 	var shooter := m.ammo > 0 and m.shot > 0.0
 	var want := m.slot
 	var attacking: bool = o["order"] == "charge" or o["order"] == "engage"
 	if t != null and shooter and o["fire"] and dist <= m.shot:
-		# skirmishers keep their distance; others shoot from where they are
-		if o["skirmish"] and dist < m.shot * _skirmish_keep:
-			want = m.pos + (m.pos - t.pos).normalized() * 60.0
+		# skirmishers keep their distance from the nearest enemy; others shoot from where they are
+		var th := m.threat if m.threat != null and m.threat.active() else t
+		if o["skirmish"] and m.pos.distance_to(th.pos) < m.shot * _skirmish_keep:
+			want = m.pos + (m.pos - th.pos).normalized() * 60.0
 		elif attacking:
 			want = m.pos
 		_shoot(m, t)
