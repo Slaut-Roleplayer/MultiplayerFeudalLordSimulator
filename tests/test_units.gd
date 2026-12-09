@@ -128,7 +128,7 @@ func _init() -> void:
 		check(h.name != "" and h.skill("trade") >= 1, "bad trader for " + c)
 		check(h.equipment.has("weapon") and h.equipment.has("armour"), "%s trader has no gear" % c)
 	var lord := Hero.generate(rng, u, 2, "ulus", "lord")
-	print("sample lord: %s, %d, %s, leadership %d, gear %s" % [lord.name, lord.age, lord.traits, lord.skill("leadership"), lord.equipment.values()])
+	print("sample lord: %s, %d, leadership %d, gear %s" % [lord.name, lord.age, lord.skill("leadership"), lord.equipment.values()])
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)
 

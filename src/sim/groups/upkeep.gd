@@ -1,9 +1,10 @@
 class_name Upkeep
 extends RefCounted
-## A band's day (rules in data/units/upkeep.json): everyone eats, prisoners included; morale
-## moves toward a target set by leadership, the food (how much, how varied, how fine), pay,
-## battles, crowding and captives; and low morale has its consequences: a slower march,
-## bad nights in camp, desertion, and prisoners who rise. Returns what happened, as lines.
+## A band's day (rules in data/units/upkeep.json): everyone eats, prisoners and slaves
+## included; morale moves toward a target set by leadership, the food (how much, how varied,
+## how fine), pay, slaves, battles and crowding; low morale slows the march and makes men
+## desert. (The bad nights and risings of a miserable camp are events: data/events/camp.json.)
+## Returns what happened, as lines.
 
 const PATH := "res://data/units/upkeep.json"
 
@@ -16,7 +17,7 @@ static func rules() -> Dictionary:
 	return _rules
 
 
-## Mouths to feed: every man, wounded or not, the heroes and the prisoners.
+## Mouths to feed: every man, wounded or not, the heroes, the prisoners and the slaves.
 static func mouths(g: Group) -> int:
 	return g.troop_count() + g.heroes.size() + g.prisoner_count() + g.slaves
 
@@ -95,10 +96,7 @@ static func day(g: Group, db: EconomyDB, units: UnitDB, rng: RandomNumberGenerat
 			value += e * float(db.base_price[gi])
 			kinds += 1
 	var fed := need <= 0.0 or eaten >= need * 0.999
-	if fed:
-		g.hungry_days = 0
-	else:
-		g.hungry_days += 1
+	if not fed:
 		news.append("There is not enough food: the men go hungry." if eaten > 0.0 else "There is no food left: the men go hungry.")
 
 	# --- morale target -------------------------------------------------------------------
@@ -134,21 +132,6 @@ static func day(g: Group, db: EconomyDB, units: UnitDB, rng: RandomNumberGenerat
 	g.morale = clampf(g.morale + (target - g.morale) * float(m["drift"]), 0.0, 100.0)
 
 	# --- consequences --------------------------------------------------------------------
-	var st: Dictionary = r["starving"]
-	if g.hungry_days > int(st["after_days"]):
-		var sick := 0
-		for k in g.troops.keys():
-			var n := _chance_count(g.fit(k), float(st["sick_share"]), rng)
-			g.wound(k, n)
-			sick += n
-		if sick > 0:
-			news.append("%d men fall sick from hunger." % sick)
-
-	var ev: Dictionary = r["events"]
-	if g.morale < float(ev["below"]) and rng.randf() < float(ev["chance"]):
-		var list: Array = ev["list"]
-		news.append(_event(g, db, list[rng.randi() % list.size()], rng))
-
 	var de: Dictionary = r["desertion"]
 	if g.morale < float(de["below"]):
 		var p := (float(de["below"]) - g.morale) * float(de["per_point"])
@@ -161,47 +144,7 @@ static func day(g: Group, db: EconomyDB, units: UnitDB, rng: RandomNumberGenerat
 		if gone > 0:
 			news.append("%d men desert in the night, taking their arms." % gone)
 
-	var rv: Dictionary = r["revolt"]
-	if g.prisoner_count() > 0 and g.morale < float(rv["below"]) \
-			and g.prisoner_count() >= float(rv["prisoners_per_fit"]) * g.fit_count() and rng.randf() < float(rv["chance"]):
-		var n := g.prisoner_count()
-		g.prisoners.clear()
-		var hurt := 0
-		for k in g.troops.keys():
-			var h := _chance_count(g.fit(k), float(rv["guards_hurt"]), rng)
-			g.wound(k, h)
-			hurt += h
-		news.append("The prisoners rise in the night: all %d get away, and %d of your men are hurt." % [n, hurt])
 	return news
-
-
-static func _event(g: Group, db: EconomyDB, e: Dictionary, rng: RandomNumberGenerator) -> String:
-	match e["id"]:
-		"brawl":
-			var n := 0
-			for k in g.troops.keys():
-				var h := _chance_count(g.fit(k), float(e["wound_share"]), rng)
-				g.wound(k, h)
-				n += h
-			return e["text"] % n
-		"theft":
-			var lost := floorf(maxf(0.0, g.gold) * float(e["silver_share"]))
-			g.gold -= lost
-			return e["text"] % lost
-		"food":
-			var lost := 0.0
-			for gi in g.cargo.size():
-				if is_food(db, gi):
-					var x := g.cargo[gi] * float(e["food_share"])
-					g.cargo[gi] -= x
-					lost += x
-			return e["text"] % roundi(lost / float(rules()["ration"]))
-		"drink":
-			g.slow_days = int(e["slow_days"]) + 1
-			return e["text"]
-		_:
-			g.morale = maxf(0.0, g.morale + float(e.get("morale", 0.0)))
-			return e["text"]
 
 
 ## Deserters leave with their weapon and armour.

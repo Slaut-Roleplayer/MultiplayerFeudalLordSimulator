@@ -29,7 +29,6 @@ var morale := 50.0 # 0-100, see Upkeep
 var morale_target := 50.0
 var morale_why := {} # what sets the target: reason -> points
 var morale_memory := 0.0 # recent battles, fading
-var hungry_days := 0
 var pay_rate := 1.0 # wages are multiplied by this (Upkeep pay levels)
 var slaves := 0 # generic slaves held (named ones will be heroes); they share the prisoners' space
 var slow_days := 0
@@ -196,6 +195,30 @@ func heal(units: UnitDB, rng: RandomNumberGenerator, share: float, lose_horse: f
 						gear[k].erase(h)
 					gear[k][UnitDB.worse_horse(h)] = int(gear[k].get(UnitDB.worse_horse(h), 0)) + 1
 	return healed
+
+
+## Up to `n` wounded men back on their feet at once (no horse lost). Returns how many.
+func get_up(n: int) -> int:
+	var up := 0
+	for k in wounded.keys():
+		var m := mini(n - up, int(wounded[k]))
+		wounded[k] = int(wounded[k]) - m
+		if int(wounded[k]) <= 0:
+			wounded.erase(k)
+		up += m
+	return up
+
+
+## Up to `n` prisoners gone (freed, escaped, hanged). Returns how many.
+func release_prisoners(n: int) -> int:
+	var gone := 0
+	for k in prisoners.keys():
+		var m := mini(n - gone, int(prisoners[k]))
+		prisoners[k] = int(prisoners[k]) - m
+		if int(prisoners[k]) <= 0:
+			prisoners.erase(k)
+		gone += m
+	return gone
 
 
 ## The best (or worst) horse a stack holds, or "".
@@ -406,27 +429,47 @@ func strength(units: UnitDB) -> float:
 	var s := 0.0
 	for k in troops:
 		s += stack_strength(units, k)
-	return s + heroes.size() * 20.0
+	return s + heroes.size() * float(Battle.rules()["close"]["hero_power"])
 
 
 func stack_strength(units: UnitDB, key: String) -> float:
 	var n := fit(key) # the wounded don't fight; the best equipment goes to those who do
 	var use := stack_use(units, key)
-	var w: Array = _per_man(use["weapon"], n)
-	var a: Array = _per_man(use["armour"], n)
+	var w := _runs(units, use["weapon"], n)
+	var a := _runs(units, use["armour"], n)
+	# walk both lists of [item, men] together, best first
 	var s := 0.0
-	for i in n:
-		s += units.strength(key, w[i], a[i])
+	var i := 0
+	var j := 0
+	var wi := 0 # men of w[i] already counted
+	var aj := 0
+	while i < w.size() and j < a.size():
+		var m := mini(int(w[i][1]) - wi, int(a[j][1]) - aj)
+		s += m * units.strength(key, w[i][0], a[j][0])
+		wi += m
+		aj += m
+		if wi >= int(w[i][1]):
+			i += 1
+			wi = 0
+		if aj >= int(a[j][1]):
+			j += 1
+			aj = 0
 	return s
 
 
-func _per_man(have: Dictionary, n: int) -> Array:
+## [[item, men], ...] best first, up to `n` men, the rest with nothing ("").
+func _runs(units: UnitDB, have: Dictionary, n: int) -> Array:
+	var ids := have.keys()
+	ids.sort_custom(func(x: String, y: String) -> bool: return units.item_power(x) > units.item_power(y))
 	var out := []
-	for id in have:
-		for j in int(have[id]):
-			out.append(id)
-	while out.size() < n:
-		out.append("")
+	var left := n
+	for id in ids:
+		var m := mini(left, int(have[id]))
+		if m > 0:
+			out.append([id, m])
+			left -= m
+	if left > 0:
+		out.append(["", left])
 	return out
 
 
@@ -452,18 +495,12 @@ func describe_troops(units: UnitDB, most := 4) -> String:
 		parts.append("%d others" % rest)
 	return ", ".join(parts)
 
+
 func cargo_weight(db: EconomyDB) -> float:
 	var w := 0.0
 	for g in cargo.size():
 		w += cargo[g] * db.weight[g]
 	return w
-
-
-func cargo_value(db: EconomyDB) -> float:
-	var v := 0.0
-	for g in cargo.size():
-		v += cargo[g] * db.base_price[g]
-	return v
 
 
 func is_moving() -> bool:

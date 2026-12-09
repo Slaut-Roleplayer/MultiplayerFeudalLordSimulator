@@ -21,12 +21,14 @@
   "morale_per_leadership": 0.05,
   "morale_per_rank": 0.08,
   "morale_loss_per_loss": 2.5,
-  "_doc_morale": "Each round a side loses morale_loss_per_loss \u00d7 the share of its men it lost; when it falls below rout_at it flees.",
+  "_doc_morale": "Each round a side loses morale_loss_per_loss × the share of its men it lost; when it falls below rout_at it flees.",
   "rout_at": 0.35,
   "pursuit": 0.08,
   "pursuit_per_rider_share": 0.25,
   "surgery_per_level": 0.04,
-  "_doc_surgery": "surgery_per_level: added to the wounded share."
+  "_doc_surgery": "surgery_per_level: added to the wounded share.",
+  "hero_power": 20,
+  "_doc_hero_power": "What a hero adds to his side's power in melee, and to his group's strength."
  },
  "terrain": {
   "_doc": "By the biome of the battle hex: multipliers on archers' power and riders' power, and rough ground (hills, mountains) by terrain cost.",
@@ -98,7 +100,7 @@
   "horse_loses_rank": 0.2
  },
  "prisoners": {
-  "_doc": "The beaten side's men wounded in the battle can't get away: the winner may take them prisoner, up to base_limit + per_level \u00d7 the leader's Prisoner Keeping. Prisoners can be sold as slaves in villages.",
+  "_doc": "The beaten side's men wounded in the battle can't get away: the winner may take them prisoner, up to base_limit + per_level × the leader's Prisoner Keeping. Prisoners can be sold as slaves in villages.",
   "base_limit": 10,
   "per_level": 5
  }

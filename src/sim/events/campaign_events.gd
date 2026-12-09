@@ -123,7 +123,7 @@ func holds(c: Dictionary) -> bool:
 			"renown_at_least":
 				if player.renown < int(v): return false
 			"prestige_at_least":
-				if int(Reputation.prestige(player, g, _culture())["total"]) < int(v): return false
+				if int(Reputation.prestige(player, _culture())["total"]) < int(v): return false
 			"honor_at_least":
 				if Reputation.honor(player, _culture()) < int(v): return false
 			"honor_below":
@@ -208,7 +208,7 @@ func _hint(c: Dictionary) -> String:
 	if _gold_cost(cost) > 0.0:
 		parts.append("%d silver" % _gold_cost(cost))
 	if c.has("roll"):
-		parts.append("%s roll, %d or more" % [CharacterRules.get_shared().skill_name(c["roll"]["skill"]), int(c["roll"]["dc"])])
+		parts.append(CharacterRules.roll_hint(c["roll"]))
 	return ", ".join(parts)
 
 
@@ -220,11 +220,11 @@ func choose(e: Dictionary, index: int) -> Dictionary:
 	g.gold -= _gold_cost(cost)
 	g.slaves -= int(cost.get("slaves", 0))
 	if int(cost.get("prisoners", 0)) > 0:
-		_lose_prisoners(int(cost["prisoners"]))
+		g.release_prisoners(int(cost["prisoners"]))
 	var roll := {}
 	var outcome: Dictionary = c.get("outcome", {})
 	if c.has("roll"):
-		roll = _roll(c["roll"])
+		roll = CharacterRules.roll(g.heroes, c["roll"], rng)
 		outcome = c["success"] if roll["ok"] else c["failure"]
 	var summary := apply(outcome.get("effects", {}))
 	for f in _list(outcome.get("flag", [])):
@@ -247,15 +247,6 @@ func _list(v) -> Array:
 	return v if v is Array else [v]
 
 
-func _roll(spec: Dictionary) -> Dictionary:
-	var best := 0.0
-	for h in g.heroes:
-		best = maxf(best, float(h.skill(spec["skill"])) + float(h.attribute(spec.get("attr", "intelligence"))) / 4.0)
-	var d := rng.randi_range(1, 20)
-	var mod := int(floor(best))
-	var ok := d == 20 or (d != 1 and d + mod >= int(spec["dc"]))
-	return {"die": d, "mod": mod, "total": d + mod, "dc": int(spec["dc"]), "ok": ok,
-		"skill": CharacterRules.get_shared().skill_name(spec["skill"])}
 
 
 # --- effects -------------------------------------------------------------------------
@@ -267,7 +258,7 @@ func apply(fx: Dictionary) -> String:
 		var v = fx[k]
 		match k:
 			"gold":
-				var x := _amount(v)
+				var x := _amount(v, maxf(0.0, g.gold))
 				g.gold += x
 				out.append("%+d silver" % x)
 			"morale":
@@ -276,6 +267,15 @@ func apply(fx: Dictionary) -> String:
 				out.append("morale %+d" % x)
 			"food":
 				for good in v:
+					if good == "all": # every food carried, by a share: {"all": {"share": -0.2}}
+						var lost := 0.0
+						for gi in g.cargo.size():
+							if Upkeep.is_food(sim.db, gi):
+								var y := _amount(v[good], g.cargo[gi])
+								g.cargo[gi] = maxf(0.0, g.cargo[gi] + y)
+								lost += y
+						out.append("%+d food" % lost)
+						continue
 					var x := _amount(v[good])
 					var gi: int = sim.db.index[good]
 					g.cargo[gi] = maxf(0.0, g.cargo[gi] + x)
@@ -300,7 +300,7 @@ func apply(fx: Dictionary) -> String:
 					g.prisoners[pk] = int(g.prisoners.get(pk, 0)) + x
 					out.append("%d prisoners" % x)
 				elif x < 0:
-					out.append("%d prisoners gone" % _lose_prisoners(-x))
+					out.append("%d prisoners gone" % g.release_prisoners(-x))
 			"slaves":
 				var x := int(_amount(v))
 				x = mini(x, g.captive_room()) if x > 0 else maxi(x, -g.slaves)
@@ -334,36 +334,20 @@ func apply(fx: Dictionary) -> String:
 						Reputation.add_relation(player, h.id, int(_amount(v.get("companions", 0))))
 				out.append("relations with your companions %+d" % int(_amount(v.get("companions", 0))))
 			"heal":
-				var n := int(_amount(v))
-				var healed := 0
-				for key in g.wounded.keys():
-					var m := mini(n - healed, int(g.wounded[key]))
-					g.wounded[key] = int(g.wounded[key]) - m
-					if int(g.wounded[key]) <= 0:
-						g.wounded.erase(key)
-					healed += m
-				out.append("%d wounded back on their feet" % healed)
+				out.append("%d wounded back on their feet" % g.get_up(int(_amount(v))))
 			"slow_days":
 				g.slow_days = maxi(g.slow_days, int(v) + 1)
 				out.append("a slow march")
 	return ", ".join(out)
 
 
-func _amount(v) -> float:
+## A number, [min, max] for a random one, or {"share": x}: x times `base`.
+func _amount(v, base := 0.0) -> float:
+	if v is Dictionary:
+		return roundf(float(v["share"]) * base)
 	if v is Array:
 		return float(rng.randi_range(int(v[0]), int(v[1])))
 	return float(v)
-
-
-func _lose_prisoners(n: int) -> int:
-	var lost := 0
-	for k in g.prisoners.keys():
-		var m := mini(n - lost, int(g.prisoners[k]))
-		g.prisoners[k] = int(g.prisoners[k]) - m
-		if int(g.prisoners[k]) <= 0:
-			g.prisoners.erase(k)
-		lost += m
-	return lost
 
 
 ## A fight an event starts: the enemy band, raised from the spec.

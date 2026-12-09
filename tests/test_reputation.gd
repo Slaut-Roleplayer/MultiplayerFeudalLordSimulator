@@ -21,15 +21,14 @@ func _init() -> void:
 	h.id = 1
 	g.heroes.append(h)
 
-	check(Reputation.prestige(h, g, "torc")["total"] == 0, "a nobody starts at nothing")
+	check(Reputation.prestige(h, "torc")["total"] == 0, "a nobody starts at nothing")
 	g.add_item(UnitDB.clothes(3), 1)
 	check(Reputation.wear(h, g, UnitDB.clothes(3)) and not g.items.has(UnitDB.clothes(3)), "wear rich robes from the band's items")
-	var p1 := int(Reputation.prestige(h, g, "torc")["total"])
+	var p1 := int(Reputation.prestige(h, "torc")["total"])
 	g.slaves = 5
-	var p2 := Reputation.prestige(h, g, "torc")
-	check(p1 > 0 and p2["slaves"] == 8 and p2["total"] == p1 + 8, "clothes count, and two slave women at your arms (%s)" % p2)
+	check(p1 == 15 and int(Reputation.prestige(h, "torc")["total"]) == p1, "clothes count; the band's slaves don't")
 	Reputation.add_prestige(h, "torc", 10)
-	check(Reputation.prestige(h, g, "torc")["total"] == p1 + 18 and Reputation.prestige(h, g, "ulus")["name"] == 0, "a name is made with one people, not all")
+	check(Reputation.prestige(h, "torc")["total"] == p1 + 10 and Reputation.prestige(h, "ulus")["name"] == 0, "a name is made with one people, not all")
 	Reputation.add_honor(h, "irami", -500)
 	check(Reputation.honor(h, "irami") == -100 and Reputation.honor(h, "torc") == 0, "honor per people, within its range")
 	var boss: Hero = sim.caravans()[0].heroes[0]

@@ -22,6 +22,9 @@ const TEXT := Color("efe3c8")
 const MUTED := Color("a99a80")
 const START_FACTION := "torc"
 const PLAYER_ARMS := "plain.sa.or.chevron.or.mullet.3.ar"
+const MEET_HEXES := 0.7 # how close two groups must be to meet
+const DAY_EVENT_CHANCE := 0.3 # a night with something happening
+const ARRIVE_EVENT_CHANCE := 0.4
 
 var world: WorldData
 var sim: WorldSim
@@ -34,6 +37,12 @@ var party: PartyToken
 var player: Hero
 var player_group: Group
 var party_panel: PartyPanel
+var event_panel: EventPanel
+var events: CampaignEvents
+var journal: Array[String] = [] # what happened to the band, latest last
+var _event_fight := {} # the fight an event started: its on_win / on_loss
+var _pending_event := {}
+var _foe: Group # who the player is fighting
 var encounter: EncounterPanel
 var loot_panel: LootPanel
 var battle_screen: BattleScreen
@@ -42,7 +51,6 @@ var here := {} # the settlement we are in, if any
 var market_button: Button
 var pursuit: Group # the group we are marching after
 var _pursuit_hours := 0.0
-const MEET_HEXES := 0.7 # how close two groups must be to meet
 var sheet: CharacterSheet
 var map_size := Vector2.ZERO
 var hours := 8.0 # day 1, 08:00
@@ -92,16 +100,15 @@ func _ready() -> void:
 	player.id = 1
 	player.name = "Wanderer"
 	player.culture = START_FACTION
-	player.faction = START_FACTION
-	player.gold = float(CharacterRules.get_shared().data["start"]["gold"])
 	player_group = Group.new()
 	player_group.id = 1
 	player_group.kind = "party"
 	player_group.name = "Your warband"
 	player_group.faction = START_FACTION
 	player_group.heroes.append(player)
+	sim.add_character(player)
 	player.equipment["clothes"] = UnitDB.clothes(0)
-	player_group.gold = player.gold
+	player_group.gold = float(CharacterRules.get_shared().data["start"]["gold"])
 	player_group.cargo = sim.db.zeros()
 	player_group.basis = sim.db.zeros()
 	player_group.morale = float(Upkeep.rules()["start_morale"])
@@ -454,6 +461,7 @@ func _build_hud() -> void:
 	legend.offset_bottom = -14
 	legend.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	hud.add_child(legend)
+	hud.move_child(legend, 1) # under the screens that open over the map
 	var lv := VBoxContainer.new()
 	lv.add_theme_constant_override("separation", 3)
 	legend.add_child(lv)
@@ -511,8 +519,6 @@ func _show_info(s: Dictionary) -> void:
 			names.append(_esc(world.by_id[vid]["name"]))
 		lines.append("Villages: %s" % (", ".join(names) if not names.is_empty() else "none"))
 	lines.append_array(_market_lines(sim.market_of(s["id"])))
-	var dist := party.position.distance_to(s["pos"]) / world.cell_px
-	lines.append("[color=#a99a80]About %d km away[/color]" % int(dist * 8.0))
 	info_body.text = "\n".join(lines)
 
 
@@ -562,7 +568,7 @@ func _show_group(g: Group) -> void:
 	lines.append("[color=#%s]■[/color] %s  ·  %s%s" % [col, owner, _esc(world.faction_name(g.faction)), "" if g.landed else "  ·  landless"])
 	var boss := g.leader()
 	if boss != null:
-		lines.append("Led by %s, %d, level %d (trade %d, wayfinding %d; %s)" % [_esc(boss.name), boss.age, boss.level, boss.skill("trade"), boss.skill("wayfinding"), ", ".join(boss.traits)])
+		lines.append("Led by %s, %d, level %d (trade %d, wayfinding %d)" % [_esc(boss.name), boss.age, boss.level, boss.skill("trade"), boss.skill("wayfinding")])
 	lines.append(("Crew: " if g.naval else "Guards: ") + g.describe_troops(sim.units))
 	lines.append("Travelling %s" % ["across country", "by road", "by water"][g.mode])
 	lines.append("Silver %s  ·  wages %d a day" % [_thousands(int(g.gold)), int(g.wages(sim.units))])
@@ -604,16 +610,12 @@ func _follow(dh: float) -> void:
 		pursuit = null
 		party.go_to(party.position)
 		_set_speed(0)
-		_meet(met)
+		encounter.meet(player_group, met, sim.units)
 		return
 	_pursuit_hours += dh
 	if _pursuit_hours >= 1.0 or not party.is_moving():
 		_pursuit_hours = 0.0
 		party.go_to(pursuit.pos)
-
-
-func _meet(g: Group) -> void:
-	encounter.meet(player_group, g, sim.units)
 
 
 ## The player attacks: the battle screen (TacticalBattle) takes over until it's decided.
@@ -625,9 +627,6 @@ func _attack(other: Group) -> void:
 	tb.setup(player_group, other, sim.units, world, sim.rng)
 	tb.start()
 	battle_screen.open(tb)
-
-
-var _foe: Group
 
 
 func _battle_over(rep: Dictionary) -> void:
@@ -652,7 +651,6 @@ func _battle_over(rep: Dictionary) -> void:
 ## Midnight for the player's band: wages are paid and the men drill.
 func _player_day() -> void:
 	player_group.gold -= player_group.wages(sim.units)
-	player.gold = player_group.gold
 	sim.drill(player_group)
 	var news := Upkeep.day(player_group, sim.db, sim.units, sim.rng)
 	for line in news:
@@ -661,16 +659,11 @@ func _player_day() -> void:
 		journal = journal.slice(journal.size() - 30)
 	if not news.is_empty():
 		status_label.text = news[news.size() - 1]
-	player.gold = player_group.gold
 	_on_player_changed()
 	if party_panel.visible:
 		party_panel.refresh()
 	_update_context()
 	_offer_event(events.draw("day", DAY_EVENT_CHANCE))
-
-
-const DAY_EVENT_CHANCE := 0.3 # a night with something happening
-const ARRIVE_EVENT_CHANCE := 0.4
 
 
 ## Where the band is, for the events: in a settlement or in the wild, and among which people.
@@ -705,13 +698,6 @@ func _show_pending_event() -> void:
 func _event_battle(spec: Dictionary) -> void:
 	_event_fight = spec
 	_attack(events.make_enemy(spec))
-
-
-var journal: Array[String] = [] # what happened to the band, latest last
-var events: CampaignEvents
-var event_panel: EventPanel
-var _event_fight := {} # the fight an event started: its on_win / on_loss
-var _pending_event := {}
 
 
 func _date() -> String:
@@ -823,7 +809,7 @@ func _run_cli() -> void:
 		if near != null:
 			party.position = near.pos
 			camera.position = near.pos
-			_meet(near)
+			encounter.meet(player_group, near, sim.units)
 			if args.has("fight"):
 				if args.has("strong"):
 					sim.units.raise_into(player_group, sim.rng, START_FACTION, "warband", int(args["strong"]))

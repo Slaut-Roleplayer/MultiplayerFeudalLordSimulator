@@ -111,6 +111,28 @@ func _init() -> void:
 	var foe := ev.make_enemy(f["fight"])
 	check(foe.troop_count() >= 8 and foe.troop_count() <= 13, "the enemy band is raised (%d men)" % foe.troop_count())
 
+	# a miserable camp has bad nights; a crowd of prisoners plots, and can break out
+	g.morale = 20.0
+	got.clear()
+	for i in 300:
+		ev.last_seen.clear()
+		var e := ev.draw("day")
+		if not e.is_empty():
+			got[e["id"]] = true
+	check(got.has("brawl") and got.has("grumbling") and got.has("drunk"), "bad nights below 40 morale (%s)" % str(got.keys()))
+	g.prisoners = {"torc/fighter/noshield/novice": g.fit_count()}
+	got.clear()
+	for i in 300:
+		ev.last_seen.clear()
+		var e := ev.draw("day")
+		if not e.is_empty():
+			got[e["id"]] = true
+	check(got.has("prisoner_plot"), "prisoners plot in a miserable, crowded camp")
+	var gold0 := g.gold
+	ev.choose(ev.cards["theft"], 0)
+	check(g.gold < gold0 and g.gold > gold0 * 0.8, "theft takes a share of the silver")
+	g.morale = 60.0
+
 	# effects apply and say what they did
 	var before := g.fit_count()
 	var s := ev.apply({"recruits": {"template": "peasants", "n": 3}, "morale": -5, "food": {"grain": 4}})

@@ -13,7 +13,7 @@ const GROUP_COLOURS := {"strength": Color("c97a5a"), "agility": Color("8fb36b"),
 
 var hero: Hero
 var editable := true
-var group: Group # the hero's band, for wearing clothes and the slaves at his arms
+var group: Group # the hero's band, for wearing clothes
 var sim: WorldSim # for culture names and who the characters in relations are
 var _body: VBoxContainer
 
@@ -144,15 +144,15 @@ func _reputation() -> void:
 				line.add_child(b)
 	_body.add_child(line)
 	var grid := GridContainer.new()
-	grid.columns = 6
+	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 22)
-	for t in ["People", "Prestige", "name", "clothes", "slaves", "Honor"]:
+	for t in ["People", "Prestige", "name", "clothes", "Honor"]:
 		grid.add_child(_label(t, MUTED, 13))
 	for c in sim.units.cultures():
-		var p := Reputation.prestige(hero, group, c)
+		var p := Reputation.prestige(hero, c)
 		grid.add_child(_label(sim.units.rules["cultures"][c].get("adjective", c), TEXT, 14))
 		grid.add_child(_label("%d" % p["total"], GOOD, 14))
-		for part in ["name", "clothes", "slaves"]:
+		for part in ["name", "clothes"]:
 			grid.add_child(_label("%d" % p[part], MUTED, 14))
 		grid.add_child(_label("%d" % Reputation.honor(hero, c), TEXT, 14))
 	_body.add_child(grid)

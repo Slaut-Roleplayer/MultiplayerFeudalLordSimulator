@@ -7,7 +7,6 @@
   "drink"
  ],
  "start_morale": 60,
- "ai_morale": 50,
  "morale": {
   "base": 50,
   "per_leadership": 3,
@@ -27,7 +26,7 @@
   "drift": 0.2
  },
  "battle": {
-  "_doc": "Battle morale starts at its usual value times (low + span \u00d7 morale/100): 1.0 at morale 50.",
+  "_doc": "Battle morale starts at its usual value times (low + span × morale/100): 1.0 at morale 50.",
   "low": 0.6,
   "span": 0.8
  },
@@ -38,50 +37,7 @@
  "desertion": {
   "below": 25,
   "per_point": 0.003,
-  "_doc": "Each day each fit man leaves with chance (below - morale) \u00d7 per_point, taking his weapon and armour."
- },
- "starving": {
-  "after_days": 2,
-  "sick_share": 0.04,
-  "_doc": "After this many hungry days, this share of the fit men fall sick (wounded) each day."
- },
- "revolt": {
-  "below": 40,
-  "prisoners_per_fit": 0.5,
-  "chance": 0.25,
-  "guards_hurt": 0.06,
-  "_doc": "When morale is below this and there are at least this many prisoners per fit man, each day they may rise: they all escape, and some guards are wounded."
- },
- "events": {
-  "below": 40,
-  "chance": 0.3,
-  "list": [
-   {
-    "id": "brawl",
-    "text": "A brawl breaks out in camp; %d men are hurt.",
-    "wound_share": 0.04
-   },
-   {
-    "id": "theft",
-    "text": "Someone has been into the strongbox: %d silver is gone.",
-    "silver_share": 0.12
-   },
-   {
-    "id": "food",
-    "text": "Food goes missing in the night: %d rations' worth.",
-    "food_share": 0.2
-   },
-   {
-    "id": "drink",
-    "text": "The men get into the drink; the march is slow tomorrow.",
-    "slow_days": 1
-   },
-   {
-    "id": "grumble",
-    "text": "The men grumble about their lot; morale sinks further.",
-    "morale": -6
-   }
-  ]
+  "_doc": "Each day each fit man leaves with chance (below - morale) × per_point, taking his weapon and armour."
  },
  "pay": {
   "_doc": "Pay levels the player can set: wages are multiplied by the level, morale moves by its points.",
@@ -124,7 +80,7 @@
   ]
  },
  "slaves": {
-  "_doc": "Generic slaves held by the band (women): they share the prisoners' space, eat, and lift the men's morale by per_slave_share \u00d7 slaves per fit man, up to max.",
+  "_doc": "Generic slaves held by the band (women): they share the prisoners' space, eat, and lift the men's morale by per_slave_share × slaves per fit man, up to max.",
   "per_slave_share": 40,
   "max": 15
  }

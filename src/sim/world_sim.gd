@@ -186,6 +186,7 @@ func _make_caravan(home: Market, clan: String, landed: bool) -> Group:
 	var boss := Hero.generate(rng, units, _new_id(), home.culture, "trader")
 	boss.clan = clan
 	c.heroes.append(boss)
+	add_character(boss)
 	c.name = "%s's caravan" % boss.name
 	units.raise_into(c, rng, home.culture, "caravan_guard", rng.randi_range(9, 15))
 	c.cargo = db.zeros()
@@ -255,6 +256,7 @@ func _spawn_garrisons() -> void:
 			var captain := Hero.generate(rng, units, _new_id(), m.culture, "warrior")
 			captain.clan = g.clan
 			g.heroes.append(captain)
+			add_character(captain)
 			g.name = "Garrison of %s" % s["name"]
 		else:
 			g.name = "Militia of %s" % s["name"]
@@ -407,17 +409,16 @@ func merchants_of(settlement_id: int) -> Merchants:
 	return mm
 
 
-## A character anywhere in the world by id (in a group), or null.
+## Every character in the world, by id: relations point at them by id.
+var characters := {} # id -> Hero
+
+
+func add_character(h: Hero) -> void:
+	characters[h.id] = h
+
+
 func character(id: int) -> Hero:
-	for g in groups:
-		for h in g.heroes:
-			if h.id == id:
-				return h
-	for k in garrisons:
-		for h in garrisons[k].heroes:
-			if h.id == id:
-				return h
-	return null
+	return characters.get(id)
 
 
 func _new_id() -> int:

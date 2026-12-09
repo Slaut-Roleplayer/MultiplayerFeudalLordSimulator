@@ -19,19 +19,15 @@ static func _clamp(x: int) -> int:
 	return clampi(x, int(r[0]), int(r[1]))
 
 
-## Prestige with a culture, in parts: {"name", "clothes", "slaves", "total"}. The slaves at
-## your arms are the band's slave women, up to two.
-static func prestige(h: Hero, g: Group, culture: String) -> Dictionary:
+## Prestige with a culture, in parts: {"name", "clothes", "total"}.
+static func prestige(h: Hero, culture: String) -> Dictionary:
 	var p: Dictionary = data()["prestige"]
 	var nm := int(h.prestige.get(culture, 0))
 	var cl := 0
 	var worn: String = h.equipment.get("clothes", "")
 	if UnitDB.is_clothes(worn):
 		cl = int(p["clothes"][clampi(int(worn.split("/")[1]), 0, p["clothes"].size() - 1)])
-	var sl := 0
-	if g != null:
-		sl = mini(g.slaves, int(p["slaves_at_arm"])) * int(p["per_slave_at_arm"])
-	return {"name": nm, "clothes": cl, "slaves": sl, "total": _clamp(nm + cl + sl)}
+	return {"name": nm, "clothes": cl, "total": _clamp(nm + cl)}
 
 
 static func add_prestige(h: Hero, culture: String, d: int) -> void:

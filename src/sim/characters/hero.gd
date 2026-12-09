@@ -6,18 +6,13 @@ extends RefCounted
 ## four attributes, skills capped by a third of their attribute, weapon proficiencies capped
 ## by weapon mastery, and levels earned with experience, each bringing points to spend.
 
-const TRAITS := ["honest", "greedy", "cautious", "daring", "cruel", "generous", "calculating", "proud"]
-
 var id := 0
 var name := ""
 var female := false
 var culture := ""
 var age := 30
-var faction := "" # people
 var clan := "" # realm or family, "" if landless
-var traits: Array[String] = []
 var equipment := {} # slot -> item id
-var gold := 0.0
 var alive := true
 
 # character sheet
@@ -170,7 +165,6 @@ static func generate(rng: RandomNumberGenerator, units: UnitDB, p_id: int, p_cul
 	var h := Hero.new()
 	h.id = p_id
 	h.culture = p_culture
-	h.faction = p_culture
 	h.female = rng.randf() < (0.15 if role == "warrior" else 0.2)
 	h.name = units.random_name(rng, p_culture, h.female)
 	h.age = rng.randi_range(22, 55)
@@ -185,10 +179,6 @@ static func generate(rng: RandomNumberGenerator, units: UnitDB, p_id: int, p_cul
 		h.spend_points(rng, build)
 	h.renown = rng.randi_range(0, 30) * h.level
 	h.hp = h.max_hp()
-	var pool := TRAITS.duplicate()
-	for i in rng.randi_range(1, 2):
-		var t: String = pool.pop_at(rng.randi_range(0, pool.size() - 1))
-		h.traits.append(t)
 	# Gear: a melee weapon and armour in the default gear, and a horse.
 	var m := int(units.rules["default_gear"]["material"])
 	var q := int(units.rules["default_gear"]["quality"])
@@ -254,8 +244,7 @@ func _weighted(rng: RandomNumberGenerator, weights: Dictionary, allowed: Callabl
 
 func to_dict() -> Dictionary:
 	return {"id": id, "name": name, "female": female, "culture": culture, "age": age,
-		"faction": faction, "clan": clan, "traits": traits, "equipment": equipment,
-		"gold": gold, "alive": alive, "level": level, "xp": xp, "attributes": attributes,
+		"clan": clan, "equipment": equipment, "alive": alive, "level": level, "xp": xp, "attributes": attributes,
 		"skills": skills, "proficiencies": proficiencies, "attribute_points": attribute_points,
 		"skill_points": skill_points, "proficiency_points": proficiency_points,
 		"renown": renown, "hp": hp, "prestige": prestige, "honor": honor, "relations": relations}
@@ -266,19 +255,16 @@ static func from_dict(d: Dictionary) -> Hero:
 	for k in ["id", "age", "level", "xp", "attribute_points", "skill_points", "proficiency_points", "renown", "hp"]:
 		if d.has(k):
 			h.set(k, int(d[k]))
-	for k in ["name", "culture", "faction", "clan"]:
+	for k in ["name", "culture", "clan"]:
 		if d.has(k):
 			h.set(k, str(d[k]))
 	h.female = bool(d.get("female", false))
 	h.alive = bool(d.get("alive", true))
-	h.gold = float(d.get("gold", 0.0))
 	for k in ["attributes", "skills", "proficiencies", "equipment"]:
 		var src: Dictionary = d.get(k, {})
 		var dst: Dictionary = h.get(k)
 		for kk in src:
 			dst[kk] = int(src[kk]) if k != "equipment" else src[kk]
-	for t in d.get("traits", []):
-		h.traits.append(t)
 	for k in ["prestige", "honor"]:
 		var src: Dictionary = d.get(k, {})
 		for c in src:

@@ -82,7 +82,7 @@ func refresh() -> void:
 		var parts := PackedStringArray()
 		for k in group.morale_why:
 			parts.append("%s %+d" % [k, roundi(group.morale_why[k])])
-		mrow.add_child(_label("  %d, heading for %d   (%s)" % [roundi(group.morale), roundi(group.morale_target), ", ".join(parts)], MUTED, 13))
+		mrow.add_child(_label("  %d, heading for %d%s" % [roundi(group.morale), roundi(group.morale_target), "" if parts.is_empty() else "   (%s)" % ", ".join(parts)], MUTED, 13))
 		_body.add_child(mrow)
 		var food := PackedStringArray()
 		for gi in group.cargo.size():

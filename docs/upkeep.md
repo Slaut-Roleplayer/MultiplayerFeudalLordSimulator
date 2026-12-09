@@ -5,7 +5,7 @@ It applies to the player's band; AI groups' food is folded into their wages for 
 
 ## Food
 
-Every mouth eats 0.1 unit of food a day: soldiers (wounded too), heroes and **prisoners**.
+Every mouth eats 0.1 unit of food a day: soldiers (wounded too), heroes, **prisoners** and slaves.
 Food is any good of the food or drink kinds carried in the band's cargo (grain, livestock,
 dried fish, oil, beer, wine…), eaten from all of them in proportion to what there is. Buy it
 in villages and towns (Market → Goods). The party screen shows how many days it lasts.
@@ -24,7 +24,8 @@ target, shown on the party screen with its reasons:
 | hunger | −35 on a day without enough food |
 | unpaid | −20 while your silver is below zero |
 | too many men | −1.5 per man over what the leader can lead |
-| captives | −10 × prisoners per fit man |
+| pay | see Pay below |
+| slaves | see Slaves below |
 | recent battles | +12 for a win, −18 for a defeat, fading by 15% a day |
 
 A new band fed on grain alone sits near 50; one eating five kinds, with wine and meat, near 75.
@@ -35,14 +36,12 @@ A new band fed on grain alone sits near 50; one eating five kinds, with wine and
   so 1.0 at 50, 1.4 at 100, 0.6 at 0. This holds for every battle, the player's or not.
 - **Slowness**: below 35 the band marches slower, down to 70% at 0. A night in the drink
   slows it by a fifth the next day.
-- **Bad nights** (below 40, 30% of nights): a brawl (4% of the men hurt), theft (12% of the
-  silver), food gone missing (20% of it), a night in the drink, grumbling (−6 morale).
 - **Desertion** (below 25): each night each fit man leaves with chance (25 − morale) × 0.3%,
   taking his weapon and armour.
-- **Hunger**: after 2 hungry days, 4% of the fit men fall sick (wounded) each day.
-- **Prisoners rise** (below 40, with at least one prisoner for every two fit men, 25% a
-  night): they all escape and 6% of the guards are hurt.
-
+- **Bad nights and prisoner risings** are events (data/events/camp.json, docs/events.md):
+  below 40 morale a brawl, theft from the strongbox, missing food, a night in the drink or
+  grumbling can come up, and with one prisoner for every two fit men, a plot among the
+  prisoners that can end in a breakout.
 
 ## Pay
 

@@ -52,6 +52,15 @@ static func item_key(kind: String, form: String, material: int, quality: int) ->
 ## A composed piece (kind/form/material/quality) or a plain item id, described:
 ## {kind, form, material, quality, slot, name, power, price}. {} if unknown.
 func item_info(id: String) -> Dictionary:
+	if not _info.has(id):
+		_info[id] = _item_info(id)
+	return _info[id]
+
+
+var _info := {} # item id -> item_info(), cleared when a base price changes
+
+
+func _item_info(id: String) -> Dictionary:
 	if is_horse(id):
 		var q := clampi(int(id.split("/")[1]), 0, QUALITIES - 1)
 		var hq: Dictionary = equipment["qualities"][q]
@@ -148,8 +157,14 @@ static func is_clothes(id: String) -> bool:
 	return id.begins_with("clothes/")
 
 
-var cloth_base_price := 20.0 # the "cloth" good's base price, set by whoever has the economy
-var horse_base_price := 120.0 # the "horses" good's base price, set by whoever has the economy
+var cloth_base_price := 20.0: # the "cloth" good's base price, set by whoever has the economy
+	set(v):
+		cloth_base_price = v
+		_info.clear()
+var horse_base_price := 120.0: # the "horses" good's base price, set by whoever has the economy
+	set(v):
+		horse_base_price = v
+		_info.clear()
 
 
 func shield() -> String:
@@ -307,6 +322,7 @@ func raise_into(g: Group, rng: RandomNumberGenerator, culture: String, template:
 	var total := 0.0
 	for k in mix:
 		total += float(mix[k])
+	var batch := {} # "key|armour" -> [key, kit, men]: added together, so each stack's gear is sorted once
 	for i in n:
 		var x := rng.randf() * total
 		var pick: String = mix.keys()[0]
@@ -325,7 +341,12 @@ func raise_into(g: Group, rng: RandomNumberGenerator, culture: String, template:
 			kit[shield()] = 1
 		if mounted:
 			kit[horse(q)] = 1
-		g.add_men(self, key, 1, kit)
+		var bk := key + "|" + armour
+		if not batch.has(bk):
+			batch[bk] = [key, kit, 0]
+		batch[bk][2] += 1
+	for bk in batch:
+		g.add_men(self, batch[bk][0], int(batch[bk][2]), batch[bk][1])
 
 
 func random_name(rng: RandomNumberGenerator, culture: String, female: bool) -> String:

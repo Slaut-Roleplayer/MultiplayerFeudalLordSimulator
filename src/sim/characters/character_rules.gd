@@ -64,3 +64,25 @@ func skill_cap(attribute_value: int) -> int:
 func proficiency_cap(weapon_mastery: int) -> int:
 	var c: Dictionary = data["proficiency_cap"]
 	return mini(int(c["max"]), int(c["base"]) + int(c["per_weapon_mastery"]) * weapon_mastery)
+
+
+## A d20 roll for a band (battles and events): d20 + the best hero's skill + attribute/4
+## (+ proficiency/40 if the spec names one) against spec["dc"]; 20 always succeeds, 1 always
+## fails. Returns {die, mod, total, dc, ok, skill (its name)}.
+static func roll(heroes: Array[Hero], spec: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var best := 0.0
+	for h in heroes:
+		var m := float(h.skill(spec["skill"])) + float(h.attribute(spec.get("attr", "intelligence"))) / 4.0
+		if spec.has("proficiency"):
+			m += float(h.proficiency(spec["proficiency"])) / 40.0
+		best = maxf(best, m)
+	var d := rng.randi_range(1, 20)
+	var mod := int(floor(best))
+	return {"die": d, "mod": mod, "total": d + mod, "dc": int(spec["dc"]),
+		"ok": d == 20 or (d != 1 and d + mod >= int(spec["dc"])),
+		"skill": get_shared().skill_name(spec["skill"])}
+
+
+## "Tracking roll, 11 or more", for a choice's button.
+static func roll_hint(spec: Dictionary) -> String:
+	return "%s roll, %d or more" % [get_shared().skill_name(spec["skill"]), int(spec["dc"])]

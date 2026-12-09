@@ -5,8 +5,8 @@ numbers in `data/characters/reputation.json`. All run from −100 to 100. Shown 
 of the character sheet.
 
 - **Prestige**, per culture: what your name is worth to that people (`Hero.prestige`, earned
-  in events) + your clothes + the slave women at your arms (the band's slaves, up to two).
-  The honor guard is for later.
+  in events) + your clothes. Slaves at your arms (slave companions) and the honor guard are
+  for later.
 - **Honor**, per culture (`Hero.honor`): how trustworthy that people knows you to be.
 - **Relations**, per character (`Hero.relations`): character id → number. Every character
   (player, companions, caravan masters, captains, and later chiefs, kings and their

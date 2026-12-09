@@ -55,7 +55,7 @@ func setup(p_me: Group, p_foe: Group, p_units: UnitDB, p_world: WorldData, p_rng
 
 func start() -> void:
 	terrain = Battle.terrain_at(world, (me.pos + foe.pos) * 0.5)
-	morale = [Battle._morale(me, units), Battle._morale(foe, units)]
+	morale = [Battle.start_morale(me, units), Battle.start_morale(foe, units)]
 	start_men = [me.fit_count(), foe.fit_count()]
 	log.append("You face %s on %s." % [foe.name, terrain["name"]])
 	if rules()["opening_volley"] and (_has(me, "archers") or _has(foe, "archers")):
@@ -172,21 +172,8 @@ func give_order(id: String) -> void:
 
 # --- rolls and effects -------------------------------------------------------------------
 
-## d20 + the best hero's skill + attribute/4 (+ proficiency/40) against the difficulty.
 func roll(spec: Dictionary, side: int) -> Dictionary:
-	var g: Group = me if side == 0 else foe
-	var best := 0.0
-	for h in g.heroes:
-		var m := float(h.skill(spec["skill"])) + float(h.attribute(spec["attr"])) / 4.0
-		if spec.has("proficiency"):
-			m += float(h.proficiency(spec["proficiency"])) / 40.0
-		best = maxf(best, m)
-	var d := rng.randi_range(1, 20)
-	var mod := int(floor(best))
-	var total := d + mod
-	var ok := d == 20 or (d != 1 and total >= int(spec["dc"]))
-	return {"die": d, "mod": mod, "total": total, "dc": int(spec["dc"]), "ok": ok,
-		"skill": CharacterRules.get_shared().skill_name(spec["skill"])}
+	return CharacterRules.roll((me if side == 0 else foe).heroes, spec, rng)
 
 
 func _resolve_choice(c: Dictionary, side: int) -> void:
@@ -225,24 +212,12 @@ func _apply(fx: Dictionary, side: int) -> void:
 	if fx.has("restore"):
 		var back := mini(int(round(lost[side] * float(fx["restore"]))), (me if side == 0 else foe).wounded_count())
 		if back > 0:
-			_bring_back(me if side == 0 else foe, back)
+			(me if side == 0 else foe).get_up(back)
 			lost[side] -= back
 			hurt[side] = maxi(0, hurt[side] - back)
 			log.append("   %d of the fallen get up again." % back)
 	if fx.get("end", "") == "retreat":
 		_finish(-1, -1, "You leave the field." if side == 0 else "They leave the field.", true)
-
-
-## Fallen men who get up again: wounded men back on their feet.
-func _bring_back(g: Group, n: int) -> void:
-	for k in g.wounded.keys():
-		var m := mini(n, int(g.wounded[k]))
-		g.wounded[k] = int(g.wounded[k]) - m
-		if int(g.wounded[k]) <= 0:
-			g.wounded.erase(k)
-		n -= m
-		if n <= 0:
-			return
 
 
 # --- the fighting ------------------------------------------------------------------------
@@ -257,54 +232,21 @@ func _order_factors(o: Dictionary) -> Dictionary:
 
 ## One exchange. f0/f1: each side's order factors.
 func _fight(f0: Dictionary, f1: Dictionary, label: String) -> void:
-	var r: Dictionary = Battle.rules()["close"]
-	var groups := [me, foe]
-	var f := [f0, f1]
 	var power := [_power(0, f0), _power(1, f1)]
-	var dead := [0, 0]
-	for s in 2:
-		var other: Group = groups[1 - s]
-		var per_man := other.strength(units) / maxf(1.0, other.fit_count() + other.heroes.size())
-		var kills := float(power[s]) * float(rules()["kill_rate"]) / maxf(per_man, 0.5) * float(f[1 - s].get("losses", 1.0))
-		var res := Battle._kill(other, units, kills, rng, Battle.wound_share(other))
-		dead[1 - s] = res[0]
-		hurt[1 - s] += res[1]
+	var ex := Battle.exchange(me, foe, units, power, float(rules()["kill_rate"]), rng,
+		[float(f0.get("losses", 1.0)), float(f1.get("losses", 1.0))])
+	var dead: Array = ex["dead"]
 	for s in 2:
 		lost[s] += dead[s]
-		var men := maxi(1, int(groups[s].fit_count()) + int(dead[s]))
-		morale[s] -= float(rules()["morale_loss_per_loss"]) * float(dead[s]) / men
+		hurt[s] += ex["hurt"][s]
+		morale[s] -= Battle.morale_loss(me if s == 0 else foe, dead[s], float(rules()["morale_loss_per_loss"]))
 	_last_dead = dead
 	log.append("%s you lose %d, they lose %d." % [(label + ":") if label != "" else "   Losses:", dead[0], dead[1]])
 
 
 func _power(side: int, f: Dictionary) -> float:
-	var r: Dictionary = Battle.rules()["close"]
 	var g: Group = me if side == 0 else foe
-	var other: Group = foe if side == 0 else me
-	var riders := Battle._rider_share(other, units)
-	var p := 0.0
-	for k in g.troops:
-		var u := units.unit(k)
-		var s := g.stack_strength(units, k) * float(f["all"])
-		if u["mounted"]:
-			s *= float(terrain["mounted"])
-		if u["type"] == "archer":
-			s *= float(terrain["ranged"]) * float(f["ranged"])
-		else:
-			s *= float(f["melee"])
-			if u["type"] == "spearman":
-				s *= 1.0 + float(r["spears_vs_riders"]) * riders
-		for m in mods:
-			if m["side"] != side:
-				continue
-			var hit: bool = m["what"] == "all" or (m["what"] == "ranged" and u["type"] == "archer") \
-				or (m["what"] == "mounted" and u["mounted"]) or (m["what"] == "melee" and u["type"] != "archer")
-			if hit:
-				s *= float(m["mult"])
-		p += s
-	if f["melee"] > 0.0:
-		p += g.heroes.size() * 20.0
-	return p
+	return Battle.power(g, foe if side == 0 else me, units, terrain, f, mods, side)
 
 
 func _tick_mods() -> void:
@@ -314,24 +256,14 @@ func _tick_mods() -> void:
 
 
 func _kill_what(g: Group, what: String, share: float) -> int:
+	var mounted := what == "mounted"
 	var n := 0
-	var wp := Battle.wound_share(g)
-	var side := 0 if g == me else 1
-	for k in g.troops.keys():
-		var u := units.unit(k)
-		if what == "mounted" and not u["mounted"]:
-			continue
-		var d := int(round(g.fit(k) * share))
-		var w := 0
-		for i in d:
-			if rng.randf() < wp:
-				w += 1
-		g.wound(k, w)
-		if d - w > 0:
-			g.remove_men(units, k, d - w)
-		hurt[side] += w
-		n += d
-	return n
+	for k in g.troops:
+		if not mounted or units.unit(k)["mounted"]:
+			n += g.fit(k)
+	var res := Battle._kill(g, units, n * share, rng, Battle.wound_share(g), mounted)
+	hurt[0 if g == me else 1] += res[1]
+	return res[0]
 
 
 ## The enemy's order: shoot while it can, charge when much stronger, hold when shaken.
@@ -371,20 +303,13 @@ func _has_much(g: Group, what: String) -> bool:
 func _check_end() -> bool:
 	if state == "done":
 		return true
-	var rout := float(Battle.rules()["close"]["rout_at"])
-	var broke := [morale[0] < rout or me.fit_count() == 0, morale[1] < rout or foe.fit_count() == 0]
-	if not broke[0] and not broke[1]:
+	var routed := Battle.who_breaks(me, foe, morale)
+	if routed < 0:
 		return false
-	var routed: int = (0 if morale[0] < morale[1] else 1) if broke[0] and broke[1] else (0 if broke[0] else 1)
-	var r: Dictionary = Battle.rules()["close"]
-	var fled: Group = me if routed == 0 else foe
-	var chasers: Group = foe if routed == 0 else me
-	var share := float(r["pursuit"]) + float(r["pursuit_per_rider_share"]) * Battle._rider_share(chasers, units)
-	var res := Battle._kill(fled, units, fled.fit_count() * share, rng, Battle.wound_share(fled))
-	var caught: int = res[0]
+	var res := Battle.pursue(me if routed == 0 else foe, foe if routed == 0 else me, units, rng)
 	hurt[routed] += res[1]
-	lost[routed] += caught
-	_finish(1 - routed, routed, ("Your men break and run; %d more are cut down." if routed == 0 else "They break and run; %d more are cut down.") % caught)
+	lost[routed] += res[0]
+	_finish(1 - routed, routed, ("Your men break and run; %d more are cut down." if routed == 0 else "They break and run; %d more are cut down.") % res[0])
 	return true
 
 
@@ -399,7 +324,4 @@ func _finish(winner: int, routed: int, line: String, retreat := false) -> void:
 
 ## Plain-language hint for a choice or order: what roll it needs.
 func _hint(c: Dictionary) -> String:
-	if not c.has("roll"):
-		return ""
-	var rr: Dictionary = c["roll"]
-	return "%s roll, %d or more" % [CharacterRules.get_shared().skill_name(rr["skill"]), int(rr["dc"])]
+	return CharacterRules.roll_hint(c["roll"]) if c.has("roll") else ""

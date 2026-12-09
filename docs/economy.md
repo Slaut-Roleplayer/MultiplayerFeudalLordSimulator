@@ -57,7 +57,7 @@ At startup, `WorldSim.calibrate()` adds up use and production of every good over
 
 Travel (terrain, roads, ships) is in `docs/travel.md`.
 
-A caravan is a `Group`: owned by a clan and its people (landed if the clan holds towns or castles), or a landless free trader. It has a named leader (`Hero`) with skills and traits, generic guards (unit id -> count), spare equipment items, silver, and cargo with what it paid for each good. Each town fields 1 (big towns 2), plus 12 free traders: 92 wagon caravans, each with 8 to 17 guards, plus 38 ships. Surplus silver goes home to the owners; wages are paid daily.
+A caravan is a `Group`: owned by a clan and its people (landed if the clan holds towns or castles), or a landless free trader. It has a named leader (`Hero`) with skills, generic guards (unit id -> count), spare equipment items, silver, and cargo with what it paid for each good. Each town fields 1 (big towns 2), plus 12 free traders: 92 wagon caravans, each with 8 to 17 guards, plus 38 ships. Surplus silver goes home to the owners; wages are paid daily.
 
 ### Not searching the whole map
 

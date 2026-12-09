@@ -25,35 +25,18 @@ func _init() -> void:
 	var ate := 100.0 - plain.cargo[db.index["grain"]]
 	check(ate >= 20 * 31 * 0.1 - 0.5, "everyone eats a ration a day (%.1f eaten, some may have gone missing)" % ate)
 
-	# hunger: no food, morale falls, men sicken, then desert
+	# hunger: no food, morale falls, then men desert
 	var hungry := _band(sim, rng, 40, {})
-	var news_all: Array[String] = []
 	for d in 25:
-		news_all.append_array(Upkeep.day(hungry, db, u, rng))
-	print("hungry band after 25 days: morale %d, %d men left (%d wounded)" % [hungry.morale, hungry.troop_count(), hungry.wounded_count()])
+		Upkeep.day(hungry, db, u, rng)
+	print("hungry band after 25 days: morale %d, %d men left" % [hungry.morale, hungry.troop_count()])
 	check(hungry.morale < 25, "hunger crushes morale")
 	check(hungry.troop_count() < 40, "men desert")
-	check(hungry.wounded_count() > 0, "men fall sick")
 	check(Upkeep.speed_factor(hungry) < 1.0, "a miserable band marches slowly")
-	var bad := 0
-	for l in news_all:
-		if "brawl" in l or "strongbox" in l or "goes missing" in l or "drink" in l or "grumble" in l:
-			bad += 1
-	print("bad nights: %d; e.g. %s" % [bad, news_all.slice(0, 4)])
-	check(bad > 0, "bad things happen in an unhappy camp")
 	check(Upkeep.battle_factor(hungry) < Upkeep.battle_factor(fine), "low morale weakens a band in battle")
-
-	# prisoners eat, and rise when the guards are few and glum
 	var guards := _band(sim, rng, 10, {})
 	guards.prisoners = {"irami/spearman/shield/novice": 12}
-	guards.morale = 20.0
-	var risen := false
-	for d in 30:
-		for l in Upkeep.day(guards, db, u, rng):
-			if "rise" in l:
-				risen = true
-	check(risen and guards.prisoners.is_empty(), "prisoners rise and escape")
-	check(Upkeep.mouths(_band(sim, rng, 5, {})) == 6 and Upkeep.mouths(guards) == guards.troop_count() + 1, "mouths: men, heroes, prisoners")
+	check(Upkeep.mouths(_band(sim, rng, 5, {})) == 6 and Upkeep.mouths(guards) == guards.troop_count() + 1 + 12, "mouths: men, heroes, prisoners")
 
 	# captives sell in towns too, and AI winners take and sell them
 	var town := sim.merchants_of(67)
