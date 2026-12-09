@@ -5,14 +5,14 @@ for every settlement.
 
 ## Growth
 
-Each settlement has a **reference population**: its starting one. Only the player's doings
-may change it for good (nothing does yet).
+The **references** are the starting population of each people and of the whole world (not
+of single settlements). Only the player's doings may change them for good (nothing does yet).
 
-Daily change = population × 0.3% × (1 − r), where r is the mean of three ratios: the
-settlement's, its culture's and the world's population over their references. So growth
-slows when a place, its people or the world are crowded, and speeds up when they are thin.
-By itself a settlement stays between 75% and 150% of its reference; only violence takes it
-lower. A market's production, needs, workshops and income follow its population.
+Every settlement of a people changes daily by population × 0.3% × (1 − r), r being the mean
+of its people's and the world's population over their references. Growth slows as a people
+and the world fill up past their references and speeds up as they thin out, so they stay
+well within 75%-150% of their references unless war takes them lower. A market's
+production, needs, workshops and income follow its population.
 
 ## Village militia
 
@@ -22,25 +22,35 @@ by a tenth of the gap a day.
 
 ## Violence
 
-At a village, "Attack the village" fights its militia. Once it is beaten, the spoils screen
-offers to carry off villagers as prisoners (as many as you have room for) and to put the
-village to the sword (30% of its people killed, once per victory).
+At any settlement, "Attack …" fights its garrison or militia. Once it is beaten, the spoils
+screen offers to carry off people as prisoners (as many as you have room for) and to put the
+place to the sword (30% of its people killed, once per victory). Villages, castles and
+towns alike.
 
-## Abandoned villages
+## Abandoned settlements
 
-A village under a quarter of its reference population is abandoned at midnight:
-- a ruin stays on the map ("Ruins of …"; no market, no militia);
-- its people and what is left of its militia leave as refugees for the nearest village of
+A settlement left with fewer than 50 people is abandoned at midnight:
+- a ruin stays on the map ("Ruins of …"; no market, no defenders);
+- its people and what is left of its defenders leave as refugees for the nearest village of
   their people, and join it on arrival;
-- settlers leave the most crowded town (people over reference) — of the same people if the
-  village was lost to anyone else, of another people if the player destroyed it — carrying
-  half the lost village's reference population (at most a fifth of the town), and found a
-  new village on arrival. It belongs to their people and their town's clan, has the lost
-  village's reference population and a militia of the settlers' men. So the number of
-  settlements stays the same.
-- The new site is, for now, a random land hex off the rivers, at least 4 hexes from any
-  settlement, that the settlers can walk to. The new village is named after a founder
-  ("Ama's steading") and copies the way of life of another village of its people.
+- settlers leave the biggest town of the same people if the place was lost to anyone else,
+  of another people if the player destroyed it (200-600 of them, at most 5% of the town),
+  and found a new village on arrival, of their people and their town's clan, its militia
+  their men. So the number of settlements stays the same. The new village is named after a
+  founder ("Ama's steading") and copies the way of life of another village of its people.
 
-Nothing but the player attacks villages yet, so AI destruction has no cause in the game
+## Where settlers go
+
+They look at 300 random hexes within 40 hexes of their town and keep the best:
+- **free land**: no settlement within 5 hexes; more room around is better, up to 12 hexes;
+- **good ground**: lower travel cost is better; nothing above 6 (mountains), not water, not
+  the river itself;
+- **fresh water**: a river, lake or the shore next to it;
+- **a road** within 3 hexes;
+- **not too far from home**;
+- **a random part**, so no pattern shows;
+- and it must be **reachable** on foot from their town.
+The weights are in `site` in population.json.
+
+Nothing but the player attacks settlements yet, so loss to others has no cause in the game
 for now; the path exists for when it does.

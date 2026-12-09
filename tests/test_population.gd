@@ -20,15 +20,22 @@ func _init() -> void:
 	print("%s: %d people, militia %d" % [vil.settlement["name"], vil.people, militia.troop_count()])
 	check(absi(militia.troop_count() - int(vil.people / 6.0)) <= 1, "a village's militia is a sixth of its people")
 
-	# growth: back toward the reference, never past the natural bounds
-	var low := sim.markets[(vil.slot + 1) % sim.markets.size()]
-	low.set_people(low.ref_people * 0.8)
-	var high := sim.markets[(vil.slot + 2) % sim.markets.size()]
-	high.set_people(high.ref_people * 1.45)
-	for d in 60:
+	# growth: a people thinned out grows back, a crowded one shrinks; the world's total counts too
+	var thin := "irami"
+	var crowd := "ulus"
+	for m in sim.markets:
+		if m.culture == thin:
+			m.set_people(m.people * 0.7)
+		elif m.culture == crowd:
+			m.set_people(m.people * 1.4)
+	var t0 := _total(sim, thin)
+	var c0 := _total(sim, crowd)
+	for d in 30:
 		Population.day(sim)
-	check(low.people > low.ref_people * 0.8 and low.people <= low.ref_people * 1.5, "a thin settlement grows back (%.2f)" % (low.people / low.ref_people))
-	check(high.people < high.ref_people * 1.45 and high.people >= high.ref_people * 0.75, "a crowded one shrinks (%.2f)" % (high.people / high.ref_people))
+	print("irami %.2f -> %.2f, ulus %.2f -> %.2f of reference" % [t0 / sim.ref_people[thin], _total(sim, thin) / sim.ref_people[thin], c0 / sim.ref_people[crowd], _total(sim, crowd) / sim.ref_people[crowd]])
+	check(_total(sim, thin) > t0, "a thinned-out people grows back")
+	check(_total(sim, crowd) < c0, "a crowded people shrinks")
+	var low := sim.markets[(vil.slot + 1) % sim.markets.size()]
 	var before_g := low.consume[sim.db.index["grain"]]
 	low.set_people(low.people * 1.2)
 	check(low.consume[sim.db.index["grain"]] > before_g * 1.15, "more people eat more")
@@ -44,13 +51,12 @@ func _init() -> void:
 	var taken := Population.enslave(vil, me, 5)
 	check(taken == 5 and me.prisoner_count() == 5, "villagers carried off as prisoners")
 	var count0 := _live(sim)
-	var ref_total := _ref(sim)
 	var culture := vil.culture
 	var groups0 := sim.groups.size()
 	while not vil.ruined:
 		Population.put_to_sword(vil)
 		Population.day(sim)
-	check(vil.ruined and vil.settlement.get("ruin", false) and not sim.garrisons.has(vil.id), "put to the sword again and again, the village is abandoned: a ruin")
+	check(vil.ruined and vil.settlement.get("ruin", false) and not sim.garrisons.has(vil.id), "put to the sword again and again, the village is abandoned under 50 people: a ruin")
 	var refugees: Group = null
 	var settlers: Group = null
 	for g in sim.groups:
@@ -72,7 +78,6 @@ func _init() -> void:
 	check(_live(sim) == count0, "as many settlements as before (%d / %d)" % [_live(sim), count0])
 	var newest: Market = sim.markets[sim.markets.size() - 1]
 	check(newest.role == "village" and newest.culture == settler_culture and sim.garrisons.has(newest.id), "a new village of the settlers' people, with a militia")
-	check(absf(_ref(sim) - ref_total) < 1.0, "the world's reference population is unchanged")
 	sim.advance(24.0)
 	check(newest.stock[sim.db.index["grain"]] >= 0.0 and newest.people > 0, "the new village lives (%d people)" % newest.people)
 
@@ -88,6 +93,40 @@ func _init() -> void:
 		if g.journey.get("kind", "") == "settlers" and g.journey["culture"] == v2.culture:
 			same = true
 	check(same, "settlers of the same people replace a village lost to others")
+
+	# a city can be put to the sword too
+	var town: Market = null
+	for m in sim.markets:
+		if m.role == "town" and not m.ruined and m.people < 20000:
+			town = m
+			break
+	var tp := town.people
+	Population.put_to_sword(town)
+	check(town.people < tp * 0.75, "a town put to the sword")
+
+	# where settlers go: free land, good ground, reachable, and no pattern
+	var wd := sim.world
+	var step := wd.hex.centre(0).distance_to(wd.hex.centre(wd.hex.neighbours(0)[0]))
+	var sites := []
+	var offsets := {}
+	for m in sim.markets:
+		if m.role != "town" or m.ruined or sites.size() >= 12:
+			continue
+		var p := Population.site_for(sim, m)
+		if p == Vector2.INF:
+			continue
+		sites.append(p)
+		var free := INF
+		for o in sim.markets:
+			free = minf(free, o.pos.distance_to(p) / step)
+		var h := wd.hex_at(p)
+		check(free >= 5.0, "a site on free land (%.1f hexes from the nearest settlement)" % free)
+		check(wd.terrain[h] > 0.0 and wd.river[h] < 2 and wd.terrain[h] <= 6.0, "on good dry ground")
+		check(wd.find_route(m.pos, p)["points"].size() >= 2, "reachable from the settlers' town")
+		var off := (p - m.pos) / step
+		offsets[Vector2i(roundi(off.x / 3.0), roundi(off.y / 3.0))] = true
+	print("%d sites, %d distinct offsets from home" % [sites.size(), offsets.size()])
+	check(sites.size() >= 8 and offsets.size() >= sites.size() - 1, "sites found, at no fixed offset from home")
 
 	# soldiers learn only in battle
 	var band := Group.new()
@@ -113,11 +152,11 @@ func _live(sim: WorldSim) -> int:
 	return n
 
 
-func _ref(sim: WorldSim) -> float:
+func _total(sim: WorldSim, culture: String) -> float:
 	var t := 0.0
 	for m in sim.markets:
-		if not m.ruined:
-			t += m.ref_people
+		if not m.ruined and m.culture == culture:
+			t += m.people
 	return t
 
 

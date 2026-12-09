@@ -1,19 +1,33 @@
 {
- "_doc": "Settlement populations (src/sim/world/population.gd, docs/population.md). Each settlement's reference population is its starting one; only the player's doings may change it for good.",
+ "_doc": "Populations (src/sim/world/population.gd, docs/population.md). The references are the starting population of each people and of the world; only the player's doings may change them for good.",
  "growth_per_day": 0.003,
- "_doc_growth": "Daily change = population \u00d7 growth_per_day \u00d7 (1 \u2212 r), r = the mean of the settlement's, its culture's and the world's population over their reference. Natural change keeps a settlement between natural_bounds \u00d7 its reference (it can only fall below by violence).",
- "natural_bounds": [
-  0.75,
-  1.5
- ],
+ "_doc_growth": "Every settlement of a people changes daily by population \u00d7 growth_per_day \u00d7 (1 \u2212 r), r = the mean of its people's and the world's population over their references. Growth slows as they fill up and speeds as they thin out, so peoples and the world stay well within 75%-150% of their references unless war takes them lower.",
  "militia_share": 0.1666667,
  "_doc_militia": "A village's militia is most of its able-bodied men: this share of its people. Fallen or captured militiamen are people lost; the militia refills from the people by militia_refill of the gap a day.",
  "militia_refill": 0.1,
- "ruin_below": 0.25,
- "_doc_ruin": "A village under this share of its reference population is abandoned: its people leave as refugees for the nearest village of their culture, leaving a ruin.",
+ "abandon_below": 50,
+ "_doc_abandon": "A settlement with fewer people than this is abandoned: its people leave as refugees for the nearest village of their people, leaving a ruin.",
  "put_to_sword": 0.3,
- "_doc_put_to_sword": "Share of a beaten village's people killed when the player puts it to the sword.",
- "settlers_share": 0.5,
- "_doc_settlers": "When a village is lost, settlers leave the most crowded town (of the same culture, or of another if the player destroyed it): this share of the lost village's reference population. The new village gets the lost one's reference population.",
- "new_village_min_hexes": 4
+ "_doc_put_to_sword": "Share of a beaten settlement's people killed when the player puts it to the sword.",
+ "settlers": [
+  200,
+  600
+ ],
+ "settlers_max_share": 0.05,
+ "_doc_settlers": "When a settlement is lost, settlers (this many, at most this share of their town) leave the biggest town of the same people, or of another people if the player destroyed it, and found a village.",
+ "site": {
+  "_doc": "Where settlers stop. They look at `samples` random hexes within `search_hexes` of their town and keep the best: free land around (no settlement within min_free_hexes; more free land is better, up to free_cap_hexes), good ground (low travel cost, none above max_cost), fresh water (a river or lake next to it), a road nearby, not too far from home, and a random part so no pattern shows. It must be reachable on foot.",
+  "search_hexes": 40,
+  "samples": 300,
+  "min_free_hexes": 5,
+  "free_cap_hexes": 12,
+  "max_cost": 6.0,
+  "per_free_hex": 1.0,
+  "per_cost": -1.5,
+  "water": 3.0,
+  "road": 2.0,
+  "road_hexes": 3,
+  "per_hex_from_home": -0.08,
+  "noise": 4.0
+ }
 }

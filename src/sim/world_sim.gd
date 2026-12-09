@@ -88,6 +88,7 @@ func setup(p_world: WorldData, seed := 1500) -> void:
 	_spawn_caravans()
 	_spawn_ships()
 	_spawn_garrisons()
+	Population.set_references(self)
 
 
 # --- Calibration ------------------------------------------------------------
@@ -230,6 +231,8 @@ const DEFENCE_FACTOR := {"none": 0.6, "thorn hedges": 0.8, "thorn hedge and a di
 	"fortress on high ground": 1.4, "stone walls and a citadel": 1.5}
 
 var garrisons := {} # settlement id -> Group
+var ref_people := {} # people -> starting population: the references (Population)
+var ref_world := 0.0
 
 
 func _spawn_garrisons() -> void:

@@ -61,21 +61,21 @@ func refresh() -> void:
 		_body.add_child(label("Nothing left worth taking.", MUTED, 14))
 
 
-## A beaten village militia: the village lies open.
+## A beaten garrison or militia: its settlement lies open.
 func _village() -> void:
 	if them.kind != "garrison" or not sim.slot_of.has(them.home):
 		return
 	var m := sim.market_of(them.home)
-	if m.role != "village" or m.ruined:
+	if m.ruined:
 		return
 	_body.add_child(label("%s lies open: %d people" % [m.settlement["name"], m.people], TEXT, 17))
 	var h := HBoxContainer.new()
 	var room := me.captive_room()
-	h.add_child(button("Carry off villagers (room for %d)" % room, func() -> void:
+	h.add_child(button("Carry off people (room for %d)" % room, func() -> void:
 		Population.enslave(m, me, room)
 		changed.emit()
 		refresh(), room > 0))
-	h.add_child(button("Put the village to the sword", func() -> void:
+	h.add_child(button("Put them to the sword", func() -> void:
 		Population.put_to_sword(m)
 		_sword = true
 		changed.emit()

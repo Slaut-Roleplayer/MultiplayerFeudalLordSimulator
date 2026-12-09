@@ -38,7 +38,6 @@ var culture := ""
 var role := ""
 var pop_k := 1.0 # population / 1000 (with its district)
 var people := 0.0 # the settlement's population (see Population)
-var ref_people := 0.0 # its reference population: the starting one
 var ruined := false
 var harbour := false # boats can dock here
 var on_road := false # a road passes close by (refreshed when roads are built)
@@ -72,7 +71,6 @@ func setup(p_db: EconomyDB, s: Dictionary, slot_index: int) -> void:
 		district_pop += float(d["pop"])
 	pop_k = maxf(0.05, (s["population"] + district_pop) / 1000.0)
 	people = float(s["population"])
-	ref_people = float(s.get("ref_population", people))
 	stock = db.zeros()
 	produce = db.zeros()
 	consume = db.zeros()

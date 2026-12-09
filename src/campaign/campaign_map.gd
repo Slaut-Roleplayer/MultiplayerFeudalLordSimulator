@@ -233,7 +233,7 @@ func _open_market() -> void:
 		market_panel.open(sim, player_group, here)
 
 
-## At a village: fight its militia; if none are left standing, the village lies open.
+## At a settlement: fight its garrison or militia; if none are left standing, it lies open.
 func _attack_village() -> void:
 	var g: Group = sim.garrisons.get(here.get("id", -1))
 	if g == null:
@@ -249,7 +249,9 @@ func _set_here(s: Dictionary) -> void:
 	here = s
 	var open := not s.is_empty() and not bool(s.get("ruin", false))
 	market_button.disabled = not open
-	attack_button.visible = open and s["role"] == "village" and sim.garrisons.has(s["id"])
+	attack_button.visible = open and sim.garrisons.has(s["id"])
+	if attack_button.visible:
+		attack_button.text = "Attack %s" % s["name"]
 
 
 func _travel_to(point: Vector2) -> void:
@@ -528,7 +530,7 @@ func _show_info(s: Dictionary) -> void:
 	lines.append("[color=#a99a80]%s[/color]" % kind)
 	lines.append("[color=#%s]■[/color] %s  ·  %s (%s)" % [col, _esc(world.faction_name(s["faction"])), _esc(world.clan_name(s["clan"])), world.clan_kind(s["clan"])])
 	var mk := sim.market_of(s["id"])
-	lines.append("Population %s (usual %s)" % [_thousands(int(mk.people)), _thousands(int(mk.ref_people))])
+	lines.append("Population %s" % _thousands(int(mk.people)))
 	if s["defences"] != "" and s["defences"] != "none":
 		lines.append("Defences: %s" % _esc(s["defences"]))
 	var gar: Group = sim.garrisons.get(s["id"])

@@ -1,15 +1,15 @@
 class_name Population
 extends RefCounted
-## Settlement populations (rules in data/campaign/population.json, docs/population.md).
+## Populations (rules in data/campaign/population.json, docs/population.md).
 ##
-## Every day each settlement grows or shrinks toward its reference population (its starting
-## one), more slowly as its own, its culture's and the world's population stand above their
-## references, and never past 75%-150% of its reference by itself. Only violence brings a
-## village lower: militiamen killed or carried off, villagers enslaved or put to the sword.
-## A village that falls under a quarter of its reference is abandoned: its people leave as
-## refugees for the nearest village of their culture, and a ruin is left. The number of
-## settlements stays the same: settlers leave the most crowded town (of the same culture,
-## or of another if the player destroyed the village) and found a new village.
+## The references are the starting population of each people and of the whole world. Every
+## day each settlement grows or shrinks by the same rate as the rest of its people: slower as
+## its people and the world fill up past their references, faster as they thin out. Only
+## violence empties a place fast: militiamen killed or carried off, people enslaved or put to
+## the sword. A settlement left with too few people is abandoned: its people leave as refugees
+## for the nearest village of their people, and a ruin is left. The number of settlements
+## stays the same: settlers leave the biggest town (of the same people, or of another if the
+## player destroyed it) and found a new village on free, reachable land.
 
 const PATH := "res://data/campaign/population.json"
 
@@ -27,39 +27,38 @@ static func militia_size(m: Market) -> int:
 	return int(round(m.people * float(rules()["militia_share"])))
 
 
+## The starting populations, by people and in all: the references. Called at setup.
+static func set_references(sim: WorldSim) -> void:
+	sim.ref_people = {}
+	sim.ref_world = 0.0
+	for m in sim.markets:
+		sim.ref_people[m.culture] = float(sim.ref_people.get(m.culture, 0.0)) + m.people
+		sim.ref_world += m.people
+
+
 ## The daily tick for every settlement.
 static func day(sim: WorldSim) -> void:
 	var r := rules()
 	var now := {}
-	var refs := {}
 	var world_now := 0.0
-	var world_ref := 0.0
 	for m in sim.markets:
-		if m.ruined:
-			continue
-		now[m.culture] = float(now.get(m.culture, 0.0)) + m.people
-		refs[m.culture] = float(refs.get(m.culture, 0.0)) + m.ref_people
-		world_now += m.people
-		world_ref += m.ref_people
-	var lo := float(r["natural_bounds"][0])
-	var hi := float(r["natural_bounds"][1])
+		if not m.ruined:
+			now[m.culture] = float(now.get(m.culture, 0.0)) + m.people
+			world_now += m.people
+	var rate := {} # people -> daily growth
+	for c in now:
+		var ratio: float = (float(now[c]) / maxf(1.0, float(sim.ref_people.get(c, now[c]))) + world_now / maxf(1.0, sim.ref_world)) / 2.0
+		rate[c] = float(r["growth_per_day"]) * (1.0 - ratio)
 	for m in sim.markets:
 		if m.ruined:
 			continue
 		var g: Group = sim.garrisons.get(m.id)
 		if m.role == "village" and g != null:
 			_count_losses(m, g)
-		var ratio: float = (m.people / maxf(1.0, m.ref_people) + float(now[m.culture]) / maxf(1.0, float(refs[m.culture])) + world_now / maxf(1.0, world_ref)) / 3.0
-		var delta := m.people * float(r["growth_per_day"]) * (1.0 - ratio)
-		var n := m.people + delta
-		if delta > 0.0:
-			n = minf(n, maxf(m.people, hi * m.ref_people))
-		else:
-			n = maxf(n, minf(m.people, lo * m.ref_people))
-		m.set_people(n)
+		m.set_people(m.people * (1.0 + float(rate[m.culture])))
 		if m.role == "village" and g != null:
 			_refill(sim, m, g)
-		if m.role == "village" and m.people < float(r["ruin_below"]) * m.ref_people:
+		if m.people < float(r["abandon_below"]):
 			abandon(sim, m, m.settlement.get("last_raider", "") == "player")
 
 
@@ -79,7 +78,7 @@ static func _refill(sim: WorldSim, m: Market, g: Group) -> void:
 	g.militia_seen = g.troop_count()
 
 
-## The player, having beaten a village's militia, puts its people to the sword.
+## The player, having beaten a settlement's defenders, puts its people to the sword.
 static func put_to_sword(m: Market) -> int:
 	var dead := int(round(m.people * float(rules()["put_to_sword"])))
 	m.set_people(m.people - dead)
@@ -99,14 +98,13 @@ static func enslave(m: Market, g: Group, n: int) -> int:
 	return n
 
 
-# --- a village lost ------------------------------------------------------------------
+# --- a settlement lost ------------------------------------------------------------------
 
-## The village is abandoned: a ruin stays, its people and what is left of its militia leave
-## as refugees, and settlers set out to found a village elsewhere.
+## The settlement is abandoned: a ruin stays, its people and what is left of its defenders
+## leave as refugees, and settlers set out to found a village elsewhere.
 static func abandon(sim: WorldSim, m: Market, by_player: bool) -> void:
 	var g: Group = sim.garrisons.get(m.id)
 	var people := int(m.people)
-	var lost_ref := m.ref_people
 	m.ruin()
 	sim.garrisons.erase(m.id)
 	var to := _nearest_village(sim, m.pos, m.culture, m)
@@ -117,7 +115,7 @@ static func abandon(sim: WorldSim, m: Market, by_player: bool) -> void:
 		refugees.people = people
 		refugees.journey = {"kind": "refugees", "to": to.slot, "from": m.id}
 		_set_off(sim, refugees, m, to.pos)
-	_send_settlers(sim, m, lost_ref, by_player)
+	_send_settlers(sim, m, by_player)
 
 
 static func _nearest_village(sim: WorldSim, p: Vector2, culture: String, not_this: Market) -> Market:
@@ -144,54 +142,73 @@ static func _set_off(sim: WorldSim, g: Group, from: Market, to: Vector2) -> void
 	sim.groups.append(g)
 
 
-## Settlers from the most crowded town (by people over reference) of the culture, or of
-## another culture when the player destroyed the village, go to found a new one.
-static func _send_settlers(sim: WorldSim, lost: Market, lost_ref: float, by_player: bool) -> void:
+## Settlers from the biggest town of the people (of another people when the player
+## destroyed the settlement) go to found a new village.
+static func _send_settlers(sim: WorldSim, lost: Market, by_player: bool) -> void:
+	var r := rules()
 	var origin: Market = null
 	for towns_only in [true, false]: # a city if the people have one, else any of their places
 		for t in sim.markets:
 			if t.ruined or t == lost or (towns_only and t.role != "town") or (t.culture == lost.culture) == by_player:
 				continue
-			if origin == null or t.people / t.ref_people > origin.people / origin.ref_people:
+			if origin == null or t.people > origin.people:
 				origin = t
 		if origin != null:
 			break
 	if origin == null:
 		return
-	var site := _site(sim, origin)
+	var site := site_for(sim, origin)
 	if site == Vector2.INF:
 		return
-	var n := int(minf(lost_ref * float(rules()["settlers_share"]), origin.people * 0.2))
+	var n := mini(sim.rng.randi_range(int(r["settlers"][0]), int(r["settlers"][1])), int(origin.people * float(r["settlers_max_share"])))
 	origin.set_people(origin.people - n)
 	var g := Group.new()
 	g.kind = "settlers"
 	g.name = "Settlers from %s" % origin.settlement["name"]
 	g.people = n
 	g.clan = origin.settlement.get("clan", "")
-	sim.units.raise_into(g, sim.rng, origin.culture, "militia", int(round(n * float(rules()["militia_share"]))))
-	g.journey = {"kind": "settlers", "at": site, "from": origin.id, "ref": lost_ref, "culture": origin.culture}
+	sim.units.raise_into(g, sim.rng, origin.culture, "militia", int(round(n * float(r["militia_share"]))))
+	g.journey = {"kind": "settlers", "at": site, "from": origin.id, "culture": origin.culture}
 	_set_off(sim, g, origin, site)
 
 
-## A place for a new village, for now anywhere on land the settlers can walk to, off the
-## rivers and a few hexes from any other settlement. Vector2.INF if none was found.
-static func _site(sim: WorldSim, origin: Market) -> Vector2:
+## Where settlers from `origin` found their village: of `samples` random hexes near their
+## town, the best by free land around, good ground, fresh water, a road nearby and the way
+## home, plus a random part so no pattern shows; it must be reachable on foot.
+## Vector2.INF if nowhere will do.
+static func site_for(sim: WorldSim, origin: Market) -> Vector2:
 	var w := sim.world
-	var keep := float(rules()["new_village_min_hexes"]) * w.hex.unit
-	for i in 200:
-		var h := sim.rng.randi_range(0, w.hex.count() - 1)
-		if w.terrain[h] <= 0.0 or w.river[h] >= 2:
-			continue
-		var p := w.hex.centre(h)
-		var crowded := false
+	var p: Dictionary = rules()["site"]
+	var step := w.hex.centre(0).distance_to(w.hex.centre(w.hex.neighbours(0)[0])) # px per hex
+	var home: int = w.settlement_hex.get(origin.id, w.hex_at(origin.pos))
+	var area := w.hex.within(home, int(p["search_hexes"]))
+	var scored := []
+	for i in int(p["samples"]):
+		var h := area[sim.rng.randi_range(0, area.size() - 1)]
+		var cost := w.terrain[h]
+		if cost <= 0.0 or w.river[h] >= 2 or cost > float(p["max_cost"]):
+			continue # water, the river itself, or mountains
+		var at := w.hex.centre(h)
+		var free := INF
 		for m in sim.markets:
-			if m.pos.distance_to(p) < keep:
-				crowded = true
-				break
-		if crowded:
+			free = minf(free, m.pos.distance_to(at) / step)
+		if free < float(p["min_free_hexes"]):
 			continue
-		if w.find_route(origin.pos, p)["points"].size() >= 2:
-			return p
+		var wet := false
+		for j in w.hex.within(h, 1):
+			if w.river[j] >= 1 or w.water[j] > 0 or w.terrain[j] <= 0.0:
+				wet = true
+		var score := float(p["per_free_hex"]) * minf(free, float(p["free_cap_hexes"])) \
+			+ float(p["per_cost"]) * cost \
+			+ (float(p["water"]) if wet else 0.0) \
+			+ (float(p["road"]) if w.roads.nearest(at, int(p["road_hexes"])) >= 0 else 0.0) \
+			+ float(p["per_hex_from_home"]) * origin.pos.distance_to(at) / step \
+			+ sim.rng.randf() * float(p["noise"])
+		scored.append([score, at])
+	scored.sort_custom(func(x, y): return x[0] > y[0])
+	for i in mini(5, scored.size()):
+		if w.find_route(origin.pos, scored[i][1])["points"].size() >= 2:
+			return scored[i][1]
 	return Vector2.INF
 
 
@@ -217,8 +234,8 @@ static func arrive(sim: WorldSim, g: Group) -> void:
 			found_village(sim, g)
 
 
-## A new village where the settlers stop: of their culture and clan, with the lost
-## village's reference population, its people the settlers, its militia their men.
+## A new village where the settlers stop: of their people and their town's clan, its
+## people the settlers, its militia their men.
 static func found_village(sim: WorldSim, g: Group) -> Market:
 	var w := sim.world
 	var culture: String = g.journey["culture"]
@@ -238,7 +255,7 @@ static func found_village(sim: WorldSim, g: Group) -> Market:
 	var founder := sim.units.random_name(sim.rng, culture, false)
 	var s := {"id": id, "name": "%s's steading" % founder, "role": "village", "source_kind": "village",
 		"x": g.pos.x, "y": g.pos.y, "pos": g.pos, "hex": w.hex_at(g.pos), "clan": g.clan, "faction": culture,
-		"population": g.people, "ref_population": float(g.journey["ref"]), "defences": "none",
+		"population": g.people, "defences": "none",
 		"livelihood": pattern.get("livelihood", "farming"), "note": "", "produces": pattern.get("produces", []),
 		"food": pattern.get("food", ""), "villages": [], "bound_to": centre.id if centre != null else 0}
 	w.settlements.append(s)
