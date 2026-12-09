@@ -1,0 +1,31 @@
+class_name RTSoldier
+extends RefCounted
+## One man on the field of a real-time battle (RTSim): a circle with a sword, a spear or a bow.
+
+var side := 0
+var key := "" # unit key; "" for the hero
+var hero: Hero # the player's hero, if this is him
+var group := "infantry" # infantry, cavalry, missile, missile_cavalry (or a group the player made)
+var pos := Vector2.ZERO
+var vel := Vector2.ZERO
+var facing := Vector2.RIGHT
+var hp := 60.0
+var max_hp := 60.0
+var atk := 5.0
+var def := 2.0
+var weapon := "melee" # melee, polearm, ranged
+var shield := false
+var mounted := false
+var female := false
+var cooldown := 0.0 # seconds until the next blow or shot
+var ammo := 0
+var alive := true
+var fleeing := false
+var gone := false # dead, or fled off the field
+var target: RTSoldier
+var slot := Vector2.ZERO # where his formation wants him
+var think_in := 0.0 # seconds until he looks for a new target
+
+
+func active() -> bool:
+	return alive and not gone and not fleeing

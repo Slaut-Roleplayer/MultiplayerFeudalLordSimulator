@@ -1,0 +1,34 @@
+{
+ "_doc": "Real-time battle keys. Movement uses physical key positions (W A S D on QWERTY are Z Q S D on AZERTY), so it works on either; change any key here by its Godot key name.",
+ "up": "W",
+ "left": "A",
+ "down": "S",
+ "right": "D",
+ "groups": {
+  "1": "infantry",
+  "2": "cavalry",
+  "3": "missile",
+  "4": "missile_cavalry",
+  "QuoteLeft": "all",
+  "0": "all"
+ },
+ "orders": {
+  "F1": "move",
+  "F2": "follow",
+  "F3": "hold",
+  "F4": "charge"
+ },
+ "formations": {
+  "F5": "line",
+  "F6": "loose",
+  "F7": "shieldwall",
+  "F8": "square",
+  "F9": "wedge"
+ },
+ "fire": {
+  "F10": "fire_toggle",
+  "F11": "skirmish_toggle"
+ },
+ "pause": "Space",
+ "retreat": "Escape"
+}

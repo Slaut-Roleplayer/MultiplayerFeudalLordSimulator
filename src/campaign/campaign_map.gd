@@ -11,6 +11,7 @@ extends Node2D
 ##   --strong=N (add N warriors before fighting)  --rounds=N (play N steps of the battle)
 ##   --event=ID (open an event)
 ##   --tavern=ID (open the tavern of a settlement)
+##   --fight --rt=SECONDS (the real-time battle, after that many seconds)
 
 ## Game hours per real second: Normal about 96 s a day, Fast about 53 s, Fastest about 34 s.
 const SPEEDS := [0.0, 0.25, 0.45, 0.7]
@@ -39,6 +40,9 @@ var player: Hero
 var player_group: Group
 var party_panel: PartyPanel
 var event_panel: EventPanel
+var battle_choice: BattleChoice
+var hud: CanvasLayer
+var rt_view: RTView
 var events: CampaignEvents
 var journal: Array[String] = [] # what happened to the band, latest last
 var _event_fight := {} # the fight an event started: its on_win / on_loss
@@ -386,7 +390,7 @@ func _build_hud() -> void:
 	sepia.material = sm
 	wash.add_child(sepia)
 
-	var hud := CanvasLayer.new()
+	hud = CanvasLayer.new()
 	hud.layer = 2
 	add_child(hud)
 
@@ -466,6 +470,9 @@ func _build_hud() -> void:
 	battle_screen = BattleScreen.new()
 	battle_screen.finished.connect(_battle_over)
 	hud.add_child(battle_screen)
+	battle_choice = BattleChoice.new()
+	battle_choice.chosen.connect(_fight)
+	hud.add_child(battle_choice)
 	tavern_panel = TavernPanel.new()
 	tavern_panel.changed.connect(_on_player_changed)
 	hud.add_child(tavern_panel)
@@ -768,13 +775,30 @@ func _follow(dh: float) -> void:
 		party.go_to(pursuit.pos)
 
 
-## The player attacks: the battle screen (TacticalBattle) takes over until it's decided.
+## The player attacks: he chooses to fight it himself (RTView) or to command from the rear
+## (the round-by-round battle screen, TacticalBattle).
 func _attack(other: Group) -> void:
 	encounter.visible = false
 	_foe = other
-	var tb := TacticalBattle.new()
 	player_group.pos = party.position
-	tb.setup(player_group, other, sim.units, world, sim.rng)
+	_set_speed(0)
+	battle_choice.ask(player_group, other)
+
+
+func _fight(real_time: bool) -> void:
+	if real_time:
+		var rt := RTSim.new()
+		rt.setup(player_group, _foe, sim.units, world, sim.rng, player)
+		rt_view = RTView.new()
+		hud.add_child(rt_view)
+		rt_view.start(rt, world.faction_colour(START_FACTION), world.faction_colour(_foe.faction) if _foe.faction != START_FACTION else Color(0.75, 0.25, 0.2))
+		rt_view.finished.connect(func(rep: Dictionary) -> void:
+			rt_view.queue_free()
+			rt_view = null
+			_battle_over(rep))
+		return
+	var tb := TacticalBattle.new()
+	tb.setup(player_group, _foe, sim.units, world, sim.rng)
 	tb.start()
 	battle_screen.open(tb)
 
@@ -833,7 +857,7 @@ func _update_context() -> void:
 func _offer_event(e: Dictionary) -> void:
 	if e.is_empty():
 		return
-	if event_panel.visible or battle_screen.visible or encounter.visible or loot_panel.visible:
+	if event_panel.visible or battle_screen.visible or encounter.visible or loot_panel.visible or rt_view != null or battle_choice.visible:
 		_pending_event = e
 		return
 	_set_speed(0)
@@ -967,7 +991,14 @@ func _run_cli() -> void:
 				if args.has("strong"):
 					sim.units.raise_into(player_group, sim.rng, START_FACTION, "warband", int(args["strong"]))
 				_attack(near)
-				for i in int(args.get("rounds", "0")):
+				if args.has("rt"): # the real-time battle, run --rt=SECONDS with the hero fighting on his own
+					_fight(true)
+					rt_view.sim.hero_ai = true
+					for i in int(float(args["rt"]) * 30.0):
+						rt_view.sim.step(1.0 / 30.0)
+				else:
+					_fight(false)
+				for i in (0 if args.has("rt") else int(args.get("rounds", "0"))):
 					var tb := battle_screen.battle
 					if tb.state == "event":
 						var cs := tb.choices()
@@ -977,7 +1008,8 @@ func _run_cli() -> void:
 								break
 					elif tb.state == "orders":
 						tb.give_order("advance")
-				battle_screen.refresh()
+				if not args.has("rt"):
+					battle_screen.refresh()
 	if args.has("market"):
 		_set_here(world.by_id[int(args["market"])])
 		_open_market()

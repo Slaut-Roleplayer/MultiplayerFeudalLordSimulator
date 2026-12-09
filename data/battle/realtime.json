@@ -1,0 +1,99 @@
+{
+ "_doc": "Real-time battles (src/battle_rt/, docs/realtime_battle.md). Distances in field pixels, times in seconds.",
+ "field": [
+  1800,
+  1100
+ ],
+ "max_on_field": 300,
+ "_doc_max": "At most this many soldiers on the field; each side gets its share by numbers, the rest come in waves from its edge when its men on the field fall under wave_at of its share.",
+ "wave_at": 0.5,
+ "radius": 6.0,
+ "speed": {
+  "foot": 42.0,
+  "mounted": 95.0,
+  "hero": 55.0,
+  "_doc": "px/s; terrain scales mounted speed by its 'mounted' factor"
+ },
+ "weapons": {
+  "melee": {
+   "reach": 15.0,
+   "cooldown": 1.0,
+   "damage": 1.0
+  },
+  "polearm": {
+   "reach": 24.0,
+   "cooldown": 1.25,
+   "damage": 0.95,
+   "vs_riders": 1.8
+  },
+  "ranged": {
+   "reach": 11.0,
+   "cooldown": 1.3,
+   "damage": 0.45,
+   "range": 330.0,
+   "reload": 2.2,
+   "ammo": 20,
+   "arrow_speed": 480.0,
+   "arrow_damage": 0.9
+  }
+ },
+ "hit": {
+  "min": 0.1,
+  "max": 0.95,
+  "_doc": "chance to land a blow: atk / (atk + target def), within min-max"
+ },
+ "damage": {
+  "per_atk": 1.4,
+  "armour_k": 12.0,
+  "_doc": "a blow does atk \u00d7 per_atk \u00d7 weapon damage \u00d7 armour_k / (armour_k + target def) \u00d7 a roll of 0.7-1.3"
+ },
+ "charge": {
+  "bonus": 1.8,
+  "min_speed": 60.0,
+  "_doc": "a rider moving at least min_speed strikes with this bonus"
+ },
+ "shield_block": {
+  "front": 0.6,
+  "wall": 0.85,
+  "_doc": "chance a shield stops an arrow from the front (in a shield wall: wall)"
+ },
+ "morale": {
+  "start": 70.0,
+  "per_loss": 120.0,
+  "rout_at": 25.0,
+  "flee_chance": 0.4,
+  "_doc": "a side's morale starts at start \u00d7 its pre-battle spirits (Battle.start_morale); each of its men falling costs per_loss / men it started with; under rout_at its men start running (each second with flee_chance \u00d7 (1 - morale/rout_at))"
+ },
+ "formations": {
+  "line": {
+   "spacing": 15.0,
+   "width": 30
+  },
+  "loose": {
+   "spacing": 30.0,
+   "width": 20
+  },
+  "shieldwall": {
+   "spacing": 12.0,
+   "width": 30,
+   "def_bonus": 4.0
+  },
+  "square": {
+   "spacing": 14.0
+  },
+  "wedge": {
+   "spacing": 15.0
+  }
+ },
+ "skirmish_keep": 0.6,
+ "_doc_skirmish": "skirmishers keep at least this share of their range from the nearest enemy",
+ "enemy_charge_after": 6.0,
+ "hero": {
+  "hp": 100,
+  "atk": 6.0,
+  "def": 3.0,
+  "per_strength": 0.5,
+  "per_agility": 0.25,
+  "_doc": "a hero's hp, base atk and def, plus Strength and Agility, plus his weapon and armour"
+ }
+}
