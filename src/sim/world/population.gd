@@ -5,7 +5,7 @@ extends RefCounted
 ## The references are the starting population of each people and of the whole world. Every
 ## day each settlement grows or shrinks by the same rate as the rest of its people: slower as
 ## its people and the world fill up past their references, faster as they thin out. Only
-## violence empties a place fast: militiamen killed or carried off, people enslaved or put to
+## violence empties a place fast: levies killed or carried off, people enslaved or put to
 ## the sword. A settlement left with too few people is abandoned: its people leave as refugees
 ## for the nearest village of their people, and a ruin is left. The number of settlements
 ## stays the same: settlers leave the biggest town (of the same people, or of another if the
@@ -22,14 +22,73 @@ static func rules() -> Dictionary:
 	return _rules
 
 
-## A settlement's garrison (a militia in villages) at full strength: most of its able-bodied men.
-static func militia_size(m: Market) -> int:
-	return int(round(m.people * float(rules()["militia_share"])))
+## The levy: in war, a tenth of the people thrown a hatchet or a spear.
+static func levy_size(m: Market) -> int:
+	return int(m.people * float(rules()["militia_share"]))
 
 
-## The kind of men it raises: militia in villages, garrison troops in towns and castles.
-static func template(m: Market) -> String:
-	return "militia" if m.role == "village" else "garrison"
+## A town's or castle's garrison of soldiers at full strength (none in villages).
+static func garrison_size(m: Market) -> int:
+	var gr: Dictionary = rules()["garrison"]
+	if not gr.has(m.role):
+		return 0
+	var r: Dictionary = gr[m.role]
+	var k := float(gr["defences"].get(m.settlement.get("defences", "none"), 1.0))
+	return clampi(int((float(r["base"]) + m.people / float(r["per_people"])) * k), int(r["min"]), int(r["max"]))
+
+
+## War at the gates: the levy joins the garrison. Its men are the novices of the group
+## (garrison soldiers are trained or better). Spirits are those of the mix.
+static func call_levy(sim: WorldSim, m: Market) -> void:
+	var g: Group = sim.garrisons.get(m.id)
+	if g == null or g.levied > 0:
+		return
+	var pros := g.troop_count()
+	sim.units.raise_into(g, sim.rng, m.culture, rules()["levy_template"], levy_size(m))
+	var n := g.troop_count() - pros
+	g.levied = n
+	g.pos = m.pos
+	g.morale = (pros * 50.0 + n * float(rules()["levy_morale"])) / maxf(1.0, pros + n)
+
+
+## The fight is over: the levies who are left go home; those who fell or were carried off
+## are people lost.
+static func disband_levy(sim: WorldSim, m: Market) -> void:
+	var g: Group = sim.garrisons.get(m.id)
+	if g == null or g.levied <= 0:
+		return
+	var back := 0
+	for k in g.troops.keys():
+		if sim.units.unit(k)["rank"] == 0:
+			var n := int(g.troops[k])
+			back += n
+			g.remove_men(sim.units, k, n)
+	for id in g.items.keys():
+		g.items.erase(id) # their clubs and gambesons go home with them
+	m.set_people(m.people - maxi(0, g.levied - back))
+	g.levied = 0
+	g.morale = 50.0
+
+
+## How strong a place's defence would be: its garrison and its levy.
+static func defence_strength(sim: WorldSim, m: Market) -> float:
+	var g: Group = sim.garrisons.get(m.id)
+	var s := g.strength(sim.units) if g != null else 0.0
+	if g == null or g.levied == 0:
+		s += levy_size(m) * levy_man(sim) * Upkeep.battle_factor_at(float(rules()["levy_morale"]))
+	return s
+
+
+static var _levy_man := 0.0
+
+
+## The strength of one levy man.
+static func levy_man(sim: WorldSim) -> float:
+	if _levy_man == 0.0:
+		var g := Group.new()
+		sim.units.raise_into(g, sim.rng, "torc", rules()["levy_template"], 100)
+		_levy_man = g.strength(sim.units) / 100.0
+	return _levy_man
 
 
 ## The starting populations, by people and in all: the references. Called at setup.
@@ -59,28 +118,70 @@ static func day(sim: WorldSim) -> void:
 			continue
 		var g: Group = sim.garrisons.get(m.id)
 		if g != null:
-			_count_losses(m, g)
+			disband_levy(sim, m) # whoever fought today has gone home
 		m.set_people(m.people * (1.0 + float(rate[m.culture])))
 		if g != null:
 			_refill(sim, m, g)
+		_prosper(sim, m, float(now[m.culture]) / maxf(1.0, float(sim.ref_people.get(m.culture, now[m.culture]))))
 		if m.people < float(r["abandon_below"]):
 			abandon(sim, m, m.settlement.get("last_raider", "") == "player")
 
 
-## Defenders who fell or were carried off since the last count are people lost.
-static func _count_losses(m: Market, g: Group) -> void:
-	var men := g.troop_count()
-	if men < g.militia_seen:
-		m.set_people(m.people - (g.militia_seen - men))
-	g.militia_seen = men
-
-
+## The garrison makes up its losses, a little a day.
 static func _refill(sim: WorldSim, m: Market, g: Group) -> void:
-	var gap := militia_size(m) - g.troop_count()
+	var gap := garrison_size(m) - g.troop_count()
 	if gap > 0:
-		var n := ceili(gap * float(rules()["militia_refill"]))
-		sim.units.raise_into(g, sim.rng, m.culture, template(m), n)
-	g.militia_seen = g.troop_count()
+		sim.units.raise_into(g, sim.rng, m.culture, "garrison", ceili(gap * float(rules()["garrison"]["refill"])))
+
+
+# --- prosperity and disasters ----------------------------------------------------------
+
+## Prosperity grows a little every day; the higher it and the people stand above their
+## references, the likelier a disaster.
+static func _prosper(sim: WorldSim, m: Market, crowding: float) -> void:
+	var p: Dictionary = rules()["prosperity"]
+	m.prosperity = minf(float(p["max"]), m.prosperity + float(p["growth_per_day"]))
+	if sim.rng.randf() < disaster_chance(m, crowding):
+		disaster(sim, m, _pick(sim.rng, rules()["disasters"]["list"]))
+
+
+## The daily chance of a disaster: the more prosperous the place and the more crowded its
+## people (people over their reference), the likelier.
+static func disaster_chance(m: Market, crowding: float) -> float:
+	var d: Dictionary = rules()["disasters"]
+	var ref := float(rules()["prosperity"]["reference"])
+	return float(d["per_year"]) / float(Lords.rules()["life"]["year_days"]) * (1.0
+		+ float(d["prosperity_weight"]) * maxf(0.0, m.prosperity / ref - 1.0)
+		+ float(d["crowding_weight"]) * maxf(0.0, crowding - 1.0))
+
+
+static func _pick(rng: RandomNumberGenerator, list: Array) -> Dictionary:
+	var total := 0.0
+	for x in list:
+		total += float(x["weight"])
+	var r := rng.randf() * total
+	for x in list:
+		r -= float(x["weight"])
+		if r <= 0.0:
+			return x
+	return list[0]
+
+
+## A tornado, a drought, a flood, an epidemic, a fire: people die and prosperity falls.
+static func disaster(sim: WorldSim, m: Market, d: Dictionary) -> void:
+	var share := sim.rng.randf_range(float(d["people"][0]), float(d["people"][1]))
+	m.set_people(m.people * (1.0 - share))
+	m.prosperity = maxf(0.0, m.prosperity + float(d["prosperity"]))
+	sim.news.append((d["text"] as String) % m.settlement["name"])
+
+
+## Ransacked: the raiders take what is worth taking from every home, and prosperity falls.
+## Returns the silver taken.
+static func ransack(m: Market) -> float:
+	var p: Dictionary = rules()["prosperity"]
+	var silver := floorf(m.people * float(p["silver_per_person"]) * m.prosperity / float(p["reference"]))
+	m.prosperity = maxf(0.0, m.prosperity + float(p["ransack"]))
+	return silver
 
 
 # --- a settlement lost ------------------------------------------------------------------
@@ -208,13 +309,6 @@ static func arrive(sim: WorldSim, g: Group) -> void:
 				if to == null:
 					return
 			to.set_people(to.people + g.people)
-			var militia: Group = sim.garrisons.get(to.id)
-			if militia != null:
-				for k in g.troops:
-					militia.add_men(sim.units, k, int(g.troops[k]), {})
-				for id in g.items:
-					militia.add_item(id, int(g.items[id]))
-				militia.militia_seen = militia.troop_count()
 		"settlers":
 			found_village(sim, g)
 
@@ -249,16 +343,14 @@ static func found_village(sim: WorldSim, g: Group) -> Market:
 	if centre != null:
 		centre.settlement["villages"].append(id)
 	var m := sim.add_market(s)
-	var militia := g
+	var militia := Group.new()
+	militia.id = sim._new_id()
 	militia.kind = "garrison"
-	militia.name = "Militia of %s" % s["name"]
+	militia.name = "Levy of %s" % s["name"]
 	militia.home = id
 	militia.faction = culture
 	militia.landed = true
-	militia.people = 0
-	militia.journey = {}
 	militia.pos = m.pos
 	militia.at = m.slot
-	militia.militia_seen = militia.troop_count()
 	sim.garrisons[id] = militia
 	return m

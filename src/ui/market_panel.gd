@@ -26,8 +26,7 @@ func refresh() -> void:
 	var mer := sim.merchants_of(settlement["id"])
 	var units := sim.units
 	title("Market of %s" % settlement["name"])
-	_body.add_child(label("Your silver %d   ·   cargo %d of %d   ·   the market holds %d silver" % [
-		me.gold, me.cargo_weight(sim.db), me.capacity, mer.market.gold], MUTED, 14))
+	_body.add_child(label("Your silver %d   ·   cargo %d of %d" % [me.gold, me.cargo_weight(sim.db), me.capacity], MUTED, 14))
 
 	if mer.kinds.is_empty():
 		_body.add_child(label("No smith, armourer or horse dealer here.", MUTED, 14))

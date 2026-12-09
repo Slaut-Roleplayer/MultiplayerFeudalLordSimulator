@@ -94,14 +94,13 @@ static func _lord_plan(sim: WorldSim, g: Group) -> void:
 	var r := Lords.rules()
 	var step := _hex_px(sim)
 	var mine := g.strength(sim.units)
-	if Lords.wants_war(g):
+	if Lords.wants_war(sim, g):
 		var best: Market = null
 		var reach := float(r["war"]["range_hexes"]) * step
 		for m in sim.markets:
 			if m.ruined or m.id in lord.holdings or m.pos.distance_to(g.pos) > reach:
 				continue
-			var def: Group = sim.garrisons.get(m.id)
-			var theirs := def.strength(sim.units) if def != null else 0.0
+			var theirs := Population.defence_strength(sim, m)
 			if mine > theirs * float(r["war"]["margin"]) and (best == null or m.pos.distance_squared_to(g.pos) < best.pos.distance_squared_to(g.pos)):
 				best = m
 		if best != null and _go(sim, g, best.pos, {"do": "war", "target": best.id}):
@@ -126,14 +125,15 @@ static func _assault(sim: WorldSim, g: Group, settlement_id: int) -> void:
 	var m := sim.market_of(settlement_id)
 	if m.ruined:
 		return
+	Population.call_levy(sim, m)
 	var def: Group = sim.garrisons.get(m.id)
 	var won := true
 	if def != null and def.fit_count() > 0:
-		def.pos = m.pos
 		won = int(sim.fight(g, def, sim.player_pos)["winner"]) == 0
 	if won and sim.groups.has(g):
 		var line := Hostile.act(sim, Hostile.choose(sim.rng), m, g, g.leader(), false)
 		sim.news.append(line)
+	Population.disband_levy(sim, m)
 
 
 # --- bandits -------------------------------------------------------------------------

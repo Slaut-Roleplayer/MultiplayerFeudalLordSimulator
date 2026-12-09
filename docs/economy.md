@@ -41,7 +41,7 @@ Only outside pressure goes beyond that band: a caravan buying out a reserve or d
 
 A good nobody in the place makes or uses sells for x0.5 and is bought at x0.6, so it can't be dumped there. Buying and selling move the price step by step, so a big sale earns less per unit than a small one.
 
-Markets pay from their own silver. They earn a daily income (people's work and taxes: a share of what they make), with savings capped at 30 days of income.
+Markets have no silver of their own: they buy and sell at their prices without limit. Each settlement has a prosperity instead (docs/population.md), which sets its lord's taxes.
 
 ## Calibration
 
@@ -82,4 +82,4 @@ The index work is spread over the day: each hour refreshes a 24th of the goods, 
 
 ## Knobs
 
-`Market.MARKET_SHARE`, `BUFFER_DAYS`, `GOLD_DAYS`, `RESERVE`, `LEAN_START`, `GLUT`, `PLENTY_USE`, `TRADE_STOCK_DAYS`; `WorldSim.TARGET` (calibration), `PEDDLER_*`, `SUPPLY_*`, caravan counts; `CaravanAI.SLIP`, `RESALE`, `CHEAP_GOODS`; `MarketIndex.NEAR`, `TOP`, `ROUTES`. Data files hold the rest.
+`Market.MARKET_SHARE`, `BUFFER_DAYS`, `RESERVE`, `LEAN_START`, `GLUT`, `PLENTY_USE`, `TRADE_STOCK_DAYS`; `WorldSim.TARGET` (calibration), `PEDDLER_*`, `SUPPLY_*`, caravan counts; `CaravanAI.SLIP`, `RESALE`, `CHEAP_GOODS`; `MarketIndex.NEAR`, `TOP`, `ROUTES`. Data files hold the rest.

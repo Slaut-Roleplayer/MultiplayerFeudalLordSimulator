@@ -42,7 +42,7 @@ func _init() -> void:
 	var men := army.troop_count()
 	army.gold = 100000.0
 	Lords.day(sim)
-	check(army.troop_count() > men or army.troop_count() >= lord.party_limit(), "he hires men (%d -> %d)" % [men, army.troop_count()])
+	check(army.troop_count() > men or army.troop_count() >= army.size_limit(sim.db), "he hires men (%d -> %d)" % [men, army.troop_count()])
 
 	# war: a full army marches on a weaker place, beats it and does one of the four things
 	var village: Market = null
@@ -53,8 +53,8 @@ func _init() -> void:
 	army.pos = village.pos + Vector2(3, 3)
 	army.path = PackedVector2Array()
 	army.plan = {}
-	sim.units.raise_into(army, sim.rng, lord.culture, "warband", lord.party_limit())
-	check(Lords.wants_war(army), "a full army wants war")
+	sim.units.raise_into(army, sim.rng, lord.culture, "warband", army.size_limit(sim.db))
+	check(Lords.wants_war(sim, army), "a full army wants war")
 	WarbandAI.think(sim, army, 1)
 	check(army.plan.get("do", "") == "war", "it picks a target (%s)" % army.plan)
 	var target := sim.market_of(int(army.plan["target"]))
@@ -72,9 +72,9 @@ func _init() -> void:
 	sim.add_character(boss)
 	me.heroes.append(boss)
 	var t := sim.market_of(int(sim.world.settlements[5]["id"]))
-	var g0 := t.gold
+	var p0r := t.prosperity
 	Hostile.act(sim, "ransack", t, me, boss, true)
-	check(t.gold < g0 and me.gold > 0.0, "ransack takes the silver")
+	check(t.prosperity < p0r and me.gold > 0.0, "ransack takes silver and prosperity")
 	var p0 := t.people
 	Hostile.act(sim, "exterminate", t, me, boss, true)
 	check(t.people < p0, "exterminate kills")
@@ -138,7 +138,7 @@ func _init() -> void:
 	sim.units.raise_into(b2, sim.rng, "torc", "peasants", 1)
 	hunter.troops = {}
 	hunter.gear = {}
-	sim.units.raise_into(hunter, sim.rng, hl.culture, "warband", int(hl.party_limit() * 0.5))
+	sim.units.raise_into(hunter, sim.rng, hl.culture, "warband", int(hunter.size_limit(sim.db) * 0.3))
 	hunter.pos = seat["pos"]
 	hunter.path = PackedVector2Array()
 	hunter.plan = {}

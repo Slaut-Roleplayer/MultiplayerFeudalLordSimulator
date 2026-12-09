@@ -20,16 +20,17 @@ his lands and his army. Marriages, and much else, are for later.
 
 ## Money and men
 
-Income, kept extremely simple: 0.002 silver per person living in his settlements, each day.
+Income, kept simple: 0.002 silver per person living in his settlements, each day, times
+each settlement's prosperity over its reference (docs/population.md).
 With it a lord hires up to 3 men a day (20 silver each) while his army is below the number
-of men he can lead, he has the silver, and his wages stay under 80% of his income. Wages are
+of men he can lead (docs/units.md, Army size), he has the silver, and his wages stay under 80% of his income. Wages are
 paid daily like everyone's. An army beaten to the last man is raised again at home.
 
 ## On the map
 
 A lord's army (a banner in his people's colour):
 - **War**: once his army is at 80% of what he can lead, he marches on the nearest settlement
-  within 30 hexes that is not his and whose defenders are weaker (his strength > theirs ×
+  within 30 hexes that is not his and whose defenders (garrison and levy) are weaker (his strength > theirs ×
   1.3). He fights them; if they are beaten (or there are none), he does one of the four
   hostile things to it, by weight: conquer 4, ransack 3, enslave 2, exterminate 1.
 - **Hunting**: otherwise he goes after weaker bandits within 12 hexes of any of his
@@ -39,7 +40,7 @@ A lord's army (a banner in his people's colour):
 ## The four hostile actions
 
 After beating a settlement's defenders (the player on the spoils screen, a lord by weight):
-- **Ransack**: take half its silver.
+- **Ransack**: take 0.05 silver a head × prosperity/50; prosperity drops by 25.
 - **Exterminate**: put 30% of its people to the sword.
 - **Enslave**: carry off as many as there is captive room for.
 - **Conquer**: it becomes yours (its income too).

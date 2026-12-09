@@ -17,8 +17,16 @@ func _init() -> void:
 			vil = m
 			break
 	var militia: Group = sim.garrisons[vil.id]
-	print("%s: %d people, militia %d" % [vil.settlement["name"], vil.people, militia.troop_count()])
-	check(absi(militia.troop_count() - int(vil.people / 6.0)) <= 1, "a village's militia is a sixth of its people")
+	print("%s: %d people, garrison %d, levy %d" % [vil.settlement["name"], vil.people, militia.troop_count(), Population.levy_size(vil)])
+	check(militia.troop_count() == 0, "a village keeps no soldiers in peace")
+	check(Population.levy_size(vil) == int(vil.people / 10.0), "its levy is a tenth of its people")
+	var town0: Market = null
+	for m in sim.markets:
+		if m.role == "town":
+			town0 = m
+			break
+	var tg: Group = sim.garrisons[town0.id]
+	check(tg.troop_count() == Population.garrison_size(town0) and tg.troop_count() > 0 and tg.troop_count() < town0.people / 50, "a town keeps a garrison of soldiers (%d for %d people)" % [tg.troop_count(), town0.people])
 
 	# growth: a people thinned out grows back, a crowded one shrinks; the world's total counts too
 	var thin := "irami"
@@ -40,15 +48,41 @@ func _init() -> void:
 	low.set_people(low.people * 1.2)
 	check(low.consume[sim.db.index["grain"]] > before_g * 1.15, "more people eat more")
 
-	# violence: dead militiamen are people lost; the militia refills from the people
+	# war: the levy is called, fights, and goes home; the fallen are people lost
 	var p0 := vil.people
+	Population.call_levy(sim, vil)
+	check(absi(militia.troop_count() - Population.levy_size(vil)) <= 3 and militia.morale < 40.0, "the levy is called, in low spirits")
+	var club := false
+	for k in militia.troops:
+		for id in militia.gear.get(k, {}):
+			if id.begins_with("melee/sword/0/0") or id.begins_with("light/armour/1/0"):
+				club = true
+	check(club, "with crude clubs and gambesons")
 	militia.remove_men(sim.units, militia.troops.keys()[0], 50)
-	Population.day(sim)
-	check(vil.people < p0 - 40, "fallen militiamen are lost to the village (%d -> %d)" % [p0, vil.people])
+	Population.disband_levy(sim, vil)
+	check(militia.troop_count() == 0 and absf(vil.people - (p0 - 50)) < 1.0, "the rest go home; the 50 fallen are lost to the village (%d -> %d)" % [p0, vil.people])
+
+	# prosperity: it grows, ransacking takes silver and drops it, taxes follow it
+	var pr := vil.prosperity
+	var lord := sim.character(int(vil.settlement["lord"]))
+	var inc := Lords.income(sim, lord)
+	var silver := Population.ransack(vil)
+	check(silver > 0.0 and vil.prosperity < pr - 20.0, "ransacking takes %d silver and prosperity (%d -> %d)" % [silver, pr, vil.prosperity])
+	check(Lords.income(sim, lord) < inc, "and the lord's taxes fall")
+	town0.prosperity = 100.0
+	var hot := Population.disaster_chance(town0, 1.3) * 84.0
+	var calm := sim.markets[town0.slot + 1]
+	calm.prosperity = 50.0
+	var cool := Population.disaster_chance(calm, 1.0) * 84.0
+	print("disasters a year: prosperous and crowded %.2f, ordinary %.2f" % [hot, cool])
+	Population.disaster(sim, calm, Population.rules()["disasters"]["list"][3])
+	print(sim.news[-1])
+	check(hot > cool * 4.0, "disasters strike the overly prosperous and crowded far more often")
 	var me := Group.new()
 	me.cargo = sim.db.zeros()
 	me.basis = sim.db.zeros()
 	var boss := Hero.new()
+	boss.id = 777777
 	me.heroes.append(boss)
 	Hostile.act(sim, "enslave", vil, me, boss, true)
 	check(me.prisoner_count() == me.prisoner_limit(), "villagers carried off as prisoners (%d)" % me.prisoner_count())

@@ -1,7 +1,7 @@
 {
  "_doc": "Lords, their families and their armies (src/sim/world/lords.gd, src/sim/ai/warband_ai.gd, docs/lords.md).",
  "income_per_person": 0.002,
- "_doc_income": "A lord's income each day: this many silver per person living in his settlements. Kept extremely simple for now.",
+ "_doc_income": "A lord's taxes each day: this many silver per person living in his settlements, times each settlement's prosperity over its reference (50).",
  "start_gold": 1000,
  "start_army_share": 0.5,
  "recruit": {
@@ -24,8 +24,6 @@
   "exterminate": 1,
   "_doc": "What a lord does with a settlement he has beaten, by weight."
  },
- "ransack_share": 0.5,
- "_doc_ransack": "Ransacking takes this share of the settlement's silver.",
  "hunt_hexes": 12,
  "_doc_hunt": "A lord hunts bandits within this many hexes of any of his settlements, if he is stronger.",
  "family": {

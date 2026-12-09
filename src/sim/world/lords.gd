@@ -51,7 +51,7 @@ static func setup(sim: WorldSim) -> void:
 		army.basis = sim.db.zeros()
 		army.gold = float(r["start_gold"])
 		army.heroes.append(lord)
-		sim.units.raise_into(army, sim.rng, m.culture, r["recruit"]["template"], int(lord.party_limit() * float(r["start_army_share"])))
+		sim.units.raise_into(army, sim.rng, m.culture, r["recruit"]["template"], int(army.size_limit(sim.db) * float(r["start_army_share"])))
 		army.apply_skills(Group.DEFAULT_SPEED, Group.DEFAULT_CAPACITY, sim.units)
 		_name_army(sim, army)
 		sim.groups.append(army)
@@ -126,13 +126,14 @@ static func siblings(sim: WorldSim, h: Hero) -> Array[Hero]:
 
 # --- the day -------------------------------------------------------------------------
 
-## A lord's income: a little silver per person in his settlements.
+## A lord's taxes: a little silver per person in his settlements, more where they prosper.
 static func income(sim: WorldSim, lord: Hero) -> float:
 	var t := 0.0
+	var ref := float(Population.rules()["prosperity"]["reference"])
 	for id in lord.holdings:
 		var m := sim.market_of(id)
 		if not m.ruined:
-			t += m.people
+			t += m.people * m.prosperity / ref
 	return t * float(rules()["income_per_person"])
 
 
@@ -153,7 +154,7 @@ static func day(sim: WorldSim) -> void:
 		var inc := income(sim, lord)
 		army.gold += inc
 		var hire := 0
-		var limit := lord.party_limit()
+		var limit := army.size_limit(sim.db)
 		while hire < int(rc["per_day"]) and army.troop_count() < limit and army.gold >= float(rc["cost_per_man"]) \
 				and army.wages(sim.units) + sim.units.wage_of_template(rc["template"]) <= inc * float(rc["wages_of_income"]):
 			sim.units.raise_into(army, sim.rng, lord.culture, rc["template"], 1)
@@ -166,8 +167,8 @@ static func day(sim: WorldSim) -> void:
 
 
 ## Wants war: an army nearly as big as its lord may lead.
-static func wants_war(army: Group) -> bool:
-	return army.troop_count() >= army.leader().party_limit() * float(rules()["war"]["full_share"])
+static func wants_war(sim: WorldSim, army: Group) -> bool:
+	return army.troop_count() >= army.size_limit(sim.db) * float(rules()["war"]["full_share"])
 
 
 # --- lives move on -------------------------------------------------------------------

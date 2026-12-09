@@ -85,6 +85,17 @@ func _init() -> void:
 	var g0 := buyer.gold
 	check(m.buy_slave(buyer) and buyer.slaves == 1 and buyer.gold < g0, "buy a slave woman in a town")
 	check(m.sell_slave(buyer) and buyer.slaves == 0, "and sell her again")
+	# a big army: a good commander, many kinds of food, better pay, a string of victories
+	var plain3 := _band(sim, rng, 10, {"grain": 50.0})
+	var grand := _band(sim, rng, 10, {"grain": 50.0, "fish": 50.0, "livestock": 50.0, "wine": 50.0, "beer": 50.0, "salt": 50.0})
+	grand.leader().skills["leadership"] = 8
+	grand.pay_rate = 2.0
+	for i in 10:
+		Upkeep.after_battle(grand, true)
+	print("army size: plain %d, grand %d" % [plain3.size_limit(db), grand.size_limit(db)])
+	check(grand.size_limit(db) > plain3.size_limit(db) * 4, "commander, food, pay and victories make a large army")
+	Upkeep.after_battle(grand, false)
+	check(grand.victories == 0, "a defeat ends the string")
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)
 

@@ -234,11 +234,13 @@ func _open_market() -> void:
 		market_panel.open(sim, player_group, here)
 
 
-## At a settlement: fight its garrison or militia; if none are left standing, it lies open.
+## At a settlement: its levy is called and fights with its garrison; if none are left
+## standing, it lies open.
 func _attack_village() -> void:
 	var g: Group = sim.garrisons.get(here.get("id", -1))
 	if g == null:
 		return
+	Population.call_levy(sim, sim.market_of(here["id"])) # they go home at midnight
 	if g.fit_count() == 0:
 		loot_panel.open(sim, player_group, g, sim.loot_of(g, true))
 	else:
@@ -538,11 +540,12 @@ func _show_info(s: Dictionary) -> void:
 	if s["defences"] != "" and s["defences"] != "none":
 		lines.append("Defences: %s" % _esc(s["defences"]))
 	var gar: Group = sim.garrisons.get(s["id"])
-	if gar != null:
-		var who := "Militia" if role == "village" else "Garrison"
+	if gar != null and gar.troop_count() - gar.levied > 0:
+		var who := "Garrison"
 		if gar.leader() != null:
 			who += " under %s" % _esc(gar.leader().name)
 		lines.append("%s: %d men — %s" % [who, gar.troop_count(), _esc(gar.describe_troops(sim.units, 3))])
+	lines.append("Levy in war: about %s men" % _thousands(Population.levy_size(mk)))
 	if s["note"] != "":
 		lines.append("[color=#a99a80][i]%s[/i][/color]" % _esc(s["note"]))
 	if role == "village":
@@ -573,7 +576,7 @@ func _market_lines(m: Market) -> PackedStringArray:
 	dear.sort_custom(func(a, b): return a[0] < b[0])
 	var out := PackedStringArray()
 	out.append("")
-	out.append("[b]Market[/b]  ·  food needs met %d%%  ·  %s silver" % [int(m.food_filled * 100.0), _thousands(int(m.gold))])
+	out.append("[b]Market[/b]  ·  food needs met %d%%  ·  prosperity %d" % [int(m.food_filled * 100.0), int(m.prosperity)])
 	if not cheap.is_empty():
 		out.append("[color=#9fd08a]Cheap:[/color] " + _goods_list(m, cheap))
 	if not dear.is_empty():

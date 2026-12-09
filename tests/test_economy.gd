@@ -96,7 +96,6 @@ func _init() -> void:
 
 	# sanity
 	for m in sim.markets:
-		check(is_finite(m.gold), "%s gold is not a number" % m.settlement["name"])
 		for g in db.count():
 			check(m.stock[g] >= -0.001, "%s has negative %s" % [m.settlement["name"], db.good_name(g)])
 			var k := m.price(g) / db.base_price[g]

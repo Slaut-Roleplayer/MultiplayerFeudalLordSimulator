@@ -1,7 +1,7 @@
 class_name Hostile
 extends RefCounted
-## What a victor may do to a settlement whose defenders he has beaten: ransack it (take its
-## silver), exterminate its people (put them to the sword), enslave them (carry them off as
+## What a victor may do to a settlement whose defenders he has beaten: ransack it (take what
+## it has worth taking, and its prosperity drops), exterminate its people (put them to the sword), enslave them (carry them off as
 ## prisoners), or conquer it (it becomes his). The player chooses on the spoils screen; lords
 ## choose by the weights in data/lords/lords.json.
 
@@ -14,8 +14,7 @@ static func act(sim: WorldSim, action: String, m: Market, g: Group, by: Hero, pl
 	m.settlement["last_raider"] = "player" if player else "lord"
 	match action:
 		"ransack":
-			var silver := floorf(m.gold * float(Lords.rules()["ransack_share"]))
-			m.gold -= silver
+			var silver := Population.ransack(m)
 			g.gold += silver
 			return "%s is ransacked: %d silver taken." % [m.settlement["name"], silver]
 		"exterminate":

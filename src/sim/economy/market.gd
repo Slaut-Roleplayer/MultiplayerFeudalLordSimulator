@@ -13,7 +13,6 @@ const BUFFER_DAYS := 20.0
 ## size caravans can actually move.
 const MARKET_SHARE := {"food": 0.06, "drink": 0.15, "material": 0.3, "craft": 0.4, "animal": 0.5, "luxury": 1.0, "labour": 0.5}
 const WORKSHOP_SHARE := 0.35
-const GOLD_DAYS := 30.0
 const STOCK_CAP_DAYS := 40.0
 const MIN_MULT := 0.5
 const MAX_MULT := 2.0
@@ -50,10 +49,7 @@ var ref := PackedFloat32Array() # "full stock": desired, or TRADE_STOCK_DAYS of 
 var snapshot := PackedFloat32Array() # yesterday's prices, what traders "know"
 var incoming := PackedFloat32Array() # goods caravans on the road have promised to bring
 var workshops: Array[Dictionary] = [] # {recipe: int, capacity: float (output/day)}
-var gold := 0.0
-## Silver earned each day by the people's work and taxes, whatever the market does:
-## a share of the value of what they make. Savings are capped at GOLD_DAYS of income.
-var income := 0.0
+var prosperity := 50.0 # 0-100 (Population); the lord's taxes follow it
 var food_filled := 1.0 # share of yesterday's food needs that were met
 var made_today := PackedFloat32Array() # workshop output, for reports
 
@@ -89,7 +85,6 @@ func setup(p_db: EconomyDB, s: Dictionary, slot_index: int) -> void:
 	for w in workshops:
 		w["capacity"] *= WORKSHOP_SHARE
 	recompute()
-	gold = income * 10.0
 	# Start roughly in balance, with a few days of production on hand.
 	for g in db.count():
 		stock[g] = desired[g] * 0.8 + produce[g] * 6.0
@@ -207,17 +202,12 @@ func _setup_workshops() -> void:
 		workshops.append({"recipe": r, "capacity": cap[r]})
 
 
-## Desired stock and income follow production, consumption and workshops.
+## Desired stock follows production, consumption and workshops.
 ## Call again after changing any of them (WorldSim's calibration does).
 func recompute() -> void:
 	_update_desired()
 	for g in db.count():
 		ref[g] = desired[g] if desired[g] > 0.01 else produce[g] * TRADE_STOCK_DAYS
-	income = 20.0 + pop_k * 2.0
-	for g in db.count():
-		income += produce[g] * db.base_price[g] * 0.5
-	for w in workshops:
-		income += w["capacity"] * db.base_price[db.recipes[w["recipe"]]["output"]] * 0.5
 
 
 func _update_desired() -> void:
@@ -265,12 +255,11 @@ func sell_to_trader(g: int, qty: float, max_unit_price: float, max_gold: float) 
 		stock[g] -= n
 		got += n
 		spent += p * n
-	gold += spent
 	return [got, spent]
 
 
-## A trader sells up to qty units, accepting no less than min_unit_price. The market
-## pays from its own silver. Returns [units, silver received].
+## A trader sells up to qty units, accepting no less than min_unit_price. Returns
+## [units, silver received].
 func buy_from_trader(g: int, qty: float, min_unit_price: float) -> Array:
 	var sold := 0.0
 	var earned := 0.0
@@ -278,10 +267,9 @@ func buy_from_trader(g: int, qty: float, min_unit_price: float) -> Array:
 	while sold < qty:
 		var n := minf(step, qty - sold)
 		var p := db.base_price[g] * mult(g, stock[g] + n * 0.5)
-		if p < min_unit_price or p * n > gold:
+		if p < min_unit_price:
 			break
 		stock[g] += n
-		gold -= p * n
 		sold += n
 		earned += p * n
 	return [sold, earned]
@@ -341,8 +329,6 @@ func ruin() -> void:
 	for a in [stock, produce, consume, desired, ref, incoming]:
 		a.fill(0.0)
 	workshops.clear()
-	gold = 0.0
-	income = 0.0
 
 
 func daily() -> void:
@@ -374,8 +360,6 @@ func daily() -> void:
 		var s := stock[g] - maxf(0.0, stock[g] - keep) * db.decay[g]
 		var cap := maxf(maxf(desired[g] * 3.0, ref[g] * 2.0), (produce[g] + made_today[g]) * STOCK_CAP_DAYS)
 		stock[g] = minf(s, maxf(cap, 5.0))
-	# the people's work and taxes
-	gold = minf(gold + income, income * GOLD_DAYS)
 
 
 func _run_workshop(w: Dictionary) -> void:

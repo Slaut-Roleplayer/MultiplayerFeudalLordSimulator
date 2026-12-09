@@ -151,7 +151,6 @@ func calibrate() -> void:
 			m.stock[g] = m.desired[g] * 0.8 + m.produce[g] * 6.0
 			if db.goods[g]["cat"] == "labour" and m.produce[g] <= 0.0:
 				m.stock[g] = 0.0 # only what is sold there
-		m.gold = m.income * 10.0
 
 
 # --- Groups -------------------------------------------------------------------
@@ -224,8 +223,8 @@ func _spawn_ships() -> void:
 		groups.append(c)
 
 
-## Every settlement keeps its able-bodied men under arms (Population.militia_size): a
-## garrison under a captain in towns and castles, a militia in villages.
+## Every settlement can raise a levy of its people in war (Population.call_levy); towns and
+## castles also keep a garrison of soldiers under a captain (Population.garrison_size).
 var garrisons := {} # settlement id -> Group
 var armies := {} # lord id -> his army (Lords)
 var news: Array[String] = [] # what happened in the world, latest last
@@ -246,7 +245,7 @@ func _spawn_garrisons() -> void:
 		g.home = m.id
 		g.pos = m.pos
 		g.at = m.slot
-		units.raise_into(g, rng, m.culture, Population.template(m), Population.militia_size(m))
+		units.raise_into(g, rng, m.culture, "garrison", Population.garrison_size(m))
 		if s["role"] != "village":
 			var captain := Hero.generate(rng, units, _new_id(), m.culture, "warrior")
 			captain.clan = g.clan
@@ -254,8 +253,7 @@ func _spawn_garrisons() -> void:
 			add_character(captain)
 			g.name = "Garrison of %s" % s["name"]
 		else:
-			g.name = "Militia of %s" % s["name"]
-		g.militia_seen = g.troop_count()
+			g.name = "Levy of %s" % s["name"]
 		garrisons[m.id] = g
 
 
@@ -299,6 +297,7 @@ func finish_battle(a: Group, b: Group, report: Dictionary, with_player: bool) ->
 			take_loot([a, b][w], loser, report["loot"]) # AI winners take all they can: captives to sell, and the rest
 		Upkeep.after_battle([a, b][w], true)
 		Upkeep.after_battle(loser, false)
+	battle_xp(a, b, report)
 	return report
 
 
@@ -610,17 +609,10 @@ func _local_trade_pair(pair: Array) -> void:
 
 
 func _carry(from: Market, to: Market, g: int, amt: float) -> void:
-	var p := (from.price(g) + to.price(g)) * 0.5
-	var pay := amt * p
-	if pay > to.gold:
-		amt *= to.gold / pay
-		pay = to.gold
 	if amt <= 0.01:
 		return
 	from.stock[g] -= amt
 	to.stock[g] += amt
-	from.gold += pay
-	to.gold -= pay
 
 
 func _wages() -> void:
@@ -767,7 +759,6 @@ func add_market(s: Dictionary) -> Market:
 		m.stock[g] = m.desired[g] * 0.8 + m.produce[g] * 6.0
 		if db.goods[g]["cat"] == "labour" and m.produce[g] <= 0.0:
 			m.stock[g] = 0.0
-	m.gold = m.income * 10.0
 	slot_of[m.id] = m.slot
 	markets.append(m)
 	index.add_market(m)

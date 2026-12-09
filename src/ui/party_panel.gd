@@ -58,7 +58,7 @@ func refresh() -> void:
 	close.pressed.connect(func() -> void: visible = false)
 	head.add_child(close)
 	_body.add_child(head)
-	var limit := group.size_limit()
+	var limit := group.size_limit(db)
 	var men := group.troop_count() + group.heroes.size()
 	if group.wounded_count() > 0:
 		_body.add_child(_label("%d wounded, healing" % group.wounded_count(), MUTED, 14))

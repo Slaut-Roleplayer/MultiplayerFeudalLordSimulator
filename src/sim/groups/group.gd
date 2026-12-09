@@ -35,7 +35,8 @@ var slow_days := 0
 var people := 0 # refugees and settlers: the people on the move (their men are the troops)
 var journey := {} # refugees and settlers: {kind, to (slot, refugees), at (Vector2, settlers), from, ref, culture, clan}
 var lair := Vector2.INF # bandits: where they hide
-var militia_seen := 0 # a village militia's men at the last count (Population)
+var victories := 0 # battles won in a row
+var levied := 0 # a settlement's garrison: levy men raised into it for a fight (Population)
 var gear := {} # unit key -> {item id: count}: what that stack holds and uses
 var items := {} # item id -> count: the spare inventory
 var cargo := PackedFloat32Array()
@@ -96,9 +97,20 @@ func troop_speed(units: UnitDB) -> float:
 	return 1.0 if f == INF else f
 
 
-## How many men the party may count: the leader's limit, plus the other heroes.
-func size_limit() -> int:
-	return (leader().party_limit() if leader() != null else 10)
+## How many men the band may lead (upkeep.json "army_size"): its leader's limit, raised by
+## every kind of food carried, by better pay and by a string of victories.
+func size_limit(db: EconomyDB = null) -> int:
+	var base := leader().party_limit() if leader() != null else 10
+	var r: Dictionary = Upkeep.rules()["army_size"]
+	var kinds := 0
+	if db != null:
+		for gi in cargo.size():
+			if Upkeep.is_food(db, gi) and cargo[gi] >= float(r["food_kind_at_least"]):
+				kinds += 1
+	var k := (1.0 + float(r["per_food_kind"]) * kinds) \
+		* pow(clampf(pay_rate, 0.25, 4.0), float(r["pay_exponent"])) \
+		* (1.0 + float(r["per_victory"]) * mini(victories, int(r["max_victories"])))
+	return int(base * k)
 
 
 func troop_count() -> int:

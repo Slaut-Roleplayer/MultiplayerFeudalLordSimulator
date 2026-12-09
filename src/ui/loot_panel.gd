@@ -70,7 +70,7 @@ func _village() -> void:
 	var m := sim.market_of(them.home)
 	if m.ruined:
 		return
-	_body.add_child(label("%s lies open: %d people, %d silver in its coffers" % [m.settlement["name"], m.people, m.gold], TEXT, 17))
+	_body.add_child(label("%s lies open: %d people, prosperity %d" % [m.settlement["name"], m.people, m.prosperity], TEXT, 17))
 	var h := HBoxContainer.new()
 	var hero := me.leader()
 	for a in Hostile.ACTIONS:

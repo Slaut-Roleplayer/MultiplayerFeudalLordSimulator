@@ -42,8 +42,12 @@ static func days_of_food(g: Group, db: EconomyDB) -> float:
 
 ## How a band's morale changes how it fights, from Battle's point of view.
 static func battle_factor(g: Group) -> float:
+	return battle_factor_at(g.morale)
+
+
+static func battle_factor_at(morale: float) -> float:
 	var b: Dictionary = rules()["battle"]
-	return float(b["low"]) + float(b["span"]) * g.morale / 100.0
+	return float(b["low"]) + float(b["span"]) * morale / 100.0
 
 
 ## How fast a band marches for its morale.
@@ -70,6 +74,7 @@ static func pay_level(rate: float) -> Dictionary:
 static func after_battle(g: Group, won: bool) -> void:
 	var m: Dictionary = rules()["morale"]
 	g.morale_memory += float(m["battle_won"] if won else m["battle_lost"])
+	g.victories = g.victories + 1 if won else 0
 
 
 static func day(g: Group, db: EconomyDB, units: UnitDB, rng: RandomNumberGenerator) -> Array[String]:
@@ -111,7 +116,7 @@ static func day(g: Group, db: EconomyDB, units: UnitDB, rng: RandomNumberGenerat
 		why["hunger"] = float(m["hungry"])
 	if g.gold < 0.0:
 		why["unpaid"] = float(m["unpaid"])
-	var over := g.troop_count() + g.heroes.size() - g.size_limit()
+	var over := g.troop_count() + g.heroes.size() - g.size_limit(db)
 	if over > 0:
 		why["too many men"] = float(m["over_limit_per_man"]) * over
 	var pay := pay_level(g.pay_rate)

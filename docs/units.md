@@ -1,6 +1,6 @@
 # Units
 
-Every group (garrison, village militia, caravan, ship's crew, warband, the player's band)
+Every group (garrison, levy, caravan, ship's crew, warband, the player's band)
 holds soldiers and equipment (`Group`, `UnitDB`, rules in `data/units/troops.json`).
 
 ## Soldiers
@@ -65,12 +65,29 @@ The horse and the shield are plain items (`items.json`).
 
 ## Who has whom
 
-- **Every settlement** keeps most of its able-bodied men under arms: a sixth of its people
-  (docs/population.md). Towns and castles raise garrison troops under a captain, villages a
-  militia. Fallen men are people lost; the garrison refills from the people.
+- **Every settlement** calls a levy in war: a tenth of its people, thrown a crude club or a
+  bone-tipped spear and a quilted gambeson, in low spirits (morale 25). The survivors go home
+  after the fight; the fallen and the captured are people lost. **Towns and castles** also
+  keep a garrison of trained soldiers under a captain: base + people/per_people, times their
+  defences (population.json "garrison"), refilling 5% of the gap a day.
 - **Caravans** hire 9–15 guards, a few mounted; **ships** 6–11 crew.
 - **The player** starts with 6 novices. Press **P** for the party screen; wages are paid at
   midnight.
 - When raising, peoples that cannot field heavy armour (Reindeer clans, Ndari) get light
   armour instead, and steppe peoples put a share of their men on horses (Ulus 85%, Vagari
   50%, Reindeer 20%).
+
+
+## Quality
+
+A man's strength (the sum of his type, weapon, armour, shield, rank and horse) is raised to
+the power 1.3 around a reference of 10 (troops.json "quality"), so quality beats numbers:
+100 elite riders in exceptional steel break 1000 levies and lose about 4% of their men
+(tests/test_quality.gd).
+
+## Army size
+
+How many men a band may lead (upkeep.json "army_size"): the leader's party limit (base,
+Charisma, Leadership, renown) × (1 + 15% per kind of food carried, at least 5 units of it) ×
+pay rate^0.8 × (1 + 10% per battle won in a row, up to 10). A Leadership 8 commander with six
+kinds of food, double pay and ten victories leads about eleven times what a plain one does.

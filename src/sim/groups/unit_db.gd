@@ -284,7 +284,9 @@ func strength(key: String, weapon := "", armour := "") -> float:
 	var s := maxf(1.0, atk + def) * hp(key) / 100.0 * float(rules["ranks"][u["rank"]]["power"])
 	if u["mounted"]:
 		s *= float(rules["mounted"]["power"])
-	return s
+	# quality tells more than numbers: power grows faster than the man's sum of parts
+	var q: Dictionary = rules["quality"]
+	return pow(s, float(q["exponent"])) / pow(float(q["reference"]), float(q["exponent"]) - 1.0)
 
 
 ## Silver per day, by rank; mounted men cost more.
@@ -316,14 +318,17 @@ func speed_factor(key: String) -> float:
 
 ## Raises `n` soldiers of a people from a template (troops.json "templates") into a group:
 ## the men, each with one weapon of his type, one armour, a shield if shielded and a horse if
-## mounted, all in the default gear (troops.json "default_gear").
+## mounted, all in the default gear (troops.json "default_gear") unless the template has its
+## own ("gear": weapon_material, armour_material, quality).
 func raise_into(g: Group, rng: RandomNumberGenerator, culture: String, template: String, n: int) -> void:
 	if not rules["cultures"].has(culture):
 		culture = "torc"
 	var c: Dictionary = rules["cultures"][culture]
 	var t: Dictionary = rules["templates"][template]
-	var m := int(rules["default_gear"]["material"])
-	var q := int(rules["default_gear"]["quality"])
+	var gear: Dictionary = t.get("gear", {})
+	var m := int(gear.get("weapon_material", rules["default_gear"]["material"]))
+	var am := int(gear.get("armour_material", m))
+	var q := int(gear.get("quality", rules["default_gear"]["quality"]))
 	var mix: Dictionary = t["mix"]
 	var total := 0.0
 	for k in mix:
@@ -355,7 +360,7 @@ func raise_into(g: Group, rng: RandomNumberGenerator, culture: String, template:
 			var men := riders if mounted else cnt - riders
 			if men <= 0:
 				continue
-			var kit := {item_key(wk, weapon_form(wk), m, q): 1, item_key(armour, "armour", m, q): 1}
+			var kit := {item_key(wk, weapon_form(wk), m, q): 1, item_key(armour, "armour", am, q): 1}
 			if p[1] == "shield":
 				kit[shield()] = 1
 			if mounted:

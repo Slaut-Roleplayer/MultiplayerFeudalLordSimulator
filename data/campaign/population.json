@@ -2,9 +2,8 @@
  "_doc": "Populations (src/sim/world/population.gd, docs/population.md). The references are the starting population of each people and of the world; only the player's doings may change them for good.",
  "growth_per_day": 0.003,
  "_doc_growth": "Every settlement of a people changes daily by population \u00d7 growth_per_day \u00d7 (1 \u2212 r), r = the mean of its people's and the world's population over their references. Growth slows as they fill up and speeds as they thin out, so peoples and the world stay well within 75%-150% of their references unless war takes them lower.",
- "militia_share": 0.1666667,
- "_doc_militia": "A village's militia is most of its able-bodied men: this share of its people. Fallen or captured militiamen are people lost; the militia refills from the people by militia_refill of the gap a day.",
- "militia_refill": 0.1,
+ "militia_share": 0.1,
+ "_doc_militia": "Levies: in war, this share of a settlement's people are thrown a hatchet or a spear and told to defend it (levy_template, levy_morale). Levies who fall or are carried off are people lost; the rest go home after the battle.",
  "abandon_below": 50,
  "_doc_abandon": "A settlement with fewer people than this is abandoned: its people leave as refugees for the nearest village of their people, leaving a ruin.",
  "put_to_sword": 0.3,
@@ -29,5 +28,103 @@
   "road_hexes": 3,
   "per_hex_from_home": -0.08,
   "noise": 4.0
+ },
+ "prosperity": {
+  "_doc": "Every settlement's prosperity, 0-100, starts at the reference (50) and grows a little every day. The lord's taxes follow it (Lords.income). Ransacking takes silver_per_person \u00d7 prosperity/reference from each inhabitant and drops prosperity by ransack.",
+  "reference": 50,
+  "max": 100,
+  "growth_per_day": 0.05,
+  "ransack": -25,
+  "silver_per_person": 0.05
+ },
+ "disasters": {
+  "_doc": "Each day a settlement is struck with chance per_year/84 \u00d7 (1 + prosperity_weight \u00d7 how far its prosperity is above the reference, as a share + crowding_weight \u00d7 how far its people are above their reference, as a share). One of the list is drawn by weight; it kills a share of the people and takes prosperity.",
+  "per_year": 0.02,
+  "prosperity_weight": 6.0,
+  "crowding_weight": 10.0,
+  "list": [
+   {
+    "id": "tornado",
+    "text": "A whirlwind tears through %s.",
+    "weight": 1,
+    "people": [
+     0.01,
+     0.03
+    ],
+    "prosperity": -12
+   },
+   {
+    "id": "drought",
+    "text": "Drought withers the fields of %s.",
+    "weight": 3,
+    "people": [
+     0.02,
+     0.05
+    ],
+    "prosperity": -20
+   },
+   {
+    "id": "flood",
+    "text": "The waters rise over %s.",
+    "weight": 2,
+    "people": [
+     0.02,
+     0.06
+    ],
+    "prosperity": -18
+   },
+   {
+    "id": "epidemic",
+    "text": "Sickness spreads through %s.",
+    "weight": 2,
+    "people": [
+     0.05,
+     0.15
+    ],
+    "prosperity": -8
+   },
+   {
+    "id": "fire",
+    "text": "Fire sweeps through %s.",
+    "weight": 2,
+    "people": [
+     0.01,
+     0.03
+    ],
+    "prosperity": -15
+   }
+  ]
+ },
+ "levy_template": "levy",
+ "levy_morale": 25,
+ "garrison": {
+  "_doc": "On top of the levy, towns and castles keep a garrison of soldiers: base + people/per_people, times the strength of their defences, within min-max. It refills by refill of the gap a day.",
+  "town": {
+   "base": 30,
+   "per_people": 400,
+   "min": 20,
+   "max": 400
+  },
+  "castle": {
+   "base": 25,
+   "per_people": 150,
+   "min": 15,
+   "max": 200
+  },
+  "refill": 0.05,
+  "defences": {
+   "none": 0.6,
+   "thorn hedges": 0.8,
+   "thorn hedge and a ditch": 0.9,
+   "wagon ring": 0.9,
+   "ditch and palisade": 1.0,
+   "palisade and a guard house": 1.0,
+   "palisaded compound": 1.0,
+   "walled caravanserai": 1.1,
+   "walls of stone or brick": 1.3,
+   "walled compound and a fort over the shafts": 1.2,
+   "fortress on high ground": 1.4,
+   "stone walls and a citadel": 1.5
+  }
  }
 }

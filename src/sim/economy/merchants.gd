@@ -149,7 +149,6 @@ func sell_item(g: Group, id: String) -> bool:
 	if g.gold < p:
 		return false
 	g.gold -= p
-	market.gold += p
 	stock[k][id] = int(stock[k][id]) - 1
 	if int(stock[k][id]) <= 0:
 		stock[k].erase(id)
@@ -167,11 +166,10 @@ func _horses() -> int:
 func buy_item(g: Group, id: String) -> bool:
 	var k := dealer_for(id)
 	var p := buy_price(id)
-	if k == "" or int(g.items.get(id, 0)) <= 0 or market.gold < p:
+	if k == "" or int(g.items.get(id, 0)) <= 0:
 		return false
 	g.add_item(id, -1)
 	g.gold += p
-	market.gold -= p
 	stock[k][id] = int(stock.get(k, {}).get(id, 0)) + 1
 	if UnitDB.is_horse(id):
 		market.stock[_horses()] += 1.0

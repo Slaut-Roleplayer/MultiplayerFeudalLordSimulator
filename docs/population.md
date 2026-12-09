@@ -14,15 +14,31 @@ and the world fill up past their references and speeds up as they thin out, so t
 well within 75%-150% of their references unless war takes them lower. A market's
 production, needs, workshops and income follow its population.
 
-## Garrisons
+## Levies and garrisons
 
-Every settlement's garrison (a militia in villages) is most of its able-bodied men: a sixth
-of its people. Defenders killed or carried off are people lost to the settlement. The
-garrison refills from the people by a tenth of the gap a day.
+In war a settlement calls its **levy**: a tenth of its people, given a crude club or spear and
+a gambeson, in low spirits. They fight with the garrison; afterwards the survivors go home
+(at once after a lord's assault, at midnight after the player's), and the fallen and the
+captured are people lost. Towns and castles also keep a **garrison** of soldiers (see
+docs/units.md), which refills a little each day.
+
+## Prosperity
+
+Every settlement has a prosperity from 0 to 100, starting at the reference, 50, and growing
+by 0.05 a day. The lord's taxes follow it (people × 0.002 × prosperity / 50 a day).
+Ransacking takes 0.05 silver per person × prosperity / 50 and drops prosperity by 25.
+
+## Disasters
+
+Tornadoes, droughts, floods, epidemics and fires: each kills a share of the people and takes
+prosperity. The daily chance is 2% a year × (1 + 6 × how far prosperity stands above the
+reference, as a share + 10 × how far the settlement's people stand above their reference, as
+a share). A settlement at full prosperity whose people are 30% over their reference is struck
+about ten times as often as an ordinary one.
 
 ## Violence
 
-At any settlement, "Attack …" fights its garrison or militia. Once it is beaten, the spoils
+At any settlement, "Attack …" fights its levy and garrison. Once it is beaten, the spoils
 screen offers the four hostile actions: ransack, exterminate, enslave, conquer
 (docs/lords.md). Villages, castles and towns alike.
 
@@ -34,8 +50,7 @@ A settlement left with fewer than 50 people is abandoned at midnight:
   their people, and join it on arrival;
 - settlers leave the biggest town of the same people if the place was lost to anyone else,
   of another people if the player destroyed it (200-600 of them, at most 5% of the town),
-  and found a new village on arrival, of their people and their town's clan, its militia
-  their men. So the number of settlements stays the same. The new village is named after a
+  and found a new village on arrival, of their people and their town's clan. So the number of settlements stays the same. The new village is named after a
   founder ("Ama's steading") and copies the way of life of another village of its people.
 
 ## Where settlers go
