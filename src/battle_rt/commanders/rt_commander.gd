@@ -48,3 +48,18 @@ func _ranged_power(sim: RTSim, side: int) -> float:
 	for gr in RTSim.GROUPS:
 		p += float(sim.group_info(side, gr)["ranged"])
 	return p
+
+
+## Whether riders could go from a to b without running into the enemy: no enemy man (but
+## those of `except`) within `margin` of the way.
+func _clear_path(sim: RTSim, side: int, a: Vector2, b: Vector2, except := "", margin := 90.0) -> bool:
+	for e in sim.soldiers:
+		if e.side == side or not e.active() or e.group == except:
+			continue
+		if Geometry2D.get_closest_point_to_segment(e.pos, a, b).distance_to(e.pos) < margin:
+			return false
+	return true
+
+
+func _inside(sim: RTSim, p: Vector2) -> Vector2:
+	return p.clamp(Vector2(30, 30), sim.field - Vector2(30, 30))

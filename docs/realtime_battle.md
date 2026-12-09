@@ -72,11 +72,39 @@ the latest (`RTCommanders.LATEST`).
 | 7 | 1, but the infantry receives the charge in a shield wall | beat 1 (5.5 of 6) |
 | 8 | 7, no battle left hanging (idle archers go in) | beat 7 (4 of 6), lost to 1 (2 of 6) |
 | 9 | 8, archers keep their place until out of arrows, the enemy wavers, or 3 minutes | beat 1 (4 of 6), even with 7 (3 of 6), no draws: **in the game** |
+| 10 | 4's hammer and anvil redone after tracing 4's losses: 9, but the riders wait on the wing, meet enemy riders that come close, raid archers only with the way clear, go round into the enemy infantry's back once it is locked | beat 4 (5 of 6), lost 6 of 6 to 1 and to 9 |
+| 11 | 10, but the riders first go for the enemy's riders, and flank only once those are beaten | lost to 1 (1 of 6), to 9 (0 of 6), to 4 (2 of 6) |
+
+(Results for 1-9 were taken before group centres became the middle man's place; after it,
+1 vs 4 went 5-1 and 1 vs 9 went 2-4.)
 
 What the tests taught: in this battle the side that arrives strung out loses, so charging
 first, or sending riders in alone, costs more than any clever plan wins; receiving the
 charge in a shield wall is the best single trick found so far. On random armies (not alike),
 the armies decide almost every battle and the commander only the margin.
+
+### Why the flanking versions lost
+
+Traced with `tests/rt_trace.gd -- --seed=1000 --v0=4 --v1=1 --same [--every=10]`: every
+few seconds each group's men, order, formation, place and nearest enemy, then who felled
+whom (`RTSim.kills`: "side group>enemy group, blade or arrow").
+
+- Version 4's riders went for the enemy's archers whenever these stood away from his
+  infantry, which is always against a commander whose archers stay home: straight through
+  his whole army. They were cut down in the first 20-30 s, in all three armies traced.
+- Its infantry flipped between charging and re-forming each time the nearest enemy came
+  and went, and walked out of fights to take its places again (at half speed, in a shield
+  wall).
+- It steered by group centres, which each fresh wave dragged back towards the edge. Fixed
+  in the battle: a group's centre is now the middle man's place, not the average.
+- Version 10 fixed those three, and kept its riders back: then the enemy's riders ran down
+  its horse archers and fell on its infantry together with his foot. Version 11 sent the
+  riders at his riders first: the enemy's beaten riders are replaced by the next wave, so
+  the moment to flank rarely comes.
+- Underneath it all: **the battle gives nothing for hitting a man from behind.** A blow's
+  chance and damage don't look at which way he faces, and losses cost a side the same
+  spirits wherever they come from. So going round only keeps the riders out of the fight
+  longer, while a charge from the front gets the same charge bonus.
 
 ## How many men
 

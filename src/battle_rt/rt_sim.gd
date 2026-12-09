@@ -36,6 +36,7 @@ var time := 0.0
 var state := "fighting" # fighting, done
 var report := {}
 var log: Array[String] = []
+var kills := {} # "side group>enemy group (blade|arrow)" -> men felled; for tests/rt_trace.gd
 
 var hero: RTSoldier
 var hero_ai := false
@@ -527,8 +528,8 @@ func _nearest_enemy_in(m: RTSoldier, gr: String) -> RTSoldier:
 
 # --- what a commander can see -------------------------------------------------------
 
-## {men, power, ranged (power of its bows), centre, ammo (share left), engaged (men within
-## reach of an enemy)} for a side's group.
+## {men, power, ranged (power of its bows), centre (where most of it stands), ammo (share
+## left), engaged (men within reach of the enemy they fight)} for a side's group.
 func group_info(s: int, gr: String) -> Dictionary:
 	var ck := "%d|%s" % [s, gr]
 	if _info_at == time and _info.has(ck):
@@ -548,9 +549,11 @@ func _group_info(s: int, gr: String) -> Dictionary:
 	var men := 0
 	var power := 0.0
 	var ranged := 0.0
-	var c := Vector2.ZERO
+	var xs: Array[float] = []
+	var ys: Array[float] = []
 	var ammo := 0
 	var ammo_max := 0
+	var engaged := 0
 	for m in soldiers:
 		if m.side == s and m.group == gr and m.active():
 			men += 1
@@ -560,8 +563,18 @@ func _group_info(s: int, gr: String) -> Dictionary:
 				ranged += p
 				ammo += m.ammo
 				ammo_max += int(r["weapons"]["ranged"]["ammo"])
-			c += m.pos
-	return {"men": men, "power": power, "ranged": ranged, "centre": c / men if men > 0 else orders[s][gr]["anchor"] if gr in orders[s] else Vector2.ZERO,
+			xs.append(m.pos.x)
+			ys.append(m.pos.y)
+			if m.target != null and m.target.active() and m.pos.distance_to(m.target.pos) <= m.reach + 12.0:
+				engaged += 1
+	# the middle man's place, not the average: a fresh wave at the edge doesn't drag the
+	# group's centre away from where most of it fights
+	var c: Vector2 = orders[s][gr]["anchor"] if gr in orders[s] else Vector2.ZERO
+	if men > 0:
+		xs.sort()
+		ys.sort()
+		c = Vector2(xs[men / 2], ys[men / 2])
+	return {"men": men, "power": power, "ranged": ranged, "centre": c, "engaged": engaged,
 		"ammo": float(ammo) / ammo_max if ammo_max > 0 else 0.0}
 
 
@@ -620,7 +633,7 @@ func _blow(m: RTSoldier, t: RTSoldier) -> void:
 			k *= float(r["formations"]["wedge"]["charge"])
 	if m.weapon == "polearm" and t.mounted:
 		k *= float(wr["vs_riders"])
-	_hurt(t, m.atk * float(r["damage"]["per_atk"]) * k * _armour(def) * rng.randf_range(0.7, 1.3))
+	_hurt(t, m.atk * float(r["damage"]["per_atk"]) * k * _armour(def) * rng.randf_range(0.7, 1.3), m.group, "blade")
 
 
 ## A man's defence: his own, a standing shield wall's, a square's against riders.
@@ -652,7 +665,7 @@ func _shoot(m: RTSoldier, t: RTSoldier) -> void:
 	var lead := t.vel * (m.pos.distance_to(t.pos) / float(wr["arrow_speed"]))
 	var aim := (t.pos + lead - m.pos).normalized().rotated(rng.randf_range(-0.06, 0.06))
 	arrows.append({"pos": m.pos, "vel": aim * float(wr["arrow_speed"]), "side": m.side,
-		"dmg": m.atk * float(r["damage"]["per_atk"]) * float(wr["arrow_damage"]), "left": float(wr["range"]) * 1.2})
+		"dmg": m.atk * float(r["damage"]["per_atk"]) * float(wr["arrow_damage"]), "left": float(wr["range"]) * 1.2, "by": m.group})
 
 
 func _arrows_step(dt: float) -> void:
@@ -673,17 +686,20 @@ func _arrows_step(dt: float) -> void:
 					block = float(r["shield_block"]["wall" if _form_of(e) == "shieldwall" and e.vel.length() < 20.0 else "front"])
 				under_fire[e.side] += 1.0
 				if rng.randf() >= block:
-					_hurt(e, float(a["dmg"]) * _armour(_def_of(e)) * rng.randf_range(0.7, 1.3))
+					_hurt(e, float(a["dmg"]) * _armour(_def_of(e)) * rng.randf_range(0.7, 1.3), a["by"], "arrow")
 				hit = true
 				break
 		if hit or float(a["left"]) <= 0.0:
 			arrows.erase(a)
 
 
-func _hurt(t: RTSoldier, dmg: float) -> void:
+func _hurt(t: RTSoldier, dmg: float, by := "", how := "") -> void:
 	t.hp -= dmg
 	if t.hp <= 0.0 and t.alive:
 		_fall(t)
+		if by != "":
+			var k := "%d %s>%s %s" % [1 - t.side, by, t.group, how]
+			kills[k] = int(kills.get(k, 0)) + 1
 
 
 ## A man falls: taken from his group at once, dead or only wounded.

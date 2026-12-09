@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --headless --script res://tests/rt_tournament.gd -- --seeds=4 --versions=1,2,3 [--same]
 ## Each match is fought twice with the armies swapped, so neither side's luck decides it.
 
-const TEMPLATES := ["levy", "militia", "warband", "garrison", "caravan_guard", "peasants"]
+const Armies := preload("res://tests/rt_armies.gd")
 
 var _same := false # --same: both armies alike, so only the commanders differ
 
@@ -54,36 +54,9 @@ func _init() -> void:
 	quit()
 
 
-## Two random armies of the same size but random make-up (from a seed, so a swap gets the
-## same two), each led by a version.
+## A battle between two versions on the seed's armies.
 func _battle(units: UnitDB, w: WorldData, seed: int, v0: int, v1: int) -> Dictionary:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed
-	var cultures := units.cultures()
-	var groups := []
-	var size := rng.randi_range(300, 1500) # both armies the same size; what they are made of differs
-	var plan := []
-	for s in 2:
-		var culture: String = cultures[rng.randi() % cultures.size()]
-		var parts := []
-		for p in rng.randi_range(1, 3):
-			parts.append(TEMPLATES[rng.randi() % TEMPLATES.size()])
-		plan.append({"culture": culture, "parts": parts, "morale": rng.randf_range(35.0, 70.0), "seed": rng.randi()})
-	if _same:
-		plan[1] = plan[0] # mirror armies: only the commanders differ
-	for s in 2:
-		var g := Group.new()
-		g.name = "Army %d" % s
-		g.morale = plan[s]["morale"]
-		var r2 := RandomNumberGenerator.new()
-		r2.seed = plan[s]["seed"]
-		for p in plan[s]["parts"]:
-			units.raise_into(g, r2, plan[s]["culture"], p, size / plan[s]["parts"].size())
-		groups.append(g)
-	var sim := RTSim.new()
-	groups[0].pos = Vector2(1000, 1000)
-	groups[1].pos = groups[0].pos
-	sim.setup(groups[0], groups[1], units, w, rng, null)
+	var sim := Armies.make(units, w, seed, _same)
 	sim.commanders = [RTCommanders.make(v0), RTCommanders.make(v1)]
 	for i in 30 * 900:
 		sim.step(1.0 / 30.0)
