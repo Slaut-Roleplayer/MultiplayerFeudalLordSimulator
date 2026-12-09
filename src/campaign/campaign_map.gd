@@ -100,6 +100,7 @@ func _ready() -> void:
 	player_group.name = "Your warband"
 	player_group.faction = START_FACTION
 	player_group.heroes.append(player)
+	player.equipment["clothes"] = UnitDB.clothes(0)
 	player_group.gold = player.gold
 	player_group.cargo = sim.db.zeros()
 	player_group.basis = sim.db.zeros()
@@ -728,7 +729,7 @@ func _toggle_sheet() -> void:
 	party_panel.visible = false
 	sheet.visible = not sheet.visible
 	if sheet.visible:
-		sheet.show_hero(player)
+		sheet.show_hero(player, true, player_group, sim)
 
 
 ## The player's skills that show on the map: wayfinding speeds the march.

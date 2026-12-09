@@ -1,0 +1,18 @@
+{
+ "_doc": "Reputation (src/sim/characters/reputation.gd, docs/reputation.md). Prestige and honor are kept per culture, relations per character id. All run from -100 to 100.",
+ "range": [
+  -100,
+  100
+ ],
+ "prestige": {
+  "_doc": "Prestige with a culture = what your name is worth to it (earned in events) + your clothes + the slave women at your arms.",
+  "clothes": [
+   0,
+   3,
+   8,
+   15
+  ],
+  "per_slave_at_arm": 4,
+  "slaves_at_arm": 2
+ }
+}

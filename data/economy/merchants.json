@@ -27,6 +27,13 @@
    "sells": [
     "horse"
    ]
+  },
+  "clothier": {
+   "name": "Clothier",
+   "good": "cloth",
+   "sells": [
+    "clothes"
+   ]
   }
  },
  "_doc_materials": "Material tiers a smith can work: tier 0 always; the others need the metal in his market (stock or local output).",

@@ -77,7 +77,8 @@
      "outcome": {
       "text": "Your word is good.",
       "effects": {
-       "morale": 8
+       "morale": 8,
+       "honor": 3
       },
       "unflag": "promised_pay"
      }
@@ -87,7 +88,8 @@
      "outcome": {
       "text": "They will remember.",
       "effects": {
-       "morale": -15
+       "morale": -15,
+       "honor": -5
       },
       "unflag": "promised_pay"
      }

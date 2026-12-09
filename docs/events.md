@@ -47,7 +47,8 @@ optional `next_in_days` (0 = at once), and `fight`.
 `men_below`, `type_at_least` (`{"archer": 5}`), `mounted_at_least`, `wounded_at_least`,
 `prisoners_at_least`, `prisoners_per_man_at_least`, `slaves_at_least`, `captive_room_at_least`,
 `skill_at_least` (`{"tracking": 2}`, best hero), `heroes_at_least` (companions),
-`renown_at_least`, `pay_below`, `in` (`wild`, `settlement`, `village`, `town`, `castle`),
+`renown_at_least`, `prestige_at_least`, `honor_at_least`, `honor_below` (with the local
+people), `pay_below`, `in` (`wild`, `settlement`, `village`, `town`, `castle`),
 `flag`, `not_flag`, `items_at_least` (`{"horse/1": 1}`).
 
 ## Effects
@@ -56,7 +57,8 @@ Numbers can be `[min, max]` for a random amount.
 `gold`, `morale`, `food` (`{"grain": 4}`), `recruits` (`{"template": "peasants", "n": [2, 5]}`,
 of the local people), `lose_men`, `wound` (a number, or `{"share": 0.2}`), `heal`, `prisoners`
 (+ or −), `slaves` (+ or −; within captive room), `items` (`{"polearm/spear/1/0": 2}`), `xp`,
-`renown`, `slow_days`.
+`renown`, `prestige` and `honor` (a number for the local people, or `{culture: number}`),
+`relation` (`{"companions": n}`), `slow_days`. See docs/reputation.md.
 
 ## Fights
 

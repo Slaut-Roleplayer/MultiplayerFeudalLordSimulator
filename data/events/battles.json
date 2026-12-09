@@ -37,7 +37,8 @@
      "outcome": {
       "text": "He swears he will remember you.",
       "effects": {
-       "renown": 3
+       "prestige": 3,
+       "honor": 3
       }
      }
     }

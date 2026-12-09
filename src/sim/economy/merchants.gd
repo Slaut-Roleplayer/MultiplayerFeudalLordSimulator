@@ -79,6 +79,8 @@ func restock(day: int, rng: RandomNumberGenerator) -> void:
 			var id: String
 			if what == "horse":
 				continue # horses come from the market's own herd: see below
+			elif what == "clothes":
+				id = UnitDB.clothes(_weighted(rng, qw))
 			elif what == "shield":
 				id = units.shield()
 			else:
@@ -111,6 +113,8 @@ func dealer_for(id: String) -> String:
 	var kind := units.item_kind(id)
 	if UnitDB.is_horse(id):
 		kind = "horse"
+	elif UnitDB.is_clothes(id):
+		kind = "clothes"
 	elif id == units.shield():
 		kind = "shield"
 	for k in kinds:

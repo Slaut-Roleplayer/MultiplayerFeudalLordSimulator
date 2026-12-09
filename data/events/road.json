@@ -126,8 +126,8 @@
      "outcome": {
       "text": "The women scatter into the hills. Some of your men think you mad.",
       "effects": {
-       "renown": 3,
-       "morale": -3
+       "morale": -3,
+       "prestige": 3
       },
       "flag": "freed_slaves"
      }
@@ -229,7 +229,7 @@
      "outcome": {
       "text": "They go.",
       "effects": {
-       "renown": 2
+       "prestige": 2
       }
      }
     }
@@ -497,8 +497,9 @@
         10,
         30
        ],
-       "renown": 1,
-       "morale": 1
+       "morale": 1,
+       "prestige": 1,
+       "honor": 2
       }
      }
     },
@@ -520,7 +521,8 @@
          5
         ]
        },
-       "renown": -3
+       "prestige": -3,
+       "honor": -5
       },
       "flag": "robbed_merchant",
       "next": "robbed_asking",
@@ -592,7 +594,10 @@
        ],
        "on_win": "riders_beaten"
       },
-      "unflag": "robbed_merchant"
+      "unflag": "robbed_merchant",
+      "effects": {
+       "honor": -3
+      }
      }
     }
    ]
@@ -608,8 +613,8 @@
      "outcome": {
       "text": "Your men look at you differently now.",
       "effects": {
-       "renown": 4,
-       "morale": 3
+       "morale": 3,
+       "prestige": 4
       },
       "flag": "outlaw"
      }

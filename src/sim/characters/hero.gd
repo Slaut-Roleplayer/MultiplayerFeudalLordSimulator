@@ -30,6 +30,9 @@ var attribute_points := 0
 var skill_points := 0
 var proficiency_points := 0
 var renown := 0
+var prestige := {} # culture -> what your name is worth to them, earned (see Reputation)
+var honor := {} # culture -> how trustworthy they know you to be
+var relations := {} # character id -> how they stand with you
 var hp := 0 # current hit points; max_hp() when unhurt
 
 
@@ -255,7 +258,7 @@ func to_dict() -> Dictionary:
 		"gold": gold, "alive": alive, "level": level, "xp": xp, "attributes": attributes,
 		"skills": skills, "proficiencies": proficiencies, "attribute_points": attribute_points,
 		"skill_points": skill_points, "proficiency_points": proficiency_points,
-		"renown": renown, "hp": hp}
+		"renown": renown, "hp": hp, "prestige": prestige, "honor": honor, "relations": relations}
 
 
 static func from_dict(d: Dictionary) -> Hero:
@@ -276,4 +279,11 @@ static func from_dict(d: Dictionary) -> Hero:
 			dst[kk] = int(src[kk]) if k != "equipment" else src[kk]
 	for t in d.get("traits", []):
 		h.traits.append(t)
+	for k in ["prestige", "honor"]:
+		var src: Dictionary = d.get(k, {})
+		for c in src:
+			h.get(k)[c] = int(src[c])
+	var rel: Dictionary = d.get("relations", {})
+	for id in rel:
+		h.relations[int(id)] = int(rel[id])
 	return h

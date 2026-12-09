@@ -58,6 +58,11 @@ func item_info(id: String) -> Dictionary:
 		return {"kind": "horse", "form": "horse", "material": 0, "quality": q, "slot": "mount",
 			"name": equipment["horses"]["names"][q], "power": float(hq["power"]),
 			"price": float(horse_base_price) * float(hq["price"])}
+	if is_clothes(id):
+		var cq := clampi(int(id.split("/")[1]), 0, QUALITIES - 1)
+		return {"kind": "clothes", "form": "clothes", "material": 0, "quality": cq, "slot": "clothes",
+			"name": equipment["clothes"]["names"][cq], "power": 0.0,
+			"price": float(cloth_base_price) * float(equipment["clothes"]["price_factor"]) * float(equipment["qualities"][cq]["price"])}
 	if items.has(id):
 		var it: Dictionary = items[id]
 		return {"kind": it["slot"], "slot": it["slot"], "name": it["name"],
@@ -134,6 +139,16 @@ static func worse_horse(id: String) -> String:
 	return horse(maxi(0, int(id.split("/")[1]) - 1))
 
 
+## Clothes of a quality (0 homespun .. 3 rich robes), worn by characters.
+static func clothes(quality := 1) -> String:
+	return "clothes/%d" % quality
+
+
+static func is_clothes(id: String) -> bool:
+	return id.begins_with("clothes/")
+
+
+var cloth_base_price := 20.0 # the "cloth" good's base price, set by whoever has the economy
 var horse_base_price := 120.0 # the "horses" good's base price, set by whoever has the economy
 
 

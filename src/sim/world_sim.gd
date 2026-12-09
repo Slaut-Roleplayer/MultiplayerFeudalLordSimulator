@@ -66,6 +66,7 @@ func setup(p_world: WorldData, seed := 1500) -> void:
 	db = EconomyDB.load_default()
 	units = UnitDB.load_default()
 	units.horse_base_price = db.base_price[db.index["horses"]]
+	units.cloth_base_price = db.base_price[db.index["cloth"]]
 	rng.seed = seed
 	traded = db.zeros()
 	for s in world.settlements:
@@ -404,6 +405,19 @@ func merchants_of(settlement_id: int) -> Merchants:
 	var mm: Merchants = merchants[settlement_id]
 	mm.restock(day, rng)
 	return mm
+
+
+## A character anywhere in the world by id (in a group), or null.
+func character(id: int) -> Hero:
+	for g in groups:
+		for h in g.heroes:
+			if h.id == id:
+				return h
+	for k in garrisons:
+		for h in garrisons[k].heroes:
+			if h.id == id:
+				return h
+	return null
 
 
 func _new_id() -> int:

@@ -13,6 +13,8 @@ const GROUP_COLOURS := {"strength": Color("c97a5a"), "agility": Color("8fb36b"),
 
 var hero: Hero
 var editable := true
+var group: Group # the hero's band, for wearing clothes and the slaves at his arms
+var sim: WorldSim # for culture names and who the characters in relations are
 var _body: VBoxContainer
 
 
@@ -32,9 +34,11 @@ func _init() -> void:
 	scroll.add_child(_body)
 
 
-func show_hero(h: Hero, can_edit := true) -> void:
+func show_hero(h: Hero, can_edit := true, g: Group = null, p_sim: WorldSim = null) -> void:
 	hero = h
 	editable = can_edit
+	group = g
+	sim = p_sim
 	refresh()
 
 
@@ -114,6 +118,50 @@ func refresh() -> void:
 			var about: String = "%s\nNeeds %s: at most %d now." % [r.data["skills"][s]["about"], r.attribute_name(a), hero.skill_cap(s)]
 			right.add_child(_row(r.skill_name(s) + tag, "%d / %d" % [hero.skill(s), hero.skill_cap(s)],
 				GROUP_COLOURS[a], hero.can_raise_skill(s), func() -> void: hero.raise_skill(s), about))
+
+	if sim != null:
+		_reputation()
+
+
+## Clothes, prestige and honor with each people, relations with characters.
+func _reputation() -> void:
+	_body.add_child(_gap())
+	_body.add_child(_label("Reputation", TEXT, 17))
+	var worn: String = hero.equipment.get("clothes", "")
+	var line := HBoxContainer.new()
+	line.add_child(_label("Wearing: %s" % (sim.units.item_name(worn) if worn != "" else "nothing much"), TEXT, 14))
+	if editable and group != null:
+		for id in group.items:
+			if UnitDB.is_clothes(id):
+				var b := Button.new()
+				b.text = "Wear %s" % sim.units.item_name(id)
+				b.focus_mode = Control.FOCUS_NONE
+				b.add_theme_font_size_override("font_size", 13)
+				b.pressed.connect(func() -> void:
+					Reputation.wear(hero, group, id)
+					changed.emit()
+					refresh())
+				line.add_child(b)
+	_body.add_child(line)
+	var grid := GridContainer.new()
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 22)
+	for t in ["People", "Prestige", "name", "clothes", "slaves", "Honor"]:
+		grid.add_child(_label(t, MUTED, 13))
+	for c in sim.units.cultures():
+		var p := Reputation.prestige(hero, group, c)
+		grid.add_child(_label(sim.units.rules["cultures"][c].get("adjective", c), TEXT, 14))
+		grid.add_child(_label("%d" % p["total"], GOOD, 14))
+		for part in ["name", "clothes", "slaves"]:
+			grid.add_child(_label("%d" % p[part], MUTED, 14))
+		grid.add_child(_label("%d" % Reputation.honor(hero, c), TEXT, 14))
+	_body.add_child(grid)
+	_body.add_child(_label("Relations", TEXT, 15))
+	if hero.relations.is_empty():
+		_body.add_child(_label("No one has an opinion of you yet.", MUTED, 14))
+	for id in hero.relations:
+		var other := sim.character(int(id))
+		_body.add_child(_label("%s: %d" % [other.name if other != null else "someone (#%d)" % int(id), int(hero.relations[id])], TEXT, 14))
 
 
 func _row(label: String, value: String, colour: Color, can_raise: bool, raise: Callable, tip: String) -> HBoxContainer:

@@ -67,13 +67,14 @@
          3
         ]
        },
-       "renown": 2
+       "prestige": 2,
+       "honor": 3
       }
      },
      "failure": {
       "text": "Neither side is happy, and both blame you.",
       "effects": {
-       "renown": -1
+       "prestige": -1
       }
      }
     },
@@ -86,7 +87,7 @@
         30,
         60
        ],
-       "renown": -1
+       "honor": -3
       }
      }
     },
@@ -117,7 +118,10 @@
       "gold": 40
      },
      "outcome": {
-      "text": "The watch leaves satisfied."
+      "text": "The watch leaves satisfied.",
+      "effects": {
+       "honor": 1
+      }
      }
     },
     {
@@ -126,7 +130,8 @@
       "text": "Your men cheer you; the town won't forget.",
       "effects": {
        "morale": 5,
-       "renown": -2
+       "prestige": -2,
+       "honor": -2
       }
      }
     },

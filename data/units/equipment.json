@@ -1,5 +1,5 @@
 {
- "_doc": "Weapons and armour. Each piece is a kind, a material tier (5) and a quality (4). Power is material power + quality power; price is material price \u00d7 quality multiplier. An item is written kind/form/material/quality, e.g. polearm/spear/2/1 = a standard bronze spear. See docs/units.md.",
+ "_doc": "Weapons and armour. Each piece is a kind, a material tier (5) and a quality (4). Power is material power + quality power; price is material price × quality multiplier. An item is written kind/form/material/quality, e.g. polearm/spear/2/1 = a standard bronze spear. See docs/units.md.",
  "qualities": [
   {
    "id": "crude",
@@ -202,5 +202,16 @@
    "warhorse"
   ],
   "good": "horses"
+ },
+ "clothes": {
+  "_doc": "Clothes are written clothes/quality (0-3) and worn by characters (slot 'clothes'). Price: the market price of the 'cloth' good times price_factor times the quality's price multiplier. Prestige: data/characters/reputation.json.",
+  "names": [
+   "homespun",
+   "good wool",
+   "dyed linen",
+   "rich robes"
+  ],
+  "good": "cloth",
+  "price_factor": 4
  }
 }
