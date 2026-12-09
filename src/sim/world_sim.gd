@@ -188,8 +188,8 @@ func _make_caravan(home: Market, clan: String, landed: bool) -> Group:
 	c.home = home.id
 	var boss := Hero.generate(rng, units, _new_id(), home.culture, "trader")
 	boss.clan = clan
-	c.heroes.append(boss)
 	add_character(boss)
+	place(boss, c, true)
 	c.name = "%s's caravan" % boss.name
 	units.raise_into(c, rng, home.culture, "caravan_guard", rng.randi_range(9, 15))
 	c.cargo = db.zeros()
@@ -250,8 +250,8 @@ func _spawn_garrisons() -> void:
 		if s["role"] != "village":
 			var captain := Hero.generate(rng, units, _new_id(), m.culture, "warrior")
 			captain.clan = g.clan
-			g.heroes.append(captain)
 			add_character(captain)
+			place(captain, g, true)
 			g.name = "Garrison of %s" % s["name"]
 		else:
 			g.name = "Levy of %s" % s["name"]
@@ -289,6 +289,9 @@ func finish_battle(a: Group, b: Group, report: Dictionary, with_player: bool) ->
 			groups.erase(g)
 			destroyed.append(g)
 	report["destroyed"] = destroyed
+	for g in destroyed:
+		if g.kind != "lord" and g != player_group: # a lord's army rises again with him in it
+			_scatter(g)
 	var w: int = report["winner"]
 	if w >= 0:
 		var loser: Group = [a, b][1 - w]
@@ -300,6 +303,24 @@ func finish_battle(a: Group, b: Group, report: Dictionary, with_player: bool) ->
 		Upkeep.after_battle(loser, false)
 	battle_xp(a, b, report)
 	return report
+
+
+## A group is gone: its characters make their way to the nearest settlement.
+func _scatter(g: Group) -> void:
+	var people: Array[Hero] = []
+	people.append_array(g.heroes)
+	people.append_array(g.household)
+	if people.is_empty():
+		return
+	var near: Market = null
+	for m in markets:
+		if not m.ruined and garrisons.has(m.id) and (near == null or m.pos.distance_squared_to(g.pos) < near.pos.distance_squared_to(g.pos)):
+			near = m
+	for h in people:
+		if near != null:
+			place(h, garrisons[near.id])
+		else:
+			leave(h)
 
 
 ## Soldiers learn only in battle (battle.json "xp"): every man still standing gains
@@ -407,10 +428,55 @@ func merchants_of(settlement_id: int) -> Merchants:
 
 ## Every character in the world, by id: relations point at them by id.
 var characters := {} # id -> Hero
+var player_group: Group # set by the campaign map, so the player's band can be found by id
+var _by_gid := {} # group id -> group: a cache for place()
 
 
 func add_character(h: Hero) -> void:
 	characters[h.id] = h
+
+
+## The group with this id: on the map, a settlement's garrison, or the player's band.
+func group_by_id(id: int) -> Group:
+	var g: Group = _by_gid.get(id)
+	if g != null and g.id == id:
+		return g
+	_by_gid.clear()
+	for x in groups:
+		_by_gid[x.id] = x
+	for x in garrisons.values():
+		_by_gid[x.id] = x
+	for x in armies.values():
+		_by_gid[x.id] = x
+	if player_group != null:
+		_by_gid[player_group.id] = player_group
+	return _by_gid.get(id)
+
+
+## Every living character is in a group: a settlement's (its garrison and the households of
+## its people), a caravan, an army, a band. Puts `h` in `g`, as one of its heroes (who lead
+## and fight) or in its household (family, owned people, passengers), out of wherever it was.
+func place(h: Hero, g: Group, as_hero := false) -> void:
+	leave(h)
+	if as_hero:
+		g.heroes.append(h)
+	else:
+		g.household.append(h)
+	h.group_id = g.id
+	_by_gid[g.id] = g
+
+
+func leave(h: Hero) -> void:
+	var g := group_by_id(h.group_id) if h.group_id != 0 else null
+	if g != null:
+		g.heroes.erase(h)
+		g.household.erase(h)
+	h.group_id = 0
+
+
+## A settlement's own group (its garrison, or levy, and its households).
+func settlement_group(id: int) -> Group:
+	return garrisons.get(id)
 
 
 func character(id: int) -> Hero:

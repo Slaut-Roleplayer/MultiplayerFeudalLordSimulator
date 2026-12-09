@@ -19,6 +19,7 @@ static func offer(ctx: QuestContext, at: Market) -> Quest:
 			continue
 		var q: Quest = load("res://src/quests/scripts/join_caravan.gd").new()
 		q.giver = c.leader()
+		q.from_id = at.id
 		q.to_id = to.id
 		q.reward = roundf(QuestLib.reward_for(d) * float(QuestLib.of(KIND)["reward_factor"]))
 		q.data = {"caravan": c.id, "hexes": d}

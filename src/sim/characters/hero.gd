@@ -24,7 +24,9 @@ var children: Array[int] = []
 var owned: Array[int] = [] # under an owning gender law: the people this character owns
 var owner := 0 # and who owns this one
 var bred := false # an owned person: bred by the owner, or not
+var partner := false # owned as a partner (not as a daughter, sister... owned by kin)
 var slave := false # a person of no house, owned
+var group_id := 0 # the group this character is in (every living character is in one: WorldSim.place)
 var rivals: Array[int] = [] # lords this one is at war with over an inheritance
 var gender_opinion := "egalitarian" # see Gender
 var religion := "" # to be decided
@@ -263,7 +265,7 @@ func to_dict() -> Dictionary:
 		"skill_points": skill_points, "proficiency_points": proficiency_points,
 		"renown": renown, "hp": hp, "prestige": prestige, "honor": honor, "relations": relations,
 		"noble": noble, "holdings": holdings, "father": father, "mother": mother, "spouse": spouse, "children": children,
-		"owned": owned, "owner": owner, "bred": bred, "gender_opinion": gender_opinion, "religion": religion, "slave": slave, "rivals": rivals}
+		"owned": owned, "owner": owner, "bred": bred, "gender_opinion": gender_opinion, "religion": religion, "slave": slave, "rivals": rivals, "partner": partner, "group_id": group_id}
 
 
 static func from_dict(d: Dictionary) -> Hero:
@@ -292,6 +294,8 @@ static func from_dict(d: Dictionary) -> Hero:
 		h.owned.append(int(x))
 	h.bred = bool(d.get("bred", false))
 	h.slave = bool(d.get("slave", false))
+	h.partner = bool(d.get("partner", false))
+	h.group_id = int(d.get("group_id", 0))
 	for x in d.get("rivals", []):
 		h.rivals.append(int(x))
 	h.gender_opinion = d.get("gender_opinion", "egalitarian")

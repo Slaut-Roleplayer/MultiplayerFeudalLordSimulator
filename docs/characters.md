@@ -46,3 +46,15 @@ it raises that skill's attribute first. Caravan masters are traders.
 Press **C** (or the Character button) for your character sheet: rename yourself and spend
 points with the + buttons; hover a line to see what it does. For testing,
 `--xp=N` gives the player experience and `--sheet` opens the sheet.
+
+
+## Where characters are
+
+Every living character is always in exactly one group (`Hero.group_id`; `WorldSim.place`
+moves them): a settlement's group (its garrison, and the households of the people living
+there), a caravan, an army, a band. In a group, `heroes` lead and fight; the `household`
+(family, owned people, passengers such as a merchant's son you escort) travels and eats with
+it but neither leads nor fights. A lord's kin live at his seat; his owned partners travel
+with him. When a group is destroyed, its characters make their way to the nearest
+settlement; refugees and settlers bring theirs to their new home. The map lists who lives
+in a settlement and who travels with a group; the party screen, who travels with you.

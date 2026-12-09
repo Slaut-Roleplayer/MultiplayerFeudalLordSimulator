@@ -110,8 +110,9 @@ func _ready() -> void:
 	player_group.kind = "party"
 	player_group.name = "Your warband"
 	player_group.faction = START_FACTION
-	player_group.heroes.append(player)
+	sim.player_group = player_group
 	sim.add_character(player)
+	sim.place(player, player_group, true)
 	player.equipment["clothes"] = UnitDB.clothes(0)
 	player_group.gold = float(CharacterRules.get_shared().data["start"]["gold"])
 	player_group.cargo = sim.db.zeros()
@@ -570,6 +571,9 @@ func _show_info(s: Dictionary) -> void:
 	var lord := sim.character(int(s.get("lord", 0)))
 	if lord != null:
 		lines.append("Lord: %s" % _esc(_who(lord)))
+	var sg := sim.settlement_group(s["id"])
+	if sg != null and not sg.household.is_empty():
+		lines.append("Living here: %s" % _esc(_names(sg.household, 8)))
 	var mk := sim.market_of(s["id"])
 	lines.append("Population %s" % _thousands(int(mk.people)))
 	if s["defences"] != "" and s["defences"] != "none":
@@ -654,6 +658,8 @@ func _show_group(g: Group) -> void:
 		if boss != null:
 			lines.append("Led by %s" % _esc(_who(boss)))
 		lines.append("Men: " + g.describe_troops(sim.units))
+		if not g.household.is_empty():
+			lines.append("With them: " + _esc(_names(g.household, 8)))
 		lines.append({"war": "Marching to war", "hunt": "Hunting outlaws", "prey": "On the hunt", "home": "Going home", "roam": "Roaming"}.get(g.plan.get("do", ""), "Waiting"))
 		info_body.text = "\n".join(lines)
 		return
@@ -672,13 +678,23 @@ func _show_group(g: Group) -> void:
 	info_body.text = "\n".join(lines)
 
 
+## "Aife (daughter of Brann), Nessa (slave), and 4 more".
+func _names(people: Array[Hero], most: int) -> String:
+	var out := PackedStringArray()
+	for h in people.slice(0, most):
+		out.append(_owned_name(h) if (h.owner != 0 or h.slave or h.father != 0) else h.name)
+	if people.size() > most:
+		out.append("and %d more" % (people.size() - most))
+	return ", ".join(out)
+
+
 ## "Nessa (slave)", "Aife, daughter of Brann".
 func _owned_name(o: Hero) -> String:
 	if o.slave:
 		return "%s (slave)" % o.name
 	var dad := sim.character(o.father)
 	if dad != null:
-		return "%s, %s of %s" % [o.name, "daughter" if o.female else "son", dad.name]
+		return "%s (%s of %s)" % [o.name, "daughter" if o.female else "son", dad.name]
 	return o.name
 
 

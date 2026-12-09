@@ -80,14 +80,21 @@ static func time_left(ctx: QuestContext, deadline: float) -> String:
 	return "%d days left" % ceili(h / 24.0) if h >= 24.0 else "%d hours left" % ceili(h)
 
 
-## Someone new: a character of a people, registered in the world.
-static func person(ctx: QuestContext, culture: String, female: bool, age: int, role := "trader") -> Hero:
+## Someone new: a character of a people, registered in the world, in a group (a
+## settlement's: QuestLib.home(ctx, m)).
+static func person(ctx: QuestContext, culture: String, female: bool, age: int, where: Group, role := "trader") -> Hero:
 	var h := Hero.generate(ctx.rng, ctx.sim.units, ctx.sim._new_id(), culture, role)
 	h.female = female
 	h.name = ctx.sim.units.random_name(ctx.rng, culture, female)
 	h.age = age
 	ctx.sim.add_character(h)
+	ctx.sim.place(h, where)
 	return h
+
+
+## The group of a settlement, where its people live.
+static func home(ctx: QuestContext, m: Market) -> Group:
+	return ctx.sim.settlement_group(m.id) if m != null else null
 
 
 static func place_name(ctx: QuestContext, id: int) -> String:

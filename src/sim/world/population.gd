@@ -309,8 +309,22 @@ static func arrive(sim: WorldSim, g: Group) -> void:
 				if to == null:
 					return
 			to.set_people(to.people + g.people)
+			_settle_people(sim, g, sim.garrisons.get(to.id))
 		"settlers":
-			found_village(sim, g)
+			var m := found_village(sim, g)
+			_settle_people(sim, g, sim.garrisons.get(m.id))
+
+
+## The characters of a group that is no more go to live in `to`.
+static func _settle_people(sim: WorldSim, g: Group, to: Group) -> void:
+	var people: Array[Hero] = []
+	people.append_array(g.heroes)
+	people.append_array(g.household)
+	for h in people:
+		if to != null:
+			sim.place(h, to)
+		else:
+			sim.leave(h)
 
 
 ## A new village where the settlers stop: of their people and their town's clan, its

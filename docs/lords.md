@@ -21,7 +21,8 @@ year when young, rising to 35% at 80), and children are born (docs/gender.md).
 When a lord dies, his children of the favoured gender (any children among equals; the
 others if there are none of it) have a claim. With one claimant, he takes all. With several,
 the lands are **shared**: the eldest keeps the seat and the army, the other holdings are dealt
-round the claimants, and each who gets land raises an army (30% full). But each younger
+round the claimants, and each who gets land raises an army (30% full). The people he owned
+are dealt round the same way. But each younger
 claimant may **contest**: 70% if he is mightier than the heir (level + 2 × Leadership +
 Strength/2), 10% otherwise. Then it is a **civil war**: the rivals march first on each
 other's holdings, until one of them has none left. Without children: a brother or sister,

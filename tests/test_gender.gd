@@ -68,6 +68,25 @@ func _init() -> void:
 					example = "%s owns %s, daughter of %s" % [lord.name, o.name, sim.character(o.father).name] if o.female else "%s owns %s, son of %s" % [lord.name, o.name, sim.character(o.father).name]
 	print("owned: %d from other houses, %d slaves; e.g. %s" % [from_houses, slaves, example])
 	check(from_houses > 0 and slaves > 0, "some from other lords' houses, some slaves")
+	# in owning clans, everyone of the gender held low belongs to someone living, from birth
+	_check_property(sim, w, "at the start")
+	var heirs_ok := 0
+	for a in sim.armies.values().duplicate():
+		var l: Hero = a.leader()
+		if l.alive and Gender.owns(Gender.law_of(w, l.clan)) and l.owned.size() >= 2 and not Lords.claimants(sim, l).is_empty():
+			var owned_before := l.owned.duplicate()
+			var claim := Lords.claimants(sim, l)
+			Lords.die(sim, l)
+			for id in owned_before:
+				var o := sim.character(id)
+				if o.alive and o.id not in claim.map(func(c: Hero) -> int: return c.id):
+					check(claim.any(func(c: Hero) -> bool: return c.id == o.owner), "%s passes to an heir" % o.name)
+			heirs_ok += 1
+			if heirs_ok >= 5:
+				break
+	check(heirs_ok > 0, "owners died and their people were inherited")
+	_check_property(sim, w, "after deaths")
+
 	var husbands_outside := 0
 	for id in sim.characters:
 		var h: Hero = sim.characters[id]
@@ -107,6 +126,26 @@ func _init() -> void:
 	check(opinions.size() == 3, "characters hold their own opinions")
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+func _check_property(sim: WorldSim, w: WorldData, when: String) -> void:
+	var low := 0
+	var unowned := 0
+	for id in sim.characters:
+		var h: Hero = sim.characters[id]
+		if not h.alive or not h.noble or h.clan == "" or not h.holdings.is_empty() or h.spouse != 0:
+			continue # (a daughter given to a lord of an egalitarian clan is his wife now)
+		var law := Gender.law_of(w, h.clan)
+		if Gender.owns(law) and not Gender.is_favoured(law, h.female):
+			low += 1
+			var o := sim.character(h.owner)
+			if o == null or not o.alive:
+				unowned += 1
+				if unowned <= 3:
+					var f := sim.character(h.father)
+					print("  unowned: %s (%s, %d) owner %d, father %s alive %s, partner %s, slave %s" % [h.name, "f" if h.female else "m", h.age, h.owner, f.name if f else "-", f.alive if f else false, h.partner, h.slave])
+	print("%s: %d people of the gender held low in owning clans, %d without a living owner" % [when, low, unowned])
+	check(unowned == 0, "all of them belong to someone (%s)" % when)
 
 
 func check(ok: bool, what: String) -> void:

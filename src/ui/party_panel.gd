@@ -193,6 +193,11 @@ func refresh() -> void:
 			acts.add_child(_button("+ horse", func() -> void: group.give_horses(units, k, 1), spare_horse))
 		grid.add_child(acts)
 
+	if not group.household.is_empty():
+		var names := PackedStringArray()
+		for h in group.household:
+			names.append(h.name + (" (slave)" if h.slave else ""))
+		_body.add_child(_label("With you: " + ", ".join(names), TEXT, 15))
 	if group.slaves > 0:
 		_body.add_child(_label("Slaves: %d women (sharing the captives' room: %d free)" % [group.slaves, group.captive_room()], TEXT, 15))
 	if not group.prisoners.is_empty():

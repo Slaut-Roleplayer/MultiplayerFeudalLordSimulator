@@ -86,7 +86,11 @@ func _init() -> void:
 	check(Lords.income(sim, boss) > 0.0, "and pays its new lord")
 
 	# lives move on: a dead lord's heir takes his lands and his army
-	var a2: Group = sim.armies.values()[3]
+	var a2: Group = null
+	for a in sim.armies.values():
+		if Lords.claimants(sim, a.leader()).size() <= 1 and (a.leader() as Hero).alive:
+			a2 = a
+			break
 	var l2 := a2.leader()
 	var held := l2.holdings.duplicate()
 	var heir := Lords.heir_of(sim, l2)

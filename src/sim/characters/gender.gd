@@ -92,14 +92,36 @@ static func prestige(h: Hero, culture: String) -> int:
 	return int(round(float(rules()["prestige_massacre"]) * low))
 
 
+## Someone changes owner (null: free); the old owner loses him or her.
+static func set_owner(_world: WorldData, h: Hero, to: Hero, sim: WorldSim = null) -> void:
+	if h.owner != 0 and sim != null:
+		var before := sim.character(h.owner)
+		if before != null:
+			before.owned.erase(h.id)
+	h.owner = to.id if to != null else 0
+	if to != null and not h.id in to.owned:
+		to.owned.append(h.id)
+
+
+## A child born under an owning law, of the gender held low, belongs to the parent of the
+## favoured gender: a daughter to her father, among amazonians a son to his mother.
+static func own_at_birth(world: WorldData, father: Hero, mother: Hero, child: Hero) -> void:
+	var law := law_of(world, child.clan)
+	if not owns(law) or is_favoured(law, child.female):
+		return
+	var parent := father if favoured(law) == "male" else mother
+	if parent != null:
+		set_owner(world, child, parent)
+
+
 ## Under an owning law, `owner` owns `owned` (who may be bred or not); otherwise they marry.
 static func unite(world: WorldData, a: Hero, b: Hero, rng: RandomNumberGenerator) -> void:
 	var law := law_of(world, a.clan)
 	if owns(law):
 		var owner := a if is_favoured(law, a.female) else b
 		var owned := b if owner == a else a
-		owner.owned.append(owned.id)
-		owned.owner = owner.id
+		set_owner(world, owned, owner)
+		owned.partner = true
 		owned.bred = rng.randf() < float(rules()["bred_share"])
 	else:
 		a.spouse = b.id

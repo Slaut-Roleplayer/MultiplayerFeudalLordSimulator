@@ -35,6 +35,7 @@ var slow_days := 0
 var people := 0 # refugees and settlers: the people on the move (their men are the troops)
 var journey := {} # refugees and settlers: {kind, to (slot, refugees), at (Vector2, settlers), from, ref, culture, clan}
 var lair := Vector2.INF # bandits: where they hide
+var household: Array[Hero] = [] # characters here who neither lead nor fight: family, owned people, passengers
 var victories := 0 # battles won in a row
 var levied := 0 # a settlement's garrison: levy men raised into it for a fight (Population)
 var gear := {} # unit key -> {item id: count}: what that stack holds and uses
@@ -150,8 +151,17 @@ func prisoner_count() -> int:
 
 
 ## Room left for captives: prisoners and slaves share it.
+## The household's owned people travelling with their owner (they share the captives' room).
+func owned_here() -> int:
+	var n := 0
+	for h in household:
+		if h.owner != 0:
+			n += 1
+	return n
+
+
 func captive_room() -> int:
-	return prisoner_limit() - prisoner_count() - slaves
+	return prisoner_limit() - prisoner_count() - slaves - owned_here()
 
 
 ## How many prisoners the band can keep: a base, more with the leader's Prisoner Keeping.

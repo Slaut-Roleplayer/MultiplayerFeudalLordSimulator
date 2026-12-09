@@ -32,9 +32,15 @@ Ulus, for instance, a woman starts at about −31 and a man at about −17.
   either. There are husbands and wives only in egalitarian clans.
 - Under an owning law a lord starts owning 1-4 people of the other gender; he breeds each
   with a 70% chance. Among equals: a spouse, with a 70% chance.
+- **Property from birth**: in an owning clan, a daughter belongs to her father (among
+  amazonians, a son to his mother). People are inherited like lands: when an owner dies,
+  what he owned is dealt round his heirs (docs/lords.md), and the dead father's daughters
+  are his heir's. When a lord takes a partner from another house, her kin give her up.
 - Owned people and spouses are characters: 60% of the time a free daughter, sister, son or
   brother from another lord's house of the same people, otherwise a slave (a character of no
-  house). The map shows them by name ("owns Nessa (slave), Aife, daughter of Brann").
+  house). The map shows them by name ("owns Nessa (slave), Aife (daughter of Brann)").
+- Owned partners travel with their owner, in his group: they eat, share the captives' room
+  and lift morale like the band's slave women. Owned kin (daughters, sisters) stay at home.
 - Each year a woman of 16-45 may have a child (30%): by her husband among equals; by her
   owner, if he breeds her; or, if she owns men, by one of those she breeds.
 - Succession: see docs/lords.md.
