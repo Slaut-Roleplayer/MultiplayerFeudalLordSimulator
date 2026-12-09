@@ -48,13 +48,15 @@ func _init() -> void:
 	var me := Group.new()
 	me.cargo = sim.db.zeros()
 	me.basis = sim.db.zeros()
-	var taken := Population.enslave(vil, me, 5)
-	check(taken == 5 and me.prisoner_count() == 5, "villagers carried off as prisoners")
+	var boss := Hero.new()
+	me.heroes.append(boss)
+	Hostile.act(sim, "enslave", vil, me, boss, true)
+	check(me.prisoner_count() == me.prisoner_limit(), "villagers carried off as prisoners (%d)" % me.prisoner_count())
 	var count0 := _live(sim)
 	var culture := vil.culture
 	var groups0 := sim.groups.size()
 	while not vil.ruined:
-		Population.put_to_sword(vil)
+		Hostile.act(sim, "exterminate", vil, me, boss, true)
 		Population.day(sim)
 	check(vil.ruined and vil.settlement.get("ruin", false) and not sim.garrisons.has(vil.id), "put to the sword again and again, the village is abandoned under 50 people: a ruin")
 	var refugees: Group = null
@@ -101,7 +103,7 @@ func _init() -> void:
 			town = m
 			break
 	var tp := town.people
-	Population.put_to_sword(town)
+	Hostile.act(sim, "exterminate", town, me, boss, true)
 	check(town.people < tp * 0.75, "a town put to the sword")
 
 	# where settlers go: free land, good ground, reachable, and no pattern

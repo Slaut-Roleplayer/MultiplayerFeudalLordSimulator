@@ -34,6 +34,7 @@ var slaves := 0 # generic slaves held (named ones will be heroes); they share th
 var slow_days := 0
 var people := 0 # refugees and settlers: the people on the move (their men are the troops)
 var journey := {} # refugees and settlers: {kind, to (slot, refugees), at (Vector2, settlers), from, ref, culture, clan}
+var lair := Vector2.INF # bandits: where they hide
 var militia_seen := 0 # a village militia's men at the last count (Population)
 var gear := {} # unit key -> {item id: count}: what that stack holds and uses
 var items := {} # item id -> count: the spare inventory

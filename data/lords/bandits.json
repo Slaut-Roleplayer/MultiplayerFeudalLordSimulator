@@ -1,0 +1,24 @@
+{
+ "_doc": "Bandits (src/sim/ai/warband_ai.gd, docs/lords.md). They keep to the wilds, roam near their lair, and fall on weaker caravans.",
+ "per_100_settlements": 4,
+ "men": [
+  6,
+  18
+ ],
+ "template": "militia",
+ "gold": [
+  20,
+  120
+ ],
+ "lair_free_hexes": 5,
+ "roam_hexes": 10,
+ "prey_hexes": 6,
+ "names": [
+  "%s's outlaws",
+  "%s's brigands",
+  "%s's cutthroats",
+  "the band of %s",
+  "%s's wolves",
+  "%s's hill-men"
+ ]
+}

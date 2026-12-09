@@ -6,7 +6,8 @@ var sim: WorldSim
 var me: Group
 var them: Group
 var offer := {}
-var _sword := false # this village was already put to the sword after this battle
+var _done := {} # what was already done to the settlement after this battle
+var _said := ""
 
 
 func open(p_sim: WorldSim, p_me: Group, p_them: Group, p_offer: Dictionary) -> void:
@@ -14,7 +15,8 @@ func open(p_sim: WorldSim, p_me: Group, p_them: Group, p_offer: Dictionary) -> v
 	me = p_me
 	them = p_them
 	offer = p_offer
-	_sword = false
+	_done = {}
+	_said = ""
 	refresh()
 	visible = true
 
@@ -68,19 +70,24 @@ func _village() -> void:
 	var m := sim.market_of(them.home)
 	if m.ruined:
 		return
-	_body.add_child(label("%s lies open: %d people" % [m.settlement["name"], m.people], TEXT, 17))
+	_body.add_child(label("%s lies open: %d people, %d silver in its coffers" % [m.settlement["name"], m.people, m.gold], TEXT, 17))
 	var h := HBoxContainer.new()
-	var room := me.captive_room()
-	h.add_child(button("Carry off people (room for %d)" % room, func() -> void:
-		Population.enslave(m, me, room)
-		changed.emit()
-		refresh(), room > 0))
-	h.add_child(button("Put them to the sword", func() -> void:
-		Population.put_to_sword(m)
-		_sword = true
-		changed.emit()
-		refresh(), not _sword))
+	var hero := me.leader()
+	for a in Hostile.ACTIONS:
+		var ok := not _done.has(a)
+		if a == "enslave":
+			ok = ok and me.captive_room() > 0
+		if a == "conquer":
+			ok = ok and int(m.settlement.get("lord", 0)) != hero.id
+		var label_text: String = {"ransack": "Ransack", "exterminate": "Exterminate", "enslave": "Enslave (room for %d)" % me.captive_room(), "conquer": "Conquer"}[a]
+		h.add_child(button(label_text, func() -> void:
+			_said = Hostile.act(sim, a, m, me, hero, true)
+			_done[a] = true
+			changed.emit()
+			refresh(), ok))
 	_body.add_child(h)
+	if _said != "":
+		_body.add_child(label(_said, MUTED, 14))
 
 
 func _line(text: String, action: Callable) -> HBoxContainer:

@@ -89,6 +89,8 @@ func setup(p_world: WorldData, seed := 1500) -> void:
 	_spawn_ships()
 	_spawn_garrisons()
 	Population.set_references(self)
+	Lords.setup(self)
+	WarbandAI.spawn_bandits(self)
 
 
 # --- Calibration ------------------------------------------------------------
@@ -222,15 +224,12 @@ func _spawn_ships() -> void:
 		groups.append(c)
 
 
-## Every settlement keeps soldiers at home: a garrison under a captain in towns and castles
-## (bigger and better walled places keep more), and in villages a militia of most of the
-## able-bodied men (Population.militia_size).
-const DEFENCE_FACTOR := {"none": 0.6, "thorn hedges": 0.8, "thorn hedge and a ditch": 0.9, "wagon ring": 0.9,
-	"ditch and palisade": 1.0, "palisade and a guard house": 1.0, "palisaded compound": 1.0,
-	"walled caravanserai": 1.1, "walls of stone or brick": 1.3, "walled compound and a fort over the shafts": 1.2,
-	"fortress on high ground": 1.4, "stone walls and a citadel": 1.5}
-
+## Every settlement keeps its able-bodied men under arms (Population.militia_size): a
+## garrison under a captain in towns and castles, a militia in villages.
 var garrisons := {} # settlement id -> Group
+var armies := {} # lord id -> his army (Lords)
+var news: Array[String] = [] # what happened in the world, latest last
+var player_pos := Vector2.INF # where the player is: battles near him are fought round by round
 var ref_people := {} # people -> starting population: the references (Population)
 var ref_world := 0.0
 
@@ -238,7 +237,6 @@ var ref_world := 0.0
 func _spawn_garrisons() -> void:
 	for m in markets:
 		var s: Dictionary = m.settlement
-		var pop := float(s["population"])
 		var g := Group.new()
 		g.id = _new_id()
 		g.kind = "garrison"
@@ -248,14 +246,7 @@ func _spawn_garrisons() -> void:
 		g.home = m.id
 		g.pos = m.pos
 		g.at = m.slot
-		var k: float = DEFENCE_FACTOR.get(s.get("defences", "none"), 1.0)
-		match s["role"]:
-			"town":
-				units.raise_into(g, rng, m.culture, "garrison", clampi(int((30 + pop / 400.0) * k), 20, 400))
-			"castle":
-				units.raise_into(g, rng, m.culture, "garrison", clampi(int((25 + pop / 150.0) * k), 15, 200))
-			_:
-				units.raise_into(g, rng, m.culture, "militia", Population.militia_size(m))
+		units.raise_into(g, rng, m.culture, Population.template(m), Population.militia_size(m))
 		if s["role"] != "village":
 			var captain := Hero.generate(rng, units, _new_id(), m.culture, "warrior")
 			captain.clan = g.clan
@@ -465,11 +456,16 @@ func _move(h: float) -> void:
 				if not c.journey.is_empty():
 					Population.arrive(self, c)
 					continue
+				if WarbandAI.is_warband(c):
+					WarbandAI.on_arrival(self, c)
+					continue
 				if c.target >= 0:
 					sell_captives(c, c.target)
 				CaravanAI.on_arrival(self, c)
 		elif not c.journey.is_empty():
 			Population.arrive(self, c) # no road there: they stop where they are
+		elif WarbandAI.is_warband(c):
+			pass # WarbandAI.think, hourly
 		elif c.target == -1:
 			var here: int = c.at if c.at >= 0 else slot_of.get(c.home, 0)
 			c.at = here
@@ -632,16 +628,16 @@ func _wages() -> void:
 		heal_day(g)
 	for c in groups:
 		heal_day(c)
-		if not c.journey.is_empty():
-			continue # refugees and settlers draw no wages
+		if not c.journey.is_empty() or c.kind == "bandits":
+			continue # refugees, settlers and outlaws draw no wages
 		c.gold -= c.wages(units)
-		if c.gold > CARAVAN_KEEP:
+		if c.gold > CARAVAN_KEEP and c.kind == "caravan":
 			var send := (c.gold - CARAVAN_KEEP) * 0.5
 			c.gold -= send
 			c.sent_home += send
 			var owner := c.clan if c.clan != "" else "free:" + str(c.id)
 			clan_gold[owner] = clan_gold.get(owner, 0.0) + send
-		elif c.gold < 0.0:
+		elif c.gold < 0.0 and c.kind == "caravan":
 			# The owners top it up. Counted, so a test can see if caravans lose money.
 			bailouts += 1
 			c.gold += 1000.0

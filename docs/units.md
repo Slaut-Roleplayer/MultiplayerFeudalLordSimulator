@@ -65,9 +65,9 @@ The horse and the shield are plain items (`items.json`).
 
 ## Who has whom
 
-- **Towns and castles** keep a garrison under a captain: 30 + population/400 in towns,
-  25 + population/150 in castles, scaled by their defences. **Villages** keep a militia of
-  most of their able-bodied men: a sixth of their people (docs/population.md).
+- **Every settlement** keeps most of its able-bodied men under arms: a sixth of its people
+  (docs/population.md). Towns and castles raise garrison troops under a captain, villages a
+  militia. Fallen men are people lost; the garrison refills from the people.
 - **Caravans** hire 9–15 guards, a few mounted; **ships** 6–11 crew.
 - **The player** starts with 6 novices. Press **P** for the party screen; wages are paid at
   midnight.

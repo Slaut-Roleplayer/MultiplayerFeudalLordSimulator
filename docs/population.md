@@ -14,18 +14,17 @@ and the world fill up past their references and speeds up as they thin out, so t
 well within 75%-150% of their references unless war takes them lower. A market's
 production, needs, workshops and income follow its population.
 
-## Village militia
+## Garrisons
 
-A village's militia is most of its able-bodied men: a sixth of its people. Militiamen
-killed or carried off are people lost to the village. The militia refills from the people
-by a tenth of the gap a day.
+Every settlement's garrison (a militia in villages) is most of its able-bodied men: a sixth
+of its people. Defenders killed or carried off are people lost to the settlement. The
+garrison refills from the people by a tenth of the gap a day.
 
 ## Violence
 
 At any settlement, "Attack …" fights its garrison or militia. Once it is beaten, the spoils
-screen offers to carry off people as prisoners (as many as you have room for) and to put the
-place to the sword (30% of its people killed, once per victory). Villages, castles and
-towns alike.
+screen offers the four hostile actions: ransack, exterminate, enslave, conquer
+(docs/lords.md). Villages, castles and towns alike.
 
 ## Abandoned settlements
 
@@ -52,5 +51,4 @@ They look at 300 random hexes within 40 hexes of their town and keep the best:
 - and it must be **reachable** on foot from their town.
 The weights are in `site` in population.json.
 
-Nothing but the player attacks settlements yet, so loss to others has no cause in the game
-for now; the path exists for when it does.
+Lords at war attack settlements too (docs/lords.md).

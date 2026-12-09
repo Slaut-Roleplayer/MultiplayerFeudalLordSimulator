@@ -14,6 +14,13 @@ var age := 30
 var clan := "" # realm or family, "" if landless
 var equipment := {} # slot -> item id
 var alive := true
+# family and lands (Lords)
+var noble := false # a lord or one of his family: their lives move on (Lords.year)
+var holdings: Array[int] = [] # settlement ids held
+var father := 0 # character ids, 0 for none
+var mother := 0
+var spouse := 0
+var children: Array[int] = []
 
 # character sheet
 var level := 1
@@ -247,7 +254,8 @@ func to_dict() -> Dictionary:
 		"clan": clan, "equipment": equipment, "alive": alive, "level": level, "xp": xp, "attributes": attributes,
 		"skills": skills, "proficiencies": proficiencies, "attribute_points": attribute_points,
 		"skill_points": skill_points, "proficiency_points": proficiency_points,
-		"renown": renown, "hp": hp, "prestige": prestige, "honor": honor, "relations": relations}
+		"renown": renown, "hp": hp, "prestige": prestige, "honor": honor, "relations": relations,
+		"noble": noble, "holdings": holdings, "father": father, "mother": mother, "spouse": spouse, "children": children}
 
 
 static func from_dict(d: Dictionary) -> Hero:
@@ -269,6 +277,13 @@ static func from_dict(d: Dictionary) -> Hero:
 		var src: Dictionary = d.get(k, {})
 		for c in src:
 			h.get(k)[c] = int(src[c])
+	h.noble = bool(d.get("noble", false))
+	for k in ["father", "mother", "spouse"]:
+		h.set(k, int(d.get(k, 0)))
+	for x in d.get("holdings", []):
+		h.holdings.append(int(x))
+	for x in d.get("children", []):
+		h.children.append(int(x))
 	var rel: Dictionary = d.get("relations", {})
 	for id in rel:
 		h.relations[int(id)] = int(rel[id])

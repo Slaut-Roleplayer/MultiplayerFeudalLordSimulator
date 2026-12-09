@@ -298,6 +298,12 @@ func wage(key: String) -> float:
 	return snappedf(w, 0.1)
 
 
+## A man raised from a template: about his wage (on foot).
+func wage_of_template(template: String) -> float:
+	var t: Dictionary = rules["templates"][template]
+	return float(rules["base"]["wage"]) * float(rules["ranks"][ranks.find(t["rank"])]["wage"])
+
+
 ## How fast this soldier lets a group travel the map, relative to a walker.
 func speed_factor(key: String) -> float:
 	var u := unit(key)
@@ -322,31 +328,44 @@ func raise_into(g: Group, rng: RandomNumberGenerator, culture: String, template:
 	var total := 0.0
 	for k in mix:
 		total += float(mix[k])
-	var batch := {} # "key|armour" -> [key, kit, men]: added together, so each stack's gear is sorted once
-	for i in n:
-		var x := rng.randf() * total
-		var pick: String = mix.keys()[0]
+	# how many men of each line of the mix: drawn one by one for a few, by shares for many
+	var picks := {}
+	if n < 100:
+		for i in n:
+			var x := rng.randf() * total
+			var pick: String = mix.keys()[0]
+			for k in mix:
+				x -= float(mix[k])
+				if x <= 0.0:
+					pick = k
+					break
+			picks[pick] = int(picks.get(pick, 0)) + 1
+	else:
 		for k in mix:
-			x -= float(mix[k])
-			if x <= 0.0:
-				pick = k
-				break
-		var p := pick.split("/") # type/shield/armour/mount
-		var mounted := (p[3] == "mounted" or rng.randf() < float(c.get("mounted_share", 0.0))) and bool(c["can_mount"])
+			picks[k] = _chance_round(n * float(mix[k]) / total, rng)
+	for pick in picks:
+		var cnt: int = picks[pick]
+		var p: PackedStringArray = pick.split("/") # type/shield/armour/mount
+		var riders := 0
+		if bool(c["can_mount"]):
+			riders = cnt if p[3] == "mounted" else _chance_round(cnt * float(c.get("mounted_share", 0.0)), rng)
 		var armour := p[2] if p[2] == "light" or bool(c["can_heavy"]) else "light"
 		var wk: String = rules["types"][p[0]]["weapon"]
-		var key := make_key(culture, p[0], mounted, p[1] == "shield", t["rank"])
-		var kit := {item_key(wk, weapon_form(wk), m, q): 1, item_key(armour, "armour", m, q): 1}
-		if p[1] == "shield":
-			kit[shield()] = 1
-		if mounted:
-			kit[horse(q)] = 1
-		var bk := key + "|" + armour
-		if not batch.has(bk):
-			batch[bk] = [key, kit, 0]
-		batch[bk][2] += 1
-	for bk in batch:
-		g.add_men(self, batch[bk][0], int(batch[bk][2]), batch[bk][1])
+		for mounted in [false, true]:
+			var men := riders if mounted else cnt - riders
+			if men <= 0:
+				continue
+			var kit := {item_key(wk, weapon_form(wk), m, q): 1, item_key(armour, "armour", m, q): 1}
+			if p[1] == "shield":
+				kit[shield()] = 1
+			if mounted:
+				kit[horse(q)] = 1
+			g.add_men(self, make_key(culture, p[0], mounted, p[1] == "shield", t["rank"]), men, kit)
+
+
+## x rounded down or up, up with the chance of its fraction.
+static func _chance_round(x: float, rng: RandomNumberGenerator) -> int:
+	return int(x) + (1 if rng.randf() < x - floorf(x) else 0)
 
 
 func random_name(rng: RandomNumberGenerator, culture: String, female: bool) -> String:

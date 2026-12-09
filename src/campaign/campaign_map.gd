@@ -153,6 +153,7 @@ func _process(delta: float) -> void:
 		if int(hours / 24.0) != before:
 			_player_day()
 		party.advance(dh)
+		sim.player_pos = party.position
 		sim.advance(dh)
 		player_group.pos = party.position
 		_follow(dh)
@@ -529,6 +530,9 @@ func _show_info(s: Dictionary) -> void:
 		return
 	lines.append("[color=#a99a80]%s[/color]" % kind)
 	lines.append("[color=#%s]■[/color] %s  ·  %s (%s)" % [col, _esc(world.faction_name(s["faction"])), _esc(world.clan_name(s["clan"])), world.clan_kind(s["clan"])])
+	var lord := sim.character(int(s.get("lord", 0)))
+	if lord != null:
+		lines.append("Lord: %s" % _esc(_who(lord)))
 	var mk := sim.market_of(s["id"])
 	lines.append("Population %s" % _thousands(int(mk.people)))
 	if s["defences"] != "" and s["defences"] != "none":
@@ -599,8 +603,22 @@ func _show_group(g: Group) -> void:
 	var owner := "Free traders" if g.clan == "" else "%s of %s" % ["Ship" if g.naval else "Caravan", _esc(world.clan_name(g.clan))]
 	if not g.journey.is_empty():
 		owner = "%d people on the move, %d armed men" % [g.people, g.troop_count()]
+	if g.kind == "bandits":
+		owner = "Outlaws, %d men" % g.troop_count()
+	if g.kind == "lord":
+		var held := PackedStringArray()
+		for id in g.leader().holdings:
+			held.append(world.by_id[id]["name"])
+		owner = "Lord's army, %d men  ·  %s" % [g.troop_count(), _esc(", ".join(held)) if not held.is_empty() else "landless"]
 	lines.append("[color=#%s]■[/color] %s  ·  %s%s" % [col, owner, _esc(world.faction_name(g.faction)), "" if g.landed else "  ·  landless"])
 	var boss := g.leader()
+	if WarbandAI.is_warband(g):
+		if boss != null:
+			lines.append("Led by %s" % _esc(_who(boss)))
+		lines.append("Men: " + g.describe_troops(sim.units))
+		lines.append({"war": "Marching to war", "hunt": "Hunting outlaws", "prey": "On the hunt", "home": "Going home", "roam": "Roaming"}.get(g.plan.get("do", ""), "Waiting"))
+		info_body.text = "\n".join(lines)
+		return
 	if boss != null:
 		lines.append("Led by %s, %d, level %d (trade %d, wayfinding %d)" % [_esc(boss.name), boss.age, boss.level, boss.skill("trade"), boss.skill("wayfinding")])
 	lines.append(("Crew: " if g.naval else "Guards: ") + g.describe_troops(sim.units))
@@ -614,6 +632,24 @@ func _show_group(g: Group) -> void:
 		lines.append("Heading to %s (%s)" % [_esc(sim.markets[g.target].settlement["name"]), g.plan.get("why", "")])
 	lines.append("[color=#a99a80]%d trips, %s silver made trading[/color]" % [g.trips, _thousands(int(g.profit))])
 	info_body.text = "\n".join(lines)
+
+
+## "Brann, 41, married to Aife, 3 children" (or "you").
+func _who(h: Hero) -> String:
+	if h == player:
+		return "you"
+	var parts := PackedStringArray(["%s, %d" % [h.name, h.age]])
+	var sp := sim.character(h.spouse)
+	if sp != null:
+		parts.append(("married to %s" if sp.alive else "widowed of %s") % sp.name)
+	var kids := 0
+	for id in h.children:
+		var c := sim.character(id)
+		if c != null and c.alive:
+			kids += 1
+	if kids > 0:
+		parts.append("%d child%s" % [kids, "" if kids == 1 else "ren"])
+	return ", ".join(parts)
 
 
 # --- helpers -----------------------------------------------------------------
@@ -684,6 +720,7 @@ func _battle_over(rep: Dictionary) -> void:
 
 ## Midnight for the player's band: wages are paid and the wounded rest.
 func _player_day() -> void:
+	player_group.gold += Lords.income(sim, player) # the player's own settlements, if any
 	player_group.gold -= player_group.wages(sim.units)
 	sim.heal_day(player_group)
 	layer.queue_redraw() # villages ruined or founded overnight

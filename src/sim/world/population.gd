@@ -22,9 +22,14 @@ static func rules() -> Dictionary:
 	return _rules
 
 
-## A village's militia at full strength: most of its able-bodied men.
+## A settlement's garrison (a militia in villages) at full strength: most of its able-bodied men.
 static func militia_size(m: Market) -> int:
 	return int(round(m.people * float(rules()["militia_share"])))
+
+
+## The kind of men it raises: militia in villages, garrison troops in towns and castles.
+static func template(m: Market) -> String:
+	return "militia" if m.role == "village" else "garrison"
 
 
 ## The starting populations, by people and in all: the references. Called at setup.
@@ -53,16 +58,16 @@ static func day(sim: WorldSim) -> void:
 		if m.ruined:
 			continue
 		var g: Group = sim.garrisons.get(m.id)
-		if m.role == "village" and g != null:
+		if g != null:
 			_count_losses(m, g)
 		m.set_people(m.people * (1.0 + float(rate[m.culture])))
-		if m.role == "village" and g != null:
+		if g != null:
 			_refill(sim, m, g)
 		if m.people < float(r["abandon_below"]):
 			abandon(sim, m, m.settlement.get("last_raider", "") == "player")
 
 
-## Militiamen who fell or were carried off since the last count are people lost.
+## Defenders who fell or were carried off since the last count are people lost.
 static func _count_losses(m: Market, g: Group) -> void:
 	var men := g.troop_count()
 	if men < g.militia_seen:
@@ -74,28 +79,8 @@ static func _refill(sim: WorldSim, m: Market, g: Group) -> void:
 	var gap := militia_size(m) - g.troop_count()
 	if gap > 0:
 		var n := ceili(gap * float(rules()["militia_refill"]))
-		sim.units.raise_into(g, sim.rng, m.culture, "militia", n)
+		sim.units.raise_into(g, sim.rng, m.culture, template(m), n)
 	g.militia_seen = g.troop_count()
-
-
-## The player, having beaten a settlement's defenders, puts its people to the sword.
-static func put_to_sword(m: Market) -> int:
-	var dead := int(round(m.people * float(rules()["put_to_sword"])))
-	m.set_people(m.people - dead)
-	m.settlement["last_raider"] = "player"
-	return dead
-
-
-## The player carries off up to `n` villagers as prisoners. Returns how many.
-static func enslave(m: Market, g: Group, n: int) -> int:
-	n = mini(n, mini(g.captive_room(), int(m.people)))
-	if n <= 0:
-		return 0
-	m.set_people(m.people - n)
-	var k := UnitDB.make_key(m.culture, "fighter", false, false, "novice")
-	g.prisoners[k] = int(g.prisoners.get(k, 0)) + n
-	m.settlement["last_raider"] = "player"
-	return n
 
 
 # --- a settlement lost ------------------------------------------------------------------

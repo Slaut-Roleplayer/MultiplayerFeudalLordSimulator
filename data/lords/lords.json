@@ -1,0 +1,81 @@
+{
+ "_doc": "Lords, their families and their armies (src/sim/world/lords.gd, src/sim/ai/warband_ai.gd, docs/lords.md).",
+ "income_per_person": 0.002,
+ "_doc_income": "A lord's income each day: this many silver per person living in his settlements. Kept extremely simple for now.",
+ "start_gold": 1000,
+ "start_army_share": 0.5,
+ "recruit": {
+  "template": "warband",
+  "cost_per_man": 20,
+  "per_day": 3,
+  "wages_of_income": 0.8,
+  "_doc": "Each day a lord hires up to per_day men (cost_per_man silver each) while his army is below his party limit, he has the silver, and his wages stay under wages_of_income of his income."
+ },
+ "war": {
+  "full_share": 0.8,
+  "range_hexes": 30,
+  "margin": 1.3,
+  "_doc": "A lord whose army is at least full_share of his party limit wants war: he marches on the nearest settlement within range_hexes not his own whose defenders are weaker than his army (his strength > theirs \u00d7 margin)."
+ },
+ "actions": {
+  "conquer": 4,
+  "ransack": 3,
+  "enslave": 2,
+  "exterminate": 1,
+  "_doc": "What a lord does with a settlement he has beaten, by weight."
+ },
+ "ransack_share": 0.5,
+ "_doc_ransack": "Ransacking takes this share of the settlement's silver.",
+ "hunt_hexes": 12,
+ "_doc_hunt": "A lord hunts bandits within this many hexes of any of his settlements, if he is stronger.",
+ "family": {
+  "spouse": 0.7,
+  "children": [
+   0,
+   5
+  ],
+  "siblings": [
+   0,
+   3
+  ],
+  "father_alive": 0.5,
+  "mother_alive": 0.6,
+  "_doc": "A lord's family at the start: a spouse with this chance, children, brothers and sisters, and parents alive with these chances (if young enough)."
+ },
+ "life": {
+  "year_days": 84,
+  "adult": 16,
+  "fertile": [
+   16,
+   45
+  ],
+  "birth_per_year": 0.3,
+  "death_per_year": [
+   [
+    0,
+    0.01
+   ],
+   [
+    40,
+    0.015
+   ],
+   [
+    50,
+    0.03
+   ],
+   [
+    60,
+    0.07
+   ],
+   [
+    70,
+    0.15
+   ],
+   [
+    80,
+    0.35
+   ]
+  ],
+  "_doc": "Once a year every member of a lord's family ages a year, may die (by age), and a married woman of fertile age may have a child. A lord who dies is succeeded by his eldest son, else eldest daughter, else a brother or sister, else his widow, else a kinsman."
+ }
+}

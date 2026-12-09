@@ -32,7 +32,11 @@ func _draw() -> void:
 		for i in pts.size() - 1:
 			draw_dashed_line(pts[i], pts[i + 1], Color(INK, 0.6), 1.5 * k, 5.0 * k, true)
 	for g in sim.groups:
-		if g.naval:
+		if g.kind == "lord":
+			_draw_banner(g, k, g == hovered)
+		elif g.kind == "bandits":
+			_draw_bandits(g, k, g == hovered)
+		elif g.naval:
 			_draw_ship(g, k, g == hovered)
 		else:
 			_draw_caravan(g, k, g == hovered)
@@ -54,6 +58,30 @@ func _draw_caravan(g: Group, k: float, hot: bool) -> void:
 	draw_line(p + Vector2(-s * 0.5, -s * 0.5), p + Vector2(s * 0.5, s * 0.5), edge, 1.2 * k, true)
 	if not g.landed:
 		draw_circle(p + Vector2(0, -s), 1.8 * k, edge) # free traders get a dot
+
+
+## A lord's army: a banner in his people's colour on a pole.
+func _draw_banner(g: Group, k: float, hot: bool) -> void:
+	var col := sim.world.faction_colour(g.faction)
+	var s := (6.0 if not hot else 7.5) * k
+	var p := g.pos
+	draw_line(p + Vector2(-s * 0.6, s), p + Vector2(-s * 0.6, -s * 1.2), INK, 1.4 * k, true)
+	var flag := PackedVector2Array([p + Vector2(-s * 0.6, -s * 1.2), p + Vector2(s * 0.9, -s * 0.9), p + Vector2(-s * 0.6, -s * 0.1)])
+	draw_colored_polygon(flag, col)
+	var o := flag.duplicate()
+	o.append(flag[0])
+	draw_polyline(o, INK, 1.0 * k, true)
+
+
+## Outlaws: a dark spearhead.
+func _draw_bandits(g: Group, k: float, hot: bool) -> void:
+	var s := (5.0 if not hot else 6.5) * k
+	var p := g.pos
+	var head := PackedVector2Array([p + Vector2(0, -s * 1.2), p + Vector2(s * 0.6, s * 0.3), p + Vector2(0, s * 0.8), p + Vector2(-s * 0.6, s * 0.3)])
+	draw_colored_polygon(head, Color(0.22, 0.08, 0.06))
+	var o := head.duplicate()
+	o.append(head[0])
+	draw_polyline(o, PAPER, 1.0 * k, true)
 
 
 ## A small hull with a sail in the faction's colour.
