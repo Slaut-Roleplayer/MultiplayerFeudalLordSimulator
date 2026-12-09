@@ -70,7 +70,7 @@ func refresh() -> void:
 		_body.add_child(label("Prisoners", TEXT, 18))
 		if mer.buys_slaves():
 			var h := HBoxContainer.new()
-			h.add_child(label("You have %d. The village buys them as slaves at about %d each.   " % [me.prisoner_count(), mer.slave_price()], TEXT, 14))
+			h.add_child(label("You have %d. The market buys them as slaves at about %d each.   " % [me.prisoner_count(), mer.slave_price()], TEXT, 14))
 			h.add_child(button("Sell 1", func() -> void:
 				mer.sell_prisoners(me, 1)
 				changed.emit()
@@ -81,7 +81,7 @@ func refresh() -> void:
 				refresh()))
 			_body.add_child(h)
 		else:
-			_body.add_child(label("Nobody here buys slaves; villages do.", MUTED, 14))
+			_body.add_child(label("Nobody here buys slaves.", MUTED, 14))
 
 	# goods
 	_body.add_child(label("Goods", TEXT, 18))

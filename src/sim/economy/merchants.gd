@@ -191,7 +191,7 @@ func _slaves() -> int:
 	return market.db.index["slaves"]
 
 
-## Does this market take prisoners, as slaves? (Villages do.)
+## Does this market take prisoners, as slaves?
 func buys_slaves() -> bool:
 	return market.desired[_slaves()] > 0.0
 

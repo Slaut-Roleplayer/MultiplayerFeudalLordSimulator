@@ -49,7 +49,7 @@ func _init() -> void:
 			break
 	var mv := sim.merchants_of(village)
 	var mt := sim.merchants_of(67)
-	check(mv.buys_slaves() and not mt.buys_slaves(), "villages buy slaves, towns don't")
+	check(mv.buys_slaves() and mt.buys_slaves(), "villages and towns buy slaves")
 	var p0 := mv.slave_price()
 	var gold := me.gold
 	var sold := mv.sell_prisoners(me, 3)

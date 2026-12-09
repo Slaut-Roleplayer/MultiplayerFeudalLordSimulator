@@ -84,4 +84,7 @@ wiped out (`battle.json` "loot"). AI winners take what they can carry; the playe
 The beaten side's men wounded in the battle can't get away. After a win, the spoils screen
 offers them as prisoners; you can keep 10, plus 5 per level of your Prisoner Keeping
 (`battle.json` "prisoners"). Their equipment stays behind with the rest of the spoils. AI
-winners don't take prisoners for now. Prisoners are listed on the party screen.
+winners take as many as they can keep, and sell them as slaves in the next town or village
+they reach. Prisoners eat (see upkeep.md) and may rise if your men are few and glum. They are
+listed on the party screen. A battle also moves both bands' morale: +12 for the winner, −18
+for the loser, fading over the next days.

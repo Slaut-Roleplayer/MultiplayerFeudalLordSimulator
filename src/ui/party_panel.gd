@@ -13,6 +13,8 @@ const GOOD := Color("e0b850")
 
 var group: Group
 var units: UnitDB
+var db: EconomyDB
+var journal: Array[String] = []
 var _body: VBoxContainer
 
 
@@ -32,9 +34,11 @@ func _init() -> void:
 	scroll.add_child(_body)
 
 
-func show_group(g: Group, u: UnitDB) -> void:
+func show_group(g: Group, u: UnitDB, p_db: EconomyDB = null, p_journal: Array[String] = []) -> void:
 	group = g
 	units = u
+	db = p_db
+	journal = p_journal
 	refresh()
 
 
@@ -61,6 +65,35 @@ func refresh() -> void:
 	_body.add_child(_label("%d of %d men   ·   wages %.1f silver a day   ·   strength %d   ·   map speed %d%%   ·   silver %d" % [
 		men, limit, group.wages(units), group.strength(units), roundi(group.troop_speed(units) * 100.0), group.gold],
 		GOOD if men > limit else MUTED, 14))
+
+	if db != null:
+		_body.add_child(_label("Morale", TEXT, 17))
+		var mrow := HBoxContainer.new()
+		var bar := ProgressBar.new()
+		bar.max_value = 100.0
+		bar.value = group.morale
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(220, 14)
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = GOOD if group.morale >= 45.0 else Color("d0705a")
+		bar.add_theme_stylebox_override("fill", fill)
+		mrow.add_child(bar)
+		var parts := PackedStringArray()
+		for k in group.morale_why:
+			parts.append("%s %+d" % [k, roundi(group.morale_why[k])])
+		mrow.add_child(_label("  %d, heading for %d   (%s)" % [roundi(group.morale), roundi(group.morale_target), ", ".join(parts)], MUTED, 13))
+		_body.add_child(mrow)
+		var food := PackedStringArray()
+		for gi in group.cargo.size():
+			if Upkeep.is_food(db, gi) and group.cargo[gi] >= 0.05:
+				food.append("%.1f %s" % [group.cargo[gi], db.goods[gi]["name"]])
+		var days := Upkeep.days_of_food(group, db)
+		var fl := _label("Food: %s days for %d mouths — %s" % ["%.1f" % days if days != INF else "∞", Upkeep.mouths(group),
+			", ".join(food) if not food.is_empty() else "nothing"], TEXT if days >= 3.0 else Color("d0705a"), 14)
+		fl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_body.add_child(fl)
+		_body.add_child(_label("Buy food in villages and towns (Market). More kinds, and finer ones, lift the men's spirits.", MUTED, 12))
 
 	_body.add_child(_label("Heroes", TEXT, 17))
 	for h in group.heroes:
@@ -152,6 +185,11 @@ func refresh() -> void:
 		var pl := _label(", ".join(pr), MUTED, 14)
 		pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_body.add_child(pl)
+
+	if not journal.is_empty():
+		_body.add_child(_label("Lately", TEXT, 17))
+		for line in journal.slice(maxi(0, journal.size() - 6)):
+			_body.add_child(_label(line, MUTED, 13))
 
 	_body.add_child(_label("Inventory", TEXT, 17))
 	if spare.is_empty():

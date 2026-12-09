@@ -176,7 +176,8 @@ static func _morale(g: Group, units: UnitDB) -> float:
 		rank += units.unit(k)["rank"] * g.fit(k)
 	if n > 0:
 		rank /= n
-	return float(r["morale_start"]) + float(r["morale_per_leadership"]) * g.party_skill("leadership") + float(r["morale_per_rank"]) * rank
+	var m := float(r["morale_start"]) + float(r["morale_per_leadership"]) * g.party_skill("leadership") + float(r["morale_per_rank"]) * rank
+	return m * Upkeep.battle_factor(g) # a band's spirits before the battle
 
 
 # --- casualties --------------------------------------------------------------------------

@@ -30,10 +30,11 @@ is limited by your band's capacity.
 
 ## Prisoners and slaves
 
-Villages buy prisoners as slaves (Market → Prisoners). Slaves are a good of the economy
-(`goods.json`, category labour): villages take in 0.2 a day per 1000 people, towns and castles
-none, and nobody produces them, so a village pays the most (twice the base price of 60) when
-it has none and less as it fills up. Players sell them only from their prisoners; they are not
+Markets buy prisoners as slaves (Market → Prisoners). Slaves are a good of the economy
+(`goods.json`, category labour): settlements take in, a day per 1000 people, 0.2 in villages,
+0.05 in towns, 0.02 in castles, and nobody produces them, so a market pays the most (twice the
+base price of 60) when it has none and less as it fills up. AI groups sell their captives
+wherever they arrive. Players sell them only from their prisoners; they are not
 in the goods list. The economy test leaves them out of its price statistics.
 
 ## Horses

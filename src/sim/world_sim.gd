@@ -310,9 +310,9 @@ func finish_battle(a: Group, b: Group, report: Dictionary, with_player: bool) ->
 		var hurt: Array = report.get("wounded", [0, 0])
 		report["loot"] = loot_of(loser, loser in destroyed or loser.troop_count() == 0, int(hurt[1 - w]))
 		if not with_player:
-			var plunder: Dictionary = report["loot"].duplicate()
-			plunder.erase("prisoners") # AI winners leave the wounded where they lie, for now
-			take_loot([a, b][w], loser, plunder) # and take everything else they can
+			take_loot([a, b][w], loser, report["loot"]) # AI winners take all they can: captives to sell, and the rest
+		Upkeep.after_battle([a, b][w], true)
+		Upkeep.after_battle(loser, false)
 	return report
 
 
@@ -384,6 +384,14 @@ func take_loot(winner: Group, loser: Group, take: Dictionary) -> Dictionary:
 	return got
 
 
+## A group reaching a market sells its prisoners there as slaves, if the market buys them.
+func sell_captives(g: Group, slot: int) -> int:
+	if g.prisoners.is_empty():
+		return 0
+	var m: Market = markets[slot]
+	return merchants_of(m.id).sell_prisoners(g, g.prisoner_count())
+
+
 ## A settlement's merchants, set up the first time someone asks.
 var merchants := {} # settlement id -> Merchants
 
@@ -434,6 +442,8 @@ func _move(h: float) -> void:
 				if c.mode == WorldData.MODE_LAND and world.river[hx] >= 2:
 					crossings[hx] = crossings.get(hx, 0.0) + h
 			if arrived:
+				if c.target >= 0:
+					sell_captives(c, c.target)
 				CaravanAI.on_arrival(self, c)
 		elif c.target == -1:
 			var here: int = c.at if c.at >= 0 else slot_of.get(c.home, 0)

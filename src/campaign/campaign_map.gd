@@ -102,6 +102,9 @@ func _ready() -> void:
 	player_group.gold = player.gold
 	player_group.cargo = sim.db.zeros()
 	player_group.basis = sim.db.zeros()
+	player_group.morale = float(Upkeep.rules()["start_morale"])
+	player_group.cargo[sim.db.index["grain"]] = 12.0 # a couple of weeks' bread for a small band
+	player_group.cargo[sim.db.index["fish"]] = 4.0
 	var start_rng := RandomNumberGenerator.new()
 	start_rng.seed = 42
 	sim.units.raise_into(player_group, start_rng, START_FACTION, "peasants", 6)
@@ -628,15 +631,31 @@ func _player_day() -> void:
 	player_group.gold -= player_group.wages(sim.units)
 	player.gold = player_group.gold
 	sim.drill(player_group)
+	var news := Upkeep.day(player_group, sim.db, sim.units, sim.rng)
+	for line in news:
+		journal.append("%s: %s" % [_date(), line])
+	if journal.size() > 30:
+		journal = journal.slice(journal.size() - 30)
+	if not news.is_empty():
+		status_label.text = news[news.size() - 1]
+	player.gold = player_group.gold
+	_on_player_changed()
 	if party_panel.visible:
 		party_panel.refresh()
+
+
+var journal: Array[String] = [] # what happened to the band, latest last
+
+
+func _date() -> String:
+	return "day %d" % (int(hours / 24.0) + 1)
 
 
 func _toggle_party() -> void:
 	party_panel.visible = not party_panel.visible
 	sheet.visible = false
 	if party_panel.visible:
-		party_panel.show_group(player_group, sim.units)
+		party_panel.show_group(player_group, sim.units, sim.db, journal)
 
 
 func _toggle_sheet() -> void:
@@ -649,7 +668,7 @@ func _toggle_sheet() -> void:
 ## The player's skills that show on the map: wayfinding speeds the march.
 func _on_player_changed() -> void:
 	player_group.apply_skills(PartyToken.BASE_UNITS_PER_DAY, Group.DEFAULT_CAPACITY, sim.units)
-	party.speed_factor = player_group.speed / PartyToken.BASE_UNITS_PER_DAY
+	party.speed_factor = player_group.speed / PartyToken.BASE_UNITS_PER_DAY * Upkeep.speed_factor(player_group)
 	party.display_name = "%s's warband" % player.name
 
 
