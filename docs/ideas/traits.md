@@ -78,8 +78,7 @@ They lean skills and give a title ("Brann the Trader").
 - **Events**: choices shown or greyed out by trait ("Talk them down" for the honest),
   outcomes that give traits (a fever leaves "pox-marked"; hanging the ringleader, "cruel").
 - **Reputation**: per-culture weights on traits make prestige differ across peoples.
-- **Births**: congenital traits from the parents; the birth-rate nudge toward demand
-  already exists.
+- **Births**: congenital traits from the parents.
 
 ## The portrait
 

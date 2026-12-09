@@ -41,10 +41,7 @@ Ulus, for instance, a woman starts at about −31 and a man at about −17.
   house). The map shows them by name ("owns Nessa (slave), Aife (daughter of Brann)").
 - Owned partners travel with their owner, in his group: they eat, share the captives' room
   and lift morale like the band's slave women. Owned kin (daughters, sisters) stay at home.
-- Births lean toward demand: each supra-misogynistic man without partners wants two women,
-  each amazonian woman without partners two men, each unwed man or woman of an egalitarian
-  clan one of the other; the chance of a girl is 50% + half of (women's share of that
-  demand − 50%) (gender.json "birth_nudge"). Among the Ulus, about 57% girls at the start.
+- Girls and boys are born at even odds.
 - Each year a woman of 16-45 may have a child (30%): by her husband among equals; by her
   owner, if he breeds her; or, if she owns men, by one of those she breeds.
 - Succession: see docs/lords.md.

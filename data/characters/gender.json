@@ -40,7 +40,5 @@
   4
  ],
  "bred_share": 0.7,
- "_doc_owned": "A lord of an owning law starts with this many owned partners; an owner breeds each with this chance (or not).",
- "birth_nudge": 0.5,
- "_doc_birth": "Births lean toward demand: P(girl) = 0.5 + birth_nudge \u00d7 (women's share of what unpartnered adults want \u2212 0.5). A supra-misogynistic man without partners wants 2 women, an amazonian woman 2 men, an unwed egalitarian man or woman one of the other."
+ "_doc_owned": "A lord of an owning law starts with this many owned partners; an owner breeds each with this chance (or not)."
 }

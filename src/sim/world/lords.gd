@@ -182,33 +182,9 @@ static func _add_child(sim: WorldSim, father: Hero, mother: Hero, child: Hero) -
 	Gender.own_at_birth(sim.world, father, mother, child)
 
 
-## Is the child a girl? Births lean toward what the people's unpartnered adults want: each
-## supra-misogynistic man wants two women, each amazonian woman two men, each unwed man or
-## woman of an egalitarian clan one of the other. P(girl) = 0.5 + nudge × (women's share of
-## that demand − 0.5) (gender.json "birth_nudge").
-static func girl(sim: WorldSim, culture: String) -> bool:
-	var want_f := 0.0
-	var want_m := 0.0
-	for id in sim.characters:
-		var h: Hero = sim.characters[id]
-		if not h.alive or not h.noble or h.culture != culture or h.age < 16 or h.spouse != 0 or h.partner or not h.owned.filter(func(o: int) -> bool: return sim.character(o) != null and sim.character(o).partner).is_empty():
-			continue
-		var law := Gender.law_of(sim.world, h.clan)
-		match law:
-			"supramisogynistic":
-				if not h.female:
-					want_f += 2.0
-			"amazonian":
-				if h.female:
-					want_m += 2.0
-			"egalitarian":
-				if h.female:
-					want_m += 1.0
-				else:
-					want_f += 1.0
-	var share := want_f / (want_f + want_m) if want_f + want_m > 0.0 else 0.5
-	var p := 0.5 + float(Gender.rules()["birth_nudge"]) * (share - 0.5)
-	return sim.rng.randf() < p
+## Is the child a girl? Even odds.
+static func girl(sim: WorldSim, _culture: String) -> bool:
+	return sim.rng.randf() < 0.5
 
 
 ## Brothers and sisters: the other children of the same father.
