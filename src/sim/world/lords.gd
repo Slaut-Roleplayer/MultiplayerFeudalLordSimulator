@@ -166,7 +166,19 @@ static func _find_partner(sim: WorldSim, lord: Hero, home: Group) -> Hero:
 					and x.holdings.is_empty() and x.father != lord.father and x.id != lord.id:
 				pool.append(x)
 		if not pool.is_empty():
-			return pool[rng.randi() % pool.size()]
+			# who suits him: their traits (shared or opposite) and her beauty weigh the choice
+			var total := 0.0
+			var w := []
+			for x in pool:
+				var v := maxf(0.2, 1.0 + (Traits.opinion(lord, x) + Traits.beauty(x)) / 5.0)
+				w.append(v)
+				total += v
+			var r := rng.randf() * total
+			for i in pool.size():
+				r -= float(w[i])
+				if r <= 0.0:
+					return pool[i]
+			return pool[-1]
 	var s := _person(sim, lord.culture, not lord.female, maxi(16, lord.age - rng.randi_range(-5, 15)), "", home)
 	s.noble = true # her life moves on like the household's
 	s.slave = true
@@ -257,7 +269,7 @@ static func year(sim: WorldSim) -> void:
 			living.append(h)
 	for h in living:
 		h.age += 1
-		if sim.rng.randf() < _death_chance(h.age, l["death_per_year"]):
+		if sim.rng.randf() < _death_chance(h.age, l["death_per_year"]) * Traits.health(h):
 			die(sim, h)
 	for h in living:
 		if not h.alive or not h.female:
@@ -265,7 +277,7 @@ static func year(sim: WorldSim) -> void:
 		if h.age < int(l["fertile"][0]) or h.age > int(l["fertile"][1]):
 			continue
 		var father := _partner(sim, h)
-		if father != null and sim.rng.randf() < float(l["birth_per_year"]):
+		if father != null and sim.rng.randf() < float(l["birth_per_year"]) * Traits.fertility(h) * Traits.fertility(father):
 			var clan := h.clan if h.owner == 0 and not h.owned.is_empty() else father.clan
 			var cradle := sim.group_by_id(h.group_id)
 			if cradle != null:

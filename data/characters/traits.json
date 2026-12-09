@@ -1,0 +1,344 @@
+{
+ "_doc": "Character traits (src/sim/characters/traits.gd, docs/traits.md). A trait may change fertility (\u00d7 the chance of a child), health (\u00d7 the chance of dying in a year) and beauty (added up). Events check traits; relationships weigh shared and opposite traits. A character has none of a 'group' or an 'opposite' together. Moral traits change only through events (none do yet).",
+ "count_mean": 3.5,
+ "_doc_count": "How many traits a character is born with: Poisson around count_mean (0 to many; 3-4 is usual), picked by weight among those he can still take.",
+ "physical_share": 0.45,
+ "_doc_physical_share": "Of the traits picked, the chance each is physical rather than moral.",
+ "opinion": {
+  "shared": 5,
+  "opposite": -10,
+  "_doc": "What two characters think of each other for each trait they share, and each pair of opposites between them (Traits.opinion)."
+ },
+ "traits": [
+  {
+   "id": "frail",
+   "name": "frail",
+   "kind": "physical",
+   "weight": 1.0,
+   "group": "build",
+   "health": 1.3,
+   "beauty": -1
+  },
+  {
+   "id": "lean",
+   "name": "lean",
+   "kind": "physical",
+   "weight": 1.0,
+   "group": "build"
+  },
+  {
+   "id": "stocky",
+   "name": "stocky",
+   "kind": "physical",
+   "weight": 1.0,
+   "group": "build"
+  },
+  {
+   "id": "brawny",
+   "name": "brawny",
+   "kind": "physical",
+   "weight": 1.0,
+   "group": "build",
+   "health": 0.9,
+   "beauty": 1
+  },
+  {
+   "id": "giant",
+   "name": "giant",
+   "kind": "physical",
+   "weight": 0.15,
+   "group": "build",
+   "fertility": 0.8,
+   "health": 1.5,
+   "beauty": -1
+  },
+  {
+   "id": "dwarf",
+   "name": "dwarf",
+   "kind": "physical",
+   "weight": 0.15,
+   "group": "build",
+   "health": 1.2,
+   "beauty": -2
+  },
+  {
+   "id": "short",
+   "name": "short",
+   "kind": "physical",
+   "weight": 1.0,
+   "group": "height"
+  },
+  {
+   "id": "tall",
+   "name": "tall",
+   "kind": "physical",
+   "weight": 1.0,
+   "group": "height",
+   "beauty": 1
+  },
+  {
+   "id": "beautiful",
+   "name": "beautiful",
+   "kind": "physical",
+   "weight": 0.3,
+   "group": "looks",
+   "beauty": 4
+  },
+  {
+   "id": "comely",
+   "name": "comely",
+   "kind": "physical",
+   "weight": 1.0,
+   "group": "looks",
+   "beauty": 2
+  },
+  {
+   "id": "homely",
+   "name": "homely",
+   "kind": "physical",
+   "weight": 1.0,
+   "group": "looks",
+   "beauty": -1
+  },
+  {
+   "id": "ugly",
+   "name": "ugly",
+   "kind": "physical",
+   "weight": 0.6,
+   "group": "looks",
+   "beauty": -3
+  },
+  {
+   "id": "robust",
+   "name": "robust",
+   "kind": "physical",
+   "weight": 1.0,
+   "group": "health",
+   "fertility": 1.1,
+   "health": 0.6
+  },
+  {
+   "id": "sickly",
+   "name": "sickly",
+   "kind": "physical",
+   "weight": 1.0,
+   "group": "health",
+   "fertility": 0.8,
+   "health": 1.8,
+   "beauty": -1
+  },
+  {
+   "id": "fertile",
+   "name": "fertile",
+   "kind": "physical",
+   "weight": 0.5,
+   "group": "fertility",
+   "fertility": 1.6
+  },
+  {
+   "id": "barren",
+   "name": "barren",
+   "kind": "physical",
+   "weight": 0.3,
+   "group": "fertility",
+   "fertility": 0.0
+  },
+  {
+   "id": "lame",
+   "name": "lame",
+   "kind": "physical",
+   "weight": 0.3,
+   "beauty": -1
+  },
+  {
+   "id": "one_eyed",
+   "name": "one-eyed",
+   "kind": "physical",
+   "weight": 0.2,
+   "beauty": -2
+  },
+  {
+   "id": "harelipped",
+   "name": "harelipped",
+   "kind": "physical",
+   "weight": 0.2,
+   "beauty": -2
+  },
+  {
+   "id": "hunchbacked",
+   "name": "hunchbacked",
+   "kind": "physical",
+   "weight": 0.15,
+   "health": 1.2,
+   "beauty": -3
+  },
+  {
+   "id": "brave",
+   "name": "brave",
+   "kind": "moral",
+   "opposite": "craven",
+   "weight": 1.0
+  },
+  {
+   "id": "craven",
+   "name": "craven",
+   "kind": "moral",
+   "opposite": "brave",
+   "weight": 1.0
+  },
+  {
+   "id": "cruel",
+   "name": "cruel",
+   "kind": "moral",
+   "opposite": "kind",
+   "weight": 1.0
+  },
+  {
+   "id": "kind",
+   "name": "kind",
+   "kind": "moral",
+   "opposite": "cruel",
+   "weight": 1.0
+  },
+  {
+   "id": "honest",
+   "name": "honest",
+   "kind": "moral",
+   "opposite": "deceitful",
+   "weight": 1.0
+  },
+  {
+   "id": "deceitful",
+   "name": "deceitful",
+   "kind": "moral",
+   "opposite": "honest",
+   "weight": 1.0
+  },
+  {
+   "id": "generous",
+   "name": "generous",
+   "kind": "moral",
+   "opposite": "greedy",
+   "weight": 1.0
+  },
+  {
+   "id": "greedy",
+   "name": "greedy",
+   "kind": "moral",
+   "opposite": "generous",
+   "weight": 1.0
+  },
+  {
+   "id": "wrathful",
+   "name": "wrathful",
+   "kind": "moral",
+   "opposite": "patient",
+   "weight": 1.0
+  },
+  {
+   "id": "patient",
+   "name": "patient",
+   "kind": "moral",
+   "opposite": "wrathful",
+   "weight": 1.0
+  },
+  {
+   "id": "proud",
+   "name": "proud",
+   "kind": "moral",
+   "opposite": "humble",
+   "weight": 1.0
+  },
+  {
+   "id": "humble",
+   "name": "humble",
+   "kind": "moral",
+   "opposite": "proud",
+   "weight": 1.0
+  },
+  {
+   "id": "ambitious",
+   "name": "ambitious",
+   "kind": "moral",
+   "opposite": "content",
+   "weight": 1.0
+  },
+  {
+   "id": "content",
+   "name": "content",
+   "kind": "moral",
+   "opposite": "ambitious",
+   "weight": 1.0
+  },
+  {
+   "id": "diligent",
+   "name": "diligent",
+   "kind": "moral",
+   "opposite": "slothful",
+   "weight": 1.0
+  },
+  {
+   "id": "slothful",
+   "name": "slothful",
+   "kind": "moral",
+   "opposite": "diligent",
+   "weight": 1.0
+  },
+  {
+   "id": "lustful",
+   "name": "lustful",
+   "kind": "moral",
+   "opposite": "chaste",
+   "weight": 1.0
+  },
+  {
+   "id": "chaste",
+   "name": "chaste",
+   "kind": "moral",
+   "opposite": "lustful",
+   "weight": 1.0
+  },
+  {
+   "id": "just",
+   "name": "just",
+   "kind": "moral",
+   "opposite": "arbitrary",
+   "weight": 1.0
+  },
+  {
+   "id": "arbitrary",
+   "name": "arbitrary",
+   "kind": "moral",
+   "opposite": "just",
+   "weight": 1.0
+  },
+  {
+   "id": "trusting",
+   "name": "trusting",
+   "kind": "moral",
+   "opposite": "paranoid",
+   "weight": 1.0
+  },
+  {
+   "id": "paranoid",
+   "name": "paranoid",
+   "kind": "moral",
+   "opposite": "trusting",
+   "weight": 1.0
+  },
+  {
+   "id": "gluttonous",
+   "name": "gluttonous",
+   "kind": "moral",
+   "opposite": "temperate",
+   "weight": 1.0
+  },
+  {
+   "id": "temperate",
+   "name": "temperate",
+   "kind": "moral",
+   "opposite": "gluttonous",
+   "weight": 1.0
+  }
+ ]
+}

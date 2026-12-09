@@ -12,6 +12,7 @@ var female := false
 var culture := ""
 var age := 30
 var clan := "" # realm or family, "" if landless
+var traits: Array[String] = [] # see Traits
 var equipment := {} # slot -> item id
 var alive := true
 # family and lands (Lords)
@@ -184,6 +185,7 @@ static func generate(rng: RandomNumberGenerator, units: UnitDB, p_id: int, p_cul
 	h.female = rng.randf() < (0.15 if role == "warrior" else 0.2)
 	h.name = units.random_name(rng, p_culture, h.female)
 	h.age = rng.randi_range(22, 55)
+	h.traits = Traits.roll(rng)
 	var rr: Dictionary = r.data["roles"].get(role, r.data["roles"]["warrior"])
 	var lv: Array = rr["level"]
 	var target := rng.randi_range(int(lv[0]), int(lv[1]))
@@ -265,7 +267,7 @@ func to_dict() -> Dictionary:
 		"skill_points": skill_points, "proficiency_points": proficiency_points,
 		"renown": renown, "hp": hp, "prestige": prestige, "honor": honor, "relations": relations,
 		"noble": noble, "holdings": holdings, "father": father, "mother": mother, "spouse": spouse, "children": children,
-		"owned": owned, "owner": owner, "bred": bred, "gender_opinion": gender_opinion, "religion": religion, "slave": slave, "rivals": rivals, "partner": partner, "group_id": group_id}
+		"owned": owned, "owner": owner, "bred": bred, "gender_opinion": gender_opinion, "religion": religion, "slave": slave, "rivals": rivals, "traits": traits, "partner": partner, "group_id": group_id}
 
 
 static func from_dict(d: Dictionary) -> Hero:
@@ -294,6 +296,8 @@ static func from_dict(d: Dictionary) -> Hero:
 		h.owned.append(int(x))
 	h.bred = bool(d.get("bred", false))
 	h.slave = bool(d.get("slave", false))
+	for t in d.get("traits", []):
+		h.traits.append(t)
 	h.partner = bool(d.get("partner", false))
 	h.group_id = int(d.get("group_id", 0))
 	for x in d.get("rivals", []):

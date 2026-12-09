@@ -127,6 +127,8 @@ func refresh() -> void:
 func _reputation() -> void:
 	_body.add_child(_gap())
 	_body.add_child(_label("Reputation", TEXT, 17))
+	_body.add_child(_label("Traits: %s  ·  beauty %+d, fertility ×%.1f, health ×%.1f" % [Traits.describe(hero),
+		Traits.beauty(hero), Traits.fertility(hero), Traits.health(hero)], TEXT, 14))
 	_body.add_child(_label("%s · gender opinion: %s · religion: %s" % ["Woman" if hero.female else "Man",
 		Gender.law_name(hero.gender_opinion), hero.religion if hero.religion != "" else "to be decided"], TEXT, 14))
 	var worn: String = hero.equipment.get("clothes", "")

@@ -104,6 +104,7 @@ func _ready() -> void:
 	player = Hero.new()
 	player.id = 1
 	player.name = "Wanderer"
+	player.traits = Traits.roll(sim.rng) # rolled for now
 	player.culture = START_FACTION
 	player_group = Group.new()
 	player_group.id = 1

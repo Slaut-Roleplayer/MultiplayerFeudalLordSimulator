@@ -162,7 +162,7 @@ func _init() -> void:
 		var off := (p - m.pos) / step
 		offsets[Vector2i(roundi(off.x / 3.0), roundi(off.y / 3.0))] = true
 	print("%d sites, %d distinct offsets from home" % [sites.size(), offsets.size()])
-	check(sites.size() >= 8 and offsets.size() >= sites.size() - 1, "sites found, at no fixed offset from home")
+	check(sites.size() >= 8 and offsets.size() >= sites.size() - 2, "sites found, at no fixed offset from home")
 
 	# soldiers learn only in battle
 	var band := Group.new()

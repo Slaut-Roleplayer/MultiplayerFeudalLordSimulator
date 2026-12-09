@@ -132,6 +132,12 @@ func holds(c: Dictionary) -> bool:
 				if g.pay_rate >= float(v): return false
 			"in":
 				if not _where(v): return false
+			"trait": # the player has it (or all of a list)
+				for t in _list(v):
+					if not Traits.has(player, t): return false
+			"not_trait":
+				for t in _list(v):
+					if Traits.has(player, t): return false
 			"flag":
 				if not flags.has(v): return false
 			"not_flag":

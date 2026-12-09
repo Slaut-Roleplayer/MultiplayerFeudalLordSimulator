@@ -49,7 +49,7 @@ optional `next_in_days` (0 = at once), and `fight`.
 `skill_at_least` (`{"tracking": 2}`, best hero), `heroes_at_least` (companions),
 `renown_at_least`, `prestige_at_least`, `honor_at_least`, `honor_below` (with the local
 people), `pay_below`, `in` (`wild`, `settlement`, `village`, `town`, `castle`),
-`flag`, `not_flag`, `items_at_least` (`{"horse/1": 1}`).
+`flag`, `not_flag`, `trait` and `not_trait` (the player's traits: an id or a list), `items_at_least` (`{"horse/1": 1}`).
 
 ## Effects
 
