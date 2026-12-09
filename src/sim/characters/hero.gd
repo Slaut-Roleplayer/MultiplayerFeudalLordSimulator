@@ -21,6 +21,11 @@ var father := 0 # character ids, 0 for none
 var mother := 0
 var spouse := 0
 var children: Array[int] = []
+var owned: Array[int] = [] # under an owning gender law: the people this character owns
+var owner := 0 # and who owns this one
+var bred := false # an owned person: bred by the owner, or not
+var gender_opinion := "egalitarian" # see Gender
+var religion := "" # to be decided
 
 # character sheet
 var level := 1
@@ -255,7 +260,8 @@ func to_dict() -> Dictionary:
 		"skills": skills, "proficiencies": proficiencies, "attribute_points": attribute_points,
 		"skill_points": skill_points, "proficiency_points": proficiency_points,
 		"renown": renown, "hp": hp, "prestige": prestige, "honor": honor, "relations": relations,
-		"noble": noble, "holdings": holdings, "father": father, "mother": mother, "spouse": spouse, "children": children}
+		"noble": noble, "holdings": holdings, "father": father, "mother": mother, "spouse": spouse, "children": children,
+		"owned": owned, "owner": owner, "bred": bred, "gender_opinion": gender_opinion, "religion": religion}
 
 
 static func from_dict(d: Dictionary) -> Hero:
@@ -278,8 +284,13 @@ static func from_dict(d: Dictionary) -> Hero:
 		for c in src:
 			h.get(k)[c] = int(src[c])
 	h.noble = bool(d.get("noble", false))
-	for k in ["father", "mother", "spouse"]:
+	for k in ["father", "mother", "spouse", "owner"]:
 		h.set(k, int(d.get(k, 0)))
+	for x in d.get("owned", []):
+		h.owned.append(int(x))
+	h.bred = bool(d.get("bred", false))
+	h.gender_opinion = d.get("gender_opinion", "egalitarian")
+	h.religion = d.get("religion", "")
 	for x in d.get("holdings", []):
 		h.holdings.append(int(x))
 	for x in d.get("children", []):

@@ -28,8 +28,11 @@ static func setup(sim: WorldSim) -> void:
 			continue
 		var lord := Hero.generate(sim.rng, sim.units, sim._new_id(), m.culture, "lord")
 		lord.clan = m.settlement.get("clan", "")
-		lord.female = false
-		lord.name = sim.units.random_name(sim.rng, m.culture, false)
+		var law := Gender.law_of(sim.world, lord.clan)
+		var fav := Gender.favoured(law)
+		lord.female = fav == "female" or (fav == "" and sim.rng.randf() < 0.5)
+		lord.name = sim.units.random_name(sim.rng, m.culture, lord.female)
+		lord.gender_opinion = Gender.opinion_for(sim.world, lord.clan, sim.rng)
 		lord.noble = true
 		sim.add_character(lord)
 		_family(sim, lord)
@@ -74,6 +77,7 @@ static func _person(sim: WorldSim, culture: String, female: bool, age: int, clan
 	h.clan = clan
 	h.noble = true
 	h.equipment = {}
+	h.gender_opinion = Gender.opinion_for(sim.world, clan, sim.rng)
 	sim.add_character(h)
 	return h
 
@@ -82,27 +86,37 @@ static func _family(sim: WorldSim, lord: Hero) -> void:
 	var f: Dictionary = rules()["family"]
 	var c := lord.culture
 	var rng := sim.rng
+	var law := Gender.law_of(sim.world, lord.clan)
 	var father := _person(sim, c, false, lord.age + rng.randi_range(20, 35), lord.clan)
 	var mother := _person(sim, c, true, father.age - rng.randi_range(0, 8), lord.clan)
-	marry(father, mother)
+	Gender.unite(sim.world, father, mother, rng)
 	father.alive = father.age < 75 and rng.randf() < float(f["father_alive"])
 	mother.alive = mother.age < 75 and rng.randf() < float(f["mother_alive"])
 	_add_child(father, mother, lord)
 	for i in rng.randi_range(int(f["siblings"][0]), int(f["siblings"][1])):
 		var sib := _person(sim, c, rng.randf() < 0.5, lord.age + rng.randi_range(-10, 10), lord.clan)
 		_add_child(father, mother, sib)
-	if rng.randf() < float(f["spouse"]) and lord.age >= 18:
-		var wife := _person(sim, c, true, lord.age - rng.randi_range(0, 10), lord.clan)
-		marry(lord, wife)
-		var kids := rng.randi_range(int(f["children"][0]), int(f["children"][1]))
-		for i in kids:
-			var age := rng.randi_range(0, maxi(0, wife.age - 17))
-			_add_child(lord, wife, _person(sim, c, rng.randf() < 0.5, age, lord.clan))
-
-
-static func marry(a: Hero, b: Hero) -> void:
-	a.spouse = b.id
-	b.spouse = a.id
+	if lord.age < 18:
+		return
+	# partners: one spouse among equals, or as many as the lord owns under an owning law
+	var partners: Array[Hero] = []
+	if Gender.owns(law):
+		var g: Dictionary = Gender.rules()
+		for i in rng.randi_range(int(g["owned_at_start"][0]), int(g["owned_at_start"][1])):
+			var p := _person(sim, c, not lord.female, maxi(16, lord.age - rng.randi_range(-5, 15)), lord.clan)
+			Gender.unite(sim.world, lord, p, rng)
+			if p.bred:
+				partners.append(p)
+	elif rng.randf() < float(f["spouse"]):
+		var sp := _person(sim, c, not lord.female, lord.age - rng.randi_range(-5, 10), lord.clan)
+		Gender.unite(sim.world, lord, sp, rng)
+		partners.append(sp)
+	for i in (rng.randi_range(int(f["children"][0]), int(f["children"][1])) if not partners.is_empty() else 0):
+		var p: Hero = partners[rng.randi() % partners.size()]
+		var mom := p if p.female else lord
+		var dad := lord if p.female else p
+		var age := rng.randi_range(0, maxi(0, mom.age - 17))
+		_add_child(dad, mom, _person(sim, c, rng.randf() < 0.5, age, lord.clan))
 
 
 static func _add_child(father: Hero, mother: Hero, child: Hero) -> void:
@@ -186,13 +200,31 @@ static func year(sim: WorldSim) -> void:
 		if sim.rng.randf() < _death_chance(h.age, l["death_per_year"]):
 			die(sim, h)
 	for h in living:
-		if not h.alive or not h.female or h.spouse == 0:
+		if not h.alive or not h.female:
 			continue
-		var husband := sim.character(h.spouse)
-		if husband == null or not husband.alive:
+		if h.age < int(l["fertile"][0]) or h.age > int(l["fertile"][1]):
 			continue
-		if h.age >= int(l["fertile"][0]) and h.age <= int(l["fertile"][1]) and sim.rng.randf() < float(l["birth_per_year"]):
-			_add_child(husband, h, _person(sim, husband.culture, sim.rng.randf() < 0.5, 0, husband.clan))
+		var father := _partner(sim, h)
+		if father != null and sim.rng.randf() < float(l["birth_per_year"]):
+			var clan := h.clan if h.owner == 0 and not h.owned.is_empty() else father.clan
+			_add_child(father, h, _person(sim, father.culture, sim.rng.randf() < 0.5, 0, clan))
+
+
+## Who fathers a woman's children: her husband; her owner, if he breeds her; or, if she owns
+## men, one of those she breeds.
+static func _partner(sim: WorldSim, h: Hero) -> Hero:
+	var sp := sim.character(h.spouse)
+	if sp != null and sp.alive:
+		return sp
+	var ow := sim.character(h.owner)
+	if ow != null and ow.alive:
+		return ow if h.bred else null
+	var men: Array[Hero] = []
+	for id in h.owned:
+		var x := sim.character(id)
+		if x != null and x.alive and x.bred:
+			men.append(x)
+	return men[sim.rng.randi() % men.size()] if not men.is_empty() else null
 
 
 static func _death_chance(age: int, table: Array) -> float:
@@ -214,7 +246,8 @@ static func die(sim: WorldSim, h: Hero) -> void:
 	inherit(sim, h, heir)
 
 
-## Eldest son, else eldest daughter, else a brother or sister, else the widow.
+## By the clan's gender law: the eldest child of the favoured gender, then any child (the
+## eldest of either among equals); else a brother or sister; else the spouse.
 static func heir_of(sim: WorldSim, h: Hero) -> Hero:
 	var kids: Array[Hero] = []
 	for id in h.children:
@@ -222,10 +255,12 @@ static func heir_of(sim: WorldSim, h: Hero) -> Hero:
 		if c != null and c.alive:
 			kids.append(c)
 	kids.sort_custom(func(a: Hero, b: Hero) -> bool: return a.age > b.age)
-	for want_son in [true, false]:
-		for c in kids:
-			if c.female != want_son:
-				return c
+	var fav := Gender.favoured(Gender.law_of(sim.world, h.clan))
+	for c in kids:
+		if fav == "" or (fav == "female") == c.female:
+			return c
+	if not kids.is_empty():
+		return kids[0]
 	for s in siblings(sim, h):
 		if s != null and s.alive:
 			return s

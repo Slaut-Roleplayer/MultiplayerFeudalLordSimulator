@@ -33,9 +33,9 @@ func _init() -> void:
 	var families := 0
 	for a in sim.armies.values():
 		var l: Hero = a.leader()
-		if l.spouse != 0 and not l.children.is_empty():
+		if (l.spouse != 0 or not l.owned.is_empty()) and not l.children.is_empty():
 			families += 1
-	check(families > lords / 4, "many lords have a wife and children (%d)" % families)
+	check(families > lords / 4, "many lords have a spouse or owned partners, and children (%d)" % families)
 
 	# income and hiring
 	check(Lords.income(sim, lord) > 0.0, "a lord has an income from his people (%.1f a day)" % Lords.income(sim, lord))

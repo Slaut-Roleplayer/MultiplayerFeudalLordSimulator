@@ -566,7 +566,7 @@ func _show_info(s: Dictionary) -> void:
 		info_body.text = "\n".join(lines)
 		return
 	lines.append("[color=#a99a80]%s[/color]" % kind)
-	lines.append("[color=#%s]■[/color] %s  ·  %s (%s)" % [col, _esc(world.faction_name(s["faction"])), _esc(world.clan_name(s["clan"])), world.clan_kind(s["clan"])])
+	lines.append("[color=#%s]■[/color] %s  ·  clan %s (%s)" % [col, _esc(world.faction_name(s["faction"])), _esc(world.clan_name(s["clan"])), Gender.law_name(Gender.law_of(world, s["clan"]))])
 	var lord := sim.character(int(s.get("lord", 0)))
 	if lord != null:
 		lines.append("Lord: %s" % _esc(_who(lord)))
@@ -676,10 +676,17 @@ func _show_group(g: Group) -> void:
 func _who(h: Hero) -> String:
 	if h == player:
 		return "you"
-	var parts := PackedStringArray(["%s, %d" % [h.name, h.age]])
+	var parts := PackedStringArray(["%s (%s), %d" % [h.name, "f" if h.female else "m", h.age]])
 	var sp := sim.character(h.spouse)
 	if sp != null:
 		parts.append(("married to %s" if sp.alive else "widowed of %s") % sp.name)
+	var own := 0
+	for id in h.owned:
+		var o := sim.character(id)
+		if o != null and o.alive:
+			own += 1
+	if own > 0:
+		parts.append("owns %d %s" % [own, "men" if h.female else "women"])
 	var kids := 0
 	for id in h.children:
 		var c := sim.character(id)

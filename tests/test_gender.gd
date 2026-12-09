@@ -1,0 +1,93 @@
+extends SceneTree
+## Gender laws: clans per culture in the given shares; prestige for the gender held low;
+## lords' families by their clan's law; heirs; births to owned partners.
+##   godot --headless --script res://tests/test_gender.gd
+
+var failures := 0
+
+
+func _init() -> void:
+	var w := WorldData.load_default()
+	var sim := WorldSim.new()
+	sim.setup(w)
+	var by := {}
+	for id in w.clans:
+		var c: Dictionary = w.clans[id]
+		check(c.has("gender_law"), "every clan has a gender law")
+		if not by.has(c["faction"]):
+			by[c["faction"]] = {"amazonian": 0, "egalitarian": 0, "supramisogynistic": 0, "n": 0}
+		by[c["faction"]][c["gender_law"]] += 1
+		by[c["faction"]]["n"] += 1
+	for culture in by:
+		var b: Dictionary = by[culture]
+		print("%s: %d clans: %d amazonian, %d egalitarian, %d supra-misogynistic" % [culture, b["n"], b["amazonian"], b["egalitarian"], b["supramisogynistic"]])
+		if int(b["n"]) >= 9:
+			var n := float(b["n"])
+			check(b["amazonian"] / n >= 0.1 and b["amazonian"] / n <= 0.35, culture + ": amazonian share")
+			check(b["egalitarian"] / n >= 0.1 and b["egalitarian"] / n <= 0.3, culture + ": egalitarian share")
+			check(b["supramisogynistic"] / n >= 0.4 and b["supramisogynistic"] / n <= 0.75, culture + ": supra-misogynistic share")
+
+	var woman := Hero.new()
+	woman.female = true
+	var man := Hero.new()
+	print("prestige among the ulus: a woman %d, a man %d" % [Reputation.prestige(woman, "ulus")["total"], Reputation.prestige(man, "ulus")["total"]])
+	check(Reputation.prestige(woman, "ulus")["total"] < -20, "being a woman is a prestige massacre where most clans are supra-misogynistic")
+	check(Reputation.prestige(man, "ulus")["total"] < 0 and Reputation.prestige(man, "ulus")["total"] > Reputation.prestige(woman, "ulus")["total"], "and being a man costs some where clans are amazonian")
+
+	var seen := {"supramisogynistic": 0, "amazonian": 0, "egalitarian": 0}
+	for a in sim.armies.values():
+		var lord: Hero = a.leader()
+		var law := Gender.law_of(w, lord.clan)
+		seen[law] += 1
+		match law:
+			"supramisogynistic":
+				check(not lord.female, "a supra-misogynistic clan's lord is a man")
+				check(lord.spouse == 0 and not lord.owned.is_empty(), "who owns his women")
+				for id in lord.owned:
+					check(sim.character(id).female and sim.character(id).owner == lord.id, "women, owned by him")
+			"amazonian":
+				check(lord.female, "an amazonian clan's lord is a woman")
+				for id in lord.owned:
+					check(not sim.character(id).female, "who owns men")
+			"egalitarian":
+				check(lord.owned.is_empty(), "among equals nobody is owned")
+	print("lords by law: %s" % str(seen))
+	check(seen["amazonian"] > 0 and seen["egalitarian"] > 0 and seen["supramisogynistic"] > 0, "lords under every law")
+
+	# heirs and births by law
+	for a in sim.armies.values():
+		var lord: Hero = a.leader()
+		if Gender.law_of(w, lord.clan) == "amazonian":
+			var h := Lords.heir_of(sim, lord)
+			var has_daughter := false
+			for id in lord.children:
+				var c := sim.character(id)
+				if c.alive and c.female:
+					has_daughter = true
+			if has_daughter:
+				check(h.female, "an amazonian heir is a daughter when there is one")
+				break
+	var kids0 := 0
+	for a in sim.armies.values():
+		kids0 += (a.leader() as Hero).children.size()
+	for y in 5:
+		Lords.year(sim)
+	var kids1 := 0
+	for a in sim.armies.values():
+		kids1 += (a.leader() as Hero).children.size()
+	check(kids1 > kids0, "children keep being born (%d -> %d)" % [kids0, kids1])
+	var opinions := {}
+	for id in sim.characters:
+		var h: Hero = sim.characters[id]
+		if h.noble:
+			opinions[h.gender_opinion] = int(opinions.get(h.gender_opinion, 0)) + 1
+	print("nobles' gender opinions: %s" % str(opinions))
+	check(opinions.size() == 3, "characters hold their own opinions")
+	print("FAILURES: %d" % failures)
+	quit(1 if failures > 0 else 0)
+
+
+func check(ok: bool, what: String) -> void:
+	if not ok:
+		failures += 1
+		print("FAIL: " + what)

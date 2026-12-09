@@ -1,0 +1,44 @@
+{
+ "_doc": "Gender laws (src/sim/characters/gender.gd, docs/gender.md). Every clan follows one; characters hold their own opinion.",
+ "laws": {
+  "supramisogynistic": {
+   "name": "supra-misogynistic",
+   "favoured": "male",
+   "owns": true,
+   "_doc": "Women are property: a man may own any number of them, and breeds them or not as he likes. Being a woman ruins prestige."
+  },
+  "amazonian": {
+   "name": "amazonian",
+   "favoured": "female",
+   "owns": true,
+   "_doc": "The reverse: a woman may own any number of men. Being a man ruins prestige."
+  },
+  "egalitarian": {
+   "name": "egalitarian",
+   "favoured": "",
+   "owns": false,
+   "_doc": "One man, one woman, as equals."
+  }
+ },
+ "shares": {
+  "amazonian": [
+   0.15,
+   0.3
+  ],
+  "egalitarian": [
+   0.15,
+   0.25
+  ],
+  "_doc": "In each culture, the share of clans following each law, drawn within these ranges; the rest are supra-misogynistic (45-70%)."
+ },
+ "prestige_massacre": -60,
+ "_doc_prestige": "Prestige with a culture for a character of the gender its clans hold low: this \u00d7 the share of the culture's clans holding it low.",
+ "opinion_follows_clan": 0.85,
+ "_doc_opinion": "A character's own gender opinion is his clan's law with this chance, else one of the others.",
+ "owned_at_start": [
+  1,
+  4
+ ],
+ "bred_share": 0.7,
+ "_doc_owned": "A lord of an owning law starts with this many owned partners; an owner breeds each with this chance (or not)."
+}

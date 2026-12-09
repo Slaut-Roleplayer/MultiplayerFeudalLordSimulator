@@ -127,6 +127,8 @@ func refresh() -> void:
 func _reputation() -> void:
 	_body.add_child(_gap())
 	_body.add_child(_label("Reputation", TEXT, 17))
+	_body.add_child(_label("%s · gender opinion: %s · religion: %s" % ["Woman" if hero.female else "Man",
+		Gender.law_name(hero.gender_opinion), hero.religion if hero.religion != "" else "to be decided"], TEXT, 14))
 	var worn: String = hero.equipment.get("clothes", "")
 	var line := HBoxContainer.new()
 	line.add_child(_label("Wearing: %s" % (sim.units.item_name(worn) if worn != "" else "nothing much"), TEXT, 14))
@@ -144,15 +146,15 @@ func _reputation() -> void:
 				line.add_child(b)
 	_body.add_child(line)
 	var grid := GridContainer.new()
-	grid.columns = 5
+	grid.columns = 6
 	grid.add_theme_constant_override("h_separation", 22)
-	for t in ["People", "Prestige", "name", "clothes", "Honor"]:
+	for t in ["People", "Prestige", "name", "clothes", "gender", "Honor"]:
 		grid.add_child(_label(t, MUTED, 13))
 	for c in sim.units.cultures():
 		var p := Reputation.prestige(hero, c)
 		grid.add_child(_label(sim.units.rules["cultures"][c].get("adjective", c), TEXT, 14))
 		grid.add_child(_label("%d" % p["total"], GOOD, 14))
-		for part in ["name", "clothes"]:
+		for part in ["name", "clothes", "gender"]:
 			grid.add_child(_label("%d" % p[part], MUTED, 14))
 		grid.add_child(_label("%d" % Reputation.honor(hero, c), TEXT, 14))
 	_body.add_child(grid)

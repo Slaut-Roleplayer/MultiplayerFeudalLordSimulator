@@ -89,6 +89,7 @@ func setup(p_world: WorldData, seed := 1500) -> void:
 	_spawn_ships()
 	_spawn_garrisons()
 	Population.set_references(self)
+	Gender.assign_laws(world, rng)
 	Lords.setup(self)
 	WarbandAI.spawn_bandits(self)
 

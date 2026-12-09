@@ -21,12 +21,12 @@ func _init() -> void:
 	h.id = 1
 	g.heroes.append(h)
 
-	check(Reputation.prestige(h, "torc")["total"] == 0, "a nobody starts at nothing")
+	check(Reputation.prestige(h, "torc")["total"] == Gender.prestige(h, "torc"), "a nobody starts with nothing but his gender")
 	g.add_item(UnitDB.clothes(3), 1)
 	check(Reputation.wear(h, g, UnitDB.clothes(3)) and not g.items.has(UnitDB.clothes(3)), "wear rich robes from the band's items")
 	var p1 := int(Reputation.prestige(h, "torc")["total"])
 	g.slaves = 5
-	check(p1 == 15 and int(Reputation.prestige(h, "torc")["total"]) == p1, "clothes count; the band's slaves don't")
+	check(int(Reputation.prestige(h, "torc")["clothes"]) == 15 and int(Reputation.prestige(h, "torc")["total"]) == p1, "clothes count; the band's slaves don't")
 	Reputation.add_prestige(h, "torc", 10)
 	check(Reputation.prestige(h, "torc")["total"] == p1 + 10 and Reputation.prestige(h, "ulus")["name"] == 0, "a name is made with one people, not all")
 	Reputation.add_honor(h, "irami", -500)
