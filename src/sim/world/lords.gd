@@ -111,7 +111,7 @@ static func _blood_family(sim: WorldSim, lord: Hero, home: Group) -> void:
 			sim.leave(p)
 	_add_child(sim, father, mother, lord)
 	for i in rng.randi_range(int(f["siblings"][0]), int(f["siblings"][1])):
-		var sib := _person(sim, c, rng.randf() < 0.5, lord.age + rng.randi_range(-10, 10), lord.clan, home)
+		var sib := _person(sim, c, girl(sim, c), lord.age + rng.randi_range(-10, 10), lord.clan, home)
 		_add_child(sim, father, mother, sib)
 	if not father.alive: # what the dead father owned is the lord's now
 		_pass_owned(sim, father, [lord])
@@ -150,7 +150,7 @@ static func _partners_and_children(sim: WorldSim, lord: Hero) -> void:
 		var mom := p if p.female else lord
 		var dad := lord if p.female else p
 		var age := rng.randi_range(0, maxi(0, mom.age - 17))
-		_add_child(sim, dad, mom, _person(sim, lord.culture, rng.randf() < 0.5, age, lord.clan, home))
+		_add_child(sim, dad, mom, _person(sim, lord.culture, girl(sim, lord.culture), age, lord.clan, home))
 
 
 ## A free adult of the other gender and the same people from another lord's house, with the
@@ -180,6 +180,35 @@ static func _add_child(sim: WorldSim, father: Hero, mother: Hero, child: Hero) -
 	if mother != null:
 		mother.children.append(child.id)
 	Gender.own_at_birth(sim.world, father, mother, child)
+
+
+## Is the child a girl? Births lean toward what the people's unpartnered adults want: each
+## supra-misogynistic man wants two women, each amazonian woman two men, each unwed man or
+## woman of an egalitarian clan one of the other. P(girl) = 0.5 + nudge × (women's share of
+## that demand − 0.5) (gender.json "birth_nudge").
+static func girl(sim: WorldSim, culture: String) -> bool:
+	var want_f := 0.0
+	var want_m := 0.0
+	for id in sim.characters:
+		var h: Hero = sim.characters[id]
+		if not h.alive or not h.noble or h.culture != culture or h.age < 16 or h.spouse != 0 or h.partner or not h.owned.filter(func(o: int) -> bool: return sim.character(o) != null and sim.character(o).partner).is_empty():
+			continue
+		var law := Gender.law_of(sim.world, h.clan)
+		match law:
+			"supramisogynistic":
+				if not h.female:
+					want_f += 2.0
+			"amazonian":
+				if h.female:
+					want_m += 2.0
+			"egalitarian":
+				if h.female:
+					want_m += 1.0
+				else:
+					want_f += 1.0
+	var share := want_f / (want_f + want_m) if want_f + want_m > 0.0 else 0.5
+	var p := 0.5 + float(Gender.rules()["birth_nudge"]) * (share - 0.5)
+	return sim.rng.randf() < p
 
 
 ## Brothers and sisters: the other children of the same father.
@@ -264,7 +293,7 @@ static func year(sim: WorldSim) -> void:
 			var clan := h.clan if h.owner == 0 and not h.owned.is_empty() else father.clan
 			var cradle := sim.group_by_id(h.group_id)
 			if cradle != null:
-				_add_child(sim, father, h, _person(sim, father.culture, sim.rng.randf() < 0.5, 0, clan, cradle))
+				_add_child(sim, father, h, _person(sim, father.culture, girl(sim, father.culture), 0, clan, cradle))
 
 
 ## Who fathers a woman's children: her husband; her owner, if he breeds her; or, if she owns

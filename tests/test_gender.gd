@@ -117,6 +117,14 @@ func _init() -> void:
 	for a in sim.armies.values():
 		kids1 += (a.leader() as Hero).children.size()
 	check(kids1 > kids0, "children keep being born (%d -> %d)" % [kids0, kids1])
+	# births lean toward demand: where unpartnered supra-misogynistic men abound, more girls
+	var girls := 0
+	for i in 400:
+		if Lords.girl(sim, "ulus"):
+			girls += 1
+	print("girls born among the ulus: %d of 400" % girls)
+	check(girls > 210, "births lean toward the demand for women")
+
 	var opinions := {}
 	for id in sim.characters:
 		var h: Hero = sim.characters[id]
