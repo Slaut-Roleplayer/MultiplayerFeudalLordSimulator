@@ -32,7 +32,7 @@ func offers_at(settlement_id: int) -> Array[Quest]:
 		var m := ctx.sim.market_of(settlement_id)
 		var list: Array[Quest] = []
 		var names := kinds.keys()
-		names.shuffle()
+		Gender.shuffle(names, ctx.rng)
 		var want := ctx.rng.randi_range(int(r["offers_per_tavern"][0]), int(r["offers_per_tavern"][1]))
 		for i in want:
 			var kind: String = names[i % names.size()]

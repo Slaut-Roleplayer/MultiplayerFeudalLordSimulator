@@ -69,7 +69,8 @@ func _init() -> void:
 	check(absf(with_pris.morale - without.morale) < 0.5, "guarding prisoners costs no morale")
 	var keep := _band(sim, rng, 20, {"grain": 200.0})
 	var room := keep.captive_room()
-	keep.slaves = 4
+	for i in 4:
+		keep.slaves.append(Slaves.make(true, 20, "torc"))
 	check(keep.captive_room() == room - 4, "slaves take captive room")
 	check(Upkeep.mouths(keep) == keep.troop_count() + 1 + 4, "slaves eat")
 	var plain2 := _band(sim, rng, 20, {"grain": 200.0})
@@ -78,13 +79,36 @@ func _init() -> void:
 		Upkeep.day(plain2, db, u, rng)
 	check(keep.morale > plain2.morale + 3, "slave women raise morale (%d vs %d)" % [keep.morale, plain2.morale])
 
+	# by age and gender: young women most, old women less but still, men little for men
+	var men_band := _band(sim, rng, 20, {})
+	men_band.slaves = [Slaves.make(true, 20, "torc")]
+	var young := Slaves.morale(men_band, u)
+	men_band.slaves = [Slaves.make(true, 60, "torc")]
+	var granny := Slaves.morale(men_band, u)
+	men_band.slaves = [Slaves.make(false, 20, "torc")]
+	var lad := Slaves.morale(men_band, u)
+	print("one slave for 20 men: young woman %.2f, woman of 60 %.2f, young man %.2f" % [young, granny, lad])
+	check(young > granny and granny > 0.0 and lad > 0.0 and lad < granny, "young women most, older women still, men a little (for men)")
+	var amazons := Group.new()
+	sim.units.raise_into(amazons, rng, "torc", "warband", 20, 1.0)
+	amazons.slaves = [Slaves.make(false, 20, "torc")]
+	var for_women := Slaves.morale(amazons, u)
+	check(absf(for_women - young) < 0.01, "men slaves lift women troops as women slaves lift men (%.2f)" % for_women)
+	var names := amazons.describe_troops(u)
+	print("amazon band: " + names)
+	check("women" in names or "spearwomen" in names, "women troops are named so")
+
 	# slave women are bought and sold in towns
 	var m := town
 	m.market.stock[sim.db.index["slave_women"]] = 3.0
 	var buyer := _band(sim, rng, 10, {})
 	var g0 := buyer.gold
-	check(m.buy_slave(buyer) and buyer.slaves == 1 and buyer.gold < g0, "buy a slave woman in a town")
-	check(m.sell_slave(buyer) and buyer.slaves == 0, "and sell her again")
+	check(m.buy_slave(buyer, rng) and buyer.slaves.size() == 1 and buyer.gold < g0, "buy a slave woman in a town")
+	var s0: Dictionary = buyer.slaves[0]
+	check(s0["female"] and int(s0["age"]) >= 16 and s0["culture"] == m.market.culture, "a young woman of the market's people (%s)" % str(s0))
+	var old := Slaves.make(true, 60, "torc")
+	check(m.price_of_slave(old) < m.price_of_slave(s0) * 0.5, "an old woman sells for far less")
+	check(m.sell_slave(buyer, 0) and buyer.slaves.is_empty(), "and sell her again")
 	# a big army: a good commander, many kinds of food, better pay, a string of victories
 	var plain3 := _band(sim, rng, 10, {"grain": 50.0})
 	var grand := _band(sim, rng, 10, {"grain": 50.0, "fish": 50.0, "livestock": 50.0, "wine": 50.0, "beer": 50.0, "salt": 50.0})

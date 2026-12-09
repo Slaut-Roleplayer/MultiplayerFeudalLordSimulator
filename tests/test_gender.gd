@@ -117,6 +117,21 @@ func _init() -> void:
 	for a in sim.armies.values():
 		kids1 += (a.leader() as Hero).children.size()
 	check(kids1 > kids0, "children keep being born (%d -> %d)" % [kids0, kids1])
+	# troops: women in amazonian clans, men in supra-misogynistic ones, a few among equals
+	var share := {"amazonian": [0, 0], "supramisogynistic": [0, 0], "egalitarian": [0, 0]}
+	for id in sim.garrisons:
+		var gg: Group = sim.garrisons[id]
+		var law := Gender.law_of(w, sim.world.by_id[id].get("clan", ""))
+		for k in gg.troops:
+			share[law][0] += int(gg.troops[k]) if sim.units.unit(k)["female"] else 0
+			share[law][1] += int(gg.troops[k])
+	for law in share:
+		print("%s garrisons: %d women of %d" % [law, share[law][0], share[law][1]])
+	check(share["amazonian"][0] == share["amazonian"][1] and share["amazonian"][1] > 0, "amazonian garrisons are women")
+	check(share["supramisogynistic"][0] == 0, "supra-misogynistic garrisons are men")
+	var eq: float = float(share["egalitarian"][0]) / maxf(1.0, share["egalitarian"][1])
+	check(eq > 0.03 and eq < 0.2, "among equals, women are few (%.2f)" % eq)
+
 	var opinions := {}
 	for id in sim.characters:
 		var h: Hero = sim.characters[id]

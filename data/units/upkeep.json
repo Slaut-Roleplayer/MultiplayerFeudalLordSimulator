@@ -80,9 +80,58 @@
   ]
  },
  "slaves": {
-  "_doc": "Generic slaves held by the band (women): they share the prisoners' space, eat, and lift the men's morale by per_slave_share × slaves per fit man, up to max.",
+  "_doc": "The band's unnamed slaves (each: gender, age, people) share the prisoners' space and eat. Each lifts the morale of the troops who want one of that gender: women the men, men the women (amazonian troops); same_gender of that for the others. Weighted by age (morale_by_age). Morale = per_slave_share × that sum / fit men, up to max. Owned people travelling with the band count the same way.",
   "per_slave_share": 40,
-  "max": 15
+  "max": 15,
+  "same_gender": 0.15,
+  "morale_by_age": [
+   [
+    0,
+    0.0
+   ],
+   [
+    15,
+    0.0
+   ],
+   [
+    16,
+    1.0
+   ],
+   [
+    25,
+    1.0
+   ],
+   [
+    60,
+    0.33
+   ]
+  ],
+  "price_by_age": [
+   [
+    0,
+    0.3
+   ],
+   [
+    16,
+    1.0
+   ],
+   [
+    25,
+    1.0
+   ],
+   [
+    40,
+    0.5
+   ],
+   [
+    60,
+    0.15
+   ]
+  ],
+  "bought_age": [
+   16,
+   30
+  ]
  },
  "army_size": {
   "_doc": "How many men a band may lead: its leader's party limit (Leadership, Charisma, renown) × (1 + per_food_kind × kinds of food carried, at least food_kind_at_least units each) × pay_rate^pay_exponent × (1 + per_victory × battles won in a row, up to max_victories).",

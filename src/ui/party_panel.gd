@@ -198,8 +198,8 @@ func refresh() -> void:
 		for h in group.household:
 			names.append(h.name + (" (slave)" if h.slave else ""))
 		_body.add_child(_label("With you: " + ", ".join(names), TEXT, 15))
-	if group.slaves > 0:
-		_body.add_child(_label("Slaves: %d women (sharing the captives' room: %d free)" % [group.slaves, group.captive_room()], TEXT, 15))
+	if not group.slaves.is_empty():
+		_body.add_child(_label("Slaves: %s (sharing the captives' room: %d free)" % [Slaves.describe(group), group.captive_room()], TEXT, 15))
 	if not group.prisoners.is_empty():
 		_body.add_child(_label("Prisoners (%d, room for %d captives in all)" % [group.prisoner_count(), group.prisoner_limit()], TEXT, 17))
 		var pr := PackedStringArray()

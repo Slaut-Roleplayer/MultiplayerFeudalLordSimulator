@@ -83,7 +83,7 @@ func _init() -> void:
 	g.gold = 1000.0
 	check(ev.choices(slaver)[0]["ok"], "can with it")
 	var res := ev.choose(slaver, 0)
-	check(g.slaves == 2 and g.gold == 840.0, "buying two slaves costs 160 and adds two (%s)" % res["summary"])
+	check(g.slaves.size() == 2 and g.gold == 840.0, "buying two slaves costs 160 and adds two (%s)" % res["summary"])
 
 	# a roll picks an outcome; chained events come back later
 	var rolled := 0

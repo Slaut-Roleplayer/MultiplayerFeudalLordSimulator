@@ -33,7 +33,7 @@ static func assign_laws(world: WorldData, rng: RandomNumberGenerator) -> void:
 	for culture in by_culture:
 		var ids: Array = by_culture[culture]
 		ids.sort()
-		ids.shuffle()
+		shuffle(ids, rng)
 		var a := rng.randf_range(float(s["amazonian"][0]), float(s["amazonian"][1]))
 		var e := rng.randf_range(float(s["egalitarian"][0]), float(s["egalitarian"][1]))
 		var n := ids.size()
@@ -43,6 +43,15 @@ static func assign_laws(world: WorldData, rng: RandomNumberGenerator) -> void:
 			var law := "amazonian" if i < na else ("egalitarian" if i < na + ne else "supramisogynistic")
 			world.clans[ids[i]]["gender_law"] = law
 		_shares[culture] = {"amazonian": float(na) / n, "egalitarian": float(ne) / n, "supramisogynistic": float(n - na - ne) / n}
+
+
+## Shuffles with the given generator, so a world comes out the same from the same seed.
+static func shuffle(a: Array, rng: RandomNumberGenerator) -> void:
+	for i in range(a.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var t = a[i]
+		a[i] = a[j]
+		a[j] = t
 
 
 static func _count(x: float, rng: RandomNumberGenerator) -> int:
@@ -70,6 +79,11 @@ static func favoured(law: String) -> String:
 static func is_favoured(law: String, female: bool) -> bool:
 	var f := favoured(law)
 	return f == "" or (f == "female") == female
+
+
+## Share of women among the troops a clan raises (a clan of no law: egalitarian).
+static func troop_women(world: WorldData, clan: String) -> float:
+	return float(rules()["troops_female"][law_of(world, clan)])
 
 
 ## A character's own opinion: mostly his clan's law.

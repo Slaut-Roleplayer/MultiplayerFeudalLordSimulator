@@ -65,7 +65,7 @@ static func make_army(sim: WorldSim, lord: Hero, seat_id: int, share: float) -> 
 	army.basis = sim.db.zeros()
 	army.gold = float(r["start_gold"])
 	sim.place(lord, army, true)
-	sim.units.raise_into(army, sim.rng, lord.culture, r["recruit"]["template"], int(army.size_limit(sim.db) * share))
+	sim.units.raise_into(army, sim.rng, lord.culture, r["recruit"]["template"], int(army.size_limit(sim.db) * share), Gender.troop_women(sim.world, lord.clan))
 	army.apply_skills(Group.DEFAULT_SPEED, Group.DEFAULT_CAPACITY, sim.units)
 	_name_army(sim, army)
 	sim.groups.append(army)
@@ -243,7 +243,7 @@ static func day(sim: WorldSim) -> void:
 		var limit := army.size_limit(sim.db)
 		while hire < int(rc["per_day"]) and army.troop_count() < limit and army.gold >= float(rc["cost_per_man"]) \
 				and army.wages(sim.units) + sim.units.wage_of_template(rc["template"]) <= inc * float(rc["wages_of_income"]):
-			sim.units.raise_into(army, sim.rng, lord.culture, rc["template"], 1)
+			sim.units.raise_into(army, sim.rng, lord.culture, rc["template"], 1, Gender.troop_women(sim.world, lord.clan))
 			army.gold -= float(rc["cost_per_man"])
 			hire += 1
 		if hire > 0:
@@ -354,7 +354,7 @@ static func _pass_owned(sim: WorldSim, dead: Hero, heirs: Array) -> void:
 		if to == p:
 			continue
 		Gender.set_owner(sim.world, p, to)
-		if p.partner:
+		if p.partner and not sim.armies.has(p.id): # one who leads an army stays with it
 			var where := sim.group_by_id(to.group_id)
 			if where != null:
 				sim.place(p, where)

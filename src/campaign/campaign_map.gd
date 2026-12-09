@@ -123,7 +123,7 @@ func _ready() -> void:
 	player_group.cargo[sim.db.index["fish"]] = 4.0
 	var start_rng := RandomNumberGenerator.new()
 	start_rng.seed = 42
-	sim.units.raise_into(player_group, start_rng, START_FACTION, "peasants", 6)
+	sim.units.raise_into(player_group, start_rng, START_FACTION, "peasants", 6, Gender.troop_women(world, ""))
 	events = CampaignEvents.new()
 	events.setup(sim, player_group, player, sim.rng)
 	var qc := QuestContext.new()
@@ -825,6 +825,7 @@ func _update_context() -> void:
 		if near == null or m.pos.distance_squared_to(party.position) < near.pos.distance_squared_to(party.position):
 			near = m
 	events.context = {"role": "" if here.get("ruin", false) else here.get("role", ""), "culture": near.culture if near != null else "torc",
+		"clan": near.settlement.get("clan", "") if near != null else "",
 		"settlement": here.get("name", "")}
 	player_group.pos = party.position
 

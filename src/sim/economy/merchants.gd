@@ -206,26 +206,39 @@ func women_price() -> float:
 	return roundf(market.price(_women()))
 
 
-## The group buys one generic slave, if it has the silver and the room.
-func buy_slave(g: Group) -> bool:
+## A slave's price here: the market's price for slave women (or for male slaves), for age.
+func price_of_slave(s: Dictionary) -> float:
+	var good := _women() if s["female"] else _slaves()
+	return roundf(market.price(good) * Slaves.price_factor(int(s["age"])))
+
+
+## Does this market buy this slave?
+func buys_slave(s: Dictionary) -> bool:
+	return buys_women() if s["female"] else buys_slaves()
+
+
+## The group buys one slave woman, if it has the silver and the room.
+func buy_slave(g: Group, rng: RandomNumberGenerator) -> bool:
 	if slaves_for_sale() < 1 or g.captive_room() < 1:
 		return false
-	var r := market.sell_to_trader(_women(), 1.0, INF, g.gold)
-	if r[0] < 1.0:
+	var s := Slaves.bought(rng, market.culture)
+	var p := price_of_slave(s)
+	if g.gold < p:
 		return false
-	g.gold -= r[1]
-	g.slaves += 1
+	market.stock[_women()] -= 1.0
+	g.gold -= p
+	g.slaves.append(s)
 	return true
 
 
-func sell_slave(g: Group) -> bool:
-	if g.slaves < 1 or not buys_women():
+## The group sells its slave number `i`.
+func sell_slave(g: Group, i: int) -> bool:
+	if i < 0 or i >= g.slaves.size() or not buys_slave(g.slaves[i]):
 		return false
-	var r := market.buy_from_trader(_women(), 1.0, 0.0)
-	if r[0] < 1.0:
-		return false
-	g.gold += r[1]
-	g.slaves -= 1
+	var s: Dictionary = g.slaves[i]
+	g.gold += price_of_slave(s)
+	market.stock[_women() if s["female"] else _slaves()] += 1.0
+	g.slaves.remove_at(i)
 	return true
 
 

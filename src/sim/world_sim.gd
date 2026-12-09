@@ -85,11 +85,11 @@ func setup(p_world: WorldData, seed := 1500) -> void:
 	heat.fill(0.0)
 	_setup_road_planning()
 	_mark_roads()
+	Gender.assign_laws(world, rng) # clans' laws decide who they raise as soldiers
 	_spawn_caravans()
 	_spawn_ships()
 	_spawn_garrisons()
 	Population.set_references(self)
-	Gender.assign_laws(world, rng)
 	Lords.setup(self)
 	WarbandAI.spawn_bandits(self)
 
@@ -191,7 +191,7 @@ func _make_caravan(home: Market, clan: String, landed: bool) -> Group:
 	add_character(boss)
 	place(boss, c, true)
 	c.name = "%s's caravan" % boss.name
-	units.raise_into(c, rng, home.culture, "caravan_guard", rng.randi_range(9, 15))
+	units.raise_into(c, rng, home.culture, "caravan_guard", rng.randi_range(9, 15), Gender.troop_women(world, c.clan))
 	c.cargo = db.zeros()
 	c.basis = db.zeros()
 	c.gold = CARAVAN_GOLD
@@ -217,7 +217,7 @@ func _spawn_ships() -> void:
 		# a crew of sailors and a few marines, no outriders
 		c.troops = {}
 		c.items = {}
-		units.raise_into(c, rng, m.culture, "crew", rng.randi_range(6, 11))
+		units.raise_into(c, rng, m.culture, "crew", rng.randi_range(6, 11), Gender.troop_women(world, c.clan))
 		c.apply_skills(Group.BOAT_SPEED, BOAT_CAPACITY) # at sea, armour and horses don't set the pace
 		c.name = "%s's ship" % c.leader().name
 		c.pos = world.harbours[m.id]
@@ -246,7 +246,7 @@ func _spawn_garrisons() -> void:
 		g.home = m.id
 		g.pos = m.pos
 		g.at = m.slot
-		units.raise_into(g, rng, m.culture, "garrison", Population.garrison_size(m))
+		units.raise_into(g, rng, m.culture, "garrison", Population.garrison_size(m), Gender.troop_women(world, s.get("clan", "")))
 		if s["role"] != "village":
 			var captain := Hero.generate(rng, units, _new_id(), m.culture, "warrior")
 			captain.clan = g.clan

@@ -62,7 +62,6 @@ Guarding prisoners does not affect morale.
 
 ## Slaves
 
-Generic slave women: they take captive room (prisoners + slaves ≤ the prisoner limit), eat a
-ration each, and raise morale by 40 × slaves / fit men, at most +15 (`slaves` in
-`upkeep.json`). Bought and sold in town slave markets (see trade.md). Named slave companions
-are for later.
+The band's unnamed slaves (gender, age, people) share the captives' room, eat, and lift
+morale by who they are and who the troops are: see docs/gender.md, "Slaves and morale".
+Up to +15. Bought and sold in town slave markets (see trade.md).

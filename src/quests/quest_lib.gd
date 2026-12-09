@@ -49,7 +49,7 @@ static func place_between(ctx: QuestContext, from: Market, min_hex: float, max_h
 		if keep.is_valid() and not keep.call(m):
 			continue
 		pool.append(m)
-	pool.shuffle()
+	Gender.shuffle(pool, ctx.rng)
 	for m in pool.slice(0, 6):
 		var d := hexes(ctx.sim, from.pos, m.pos)
 		if d >= min_hex and d <= max_hex:

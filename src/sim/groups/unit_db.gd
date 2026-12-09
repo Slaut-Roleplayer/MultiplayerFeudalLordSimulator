@@ -173,22 +173,24 @@ func shield() -> String:
 
 # --- unit keys -----------------------------------------------------------------------
 
-static func make_key(culture: String, type: String, mounted: bool, shield: bool, rank: String) -> String:
-	return "%s/%s%s/%s/%s" % [culture, "mounted_" if mounted else "", type, "shield" if shield else "noshield", rank]
+## culture/[mounted_]type/shield|noshield/rank, and "/f" for women.
+static func make_key(culture: String, type: String, mounted: bool, shield: bool, rank: String, female := false) -> String:
+	return "%s/%s%s/%s/%s%s" % [culture, "mounted_" if mounted else "", type, "shield" if shield else "noshield", rank, "/f" if female else ""]
 
 
-## {culture, type, mounted, shield, rank (index)}; {} if not a unit key.
+## {culture, type, mounted, shield, rank (index), female}; {} if not a unit key.
 func unit(key: String) -> Dictionary:
 	if _parsed.has(key):
 		return _parsed[key]
 	var p := key.split("/")
-	if p.size() != 4 or not rules["cultures"].has(p[0]) or not p[3] in ranks or not p[2] in ["shield", "noshield"]:
+	var female := p.size() == 5 and p[4] == "f"
+	if (p.size() != 4 and not female) or not rules["cultures"].has(p[0]) or not p[3] in ranks or not p[2] in ["shield", "noshield"]:
 		return {}
 	var mounted := p[1].begins_with("mounted_")
 	var t := p[1].trim_prefix("mounted_")
 	if not t in TYPES:
 		return {}
-	var u := {"culture": p[0], "type": t, "mounted": mounted, "shield": p[2] == "shield", "rank": ranks.find(p[3])}
+	var u := {"culture": p[0], "type": t, "mounted": mounted, "shield": p[2] == "shield", "rank": ranks.find(p[3]), "female": female}
 	_parsed[key] = u
 	return u
 
@@ -198,7 +200,7 @@ func is_unit(key: String) -> bool:
 
 
 func _key_of(u: Dictionary) -> String:
-	return make_key(u["culture"], u["type"], u["mounted"], u["shield"], ranks[u["rank"]])
+	return make_key(u["culture"], u["type"], u["mounted"], u["shield"], ranks[u["rank"]], u["female"])
 
 
 ## The weapon kind a unit's type uses.
@@ -258,8 +260,9 @@ func name(key: String, plural := false) -> String:
 	if u.is_empty():
 		return key
 	var t: Dictionary = rules["types"][u["type"]]
+	var noun: String = (t["female_plural"] if plural else t["female_name"]) if u["female"] else (t["plural"] if plural else t["name"])
 	return "%s %s %s%s%s" % [rules["ranks"][u["rank"]]["name"], rules["cultures"][u["culture"]]["adjective"],
-		"mounted " if u["mounted"] else "", t["plural"] if plural else t["name"], " with shields" if u["shield"] and plural else (" with shield" if u["shield"] else "")]
+		"mounted " if u["mounted"] else "", noun, " with shields" if u["shield"] and plural else (" with shield" if u["shield"] else "")]
 
 
 func hp(key: String) -> int:
@@ -319,8 +322,8 @@ func speed_factor(key: String) -> float:
 ## Raises `n` soldiers of a people from a template (troops.json "templates") into a group:
 ## the men, each with one weapon of his type, one armour, a shield if shielded and a horse if
 ## mounted, all in the default gear (troops.json "default_gear") unless the template has its
-## own ("gear": weapon_material, armour_material, quality).
-func raise_into(g: Group, rng: RandomNumberGenerator, culture: String, template: String, n: int) -> void:
+## own ("gear": weapon_material, armour_material, quality). `female_share` of them are women.
+func raise_into(g: Group, rng: RandomNumberGenerator, culture: String, template: String, n: int, female_share := 0.0) -> void:
 	if not rules["cultures"].has(culture):
 		culture = "torc"
 	var c: Dictionary = rules["cultures"][culture]
@@ -365,7 +368,11 @@ func raise_into(g: Group, rng: RandomNumberGenerator, culture: String, template:
 				kit[shield()] = 1
 			if mounted:
 				kit[horse(q)] = 1
-			g.add_men(self, make_key(culture, p[0], mounted, p[1] == "shield", t["rank"]), men, kit)
+			var women := men if female_share >= 1.0 else (_chance_round(men * female_share, rng) if female_share > 0.0 else 0)
+			if men - women > 0:
+				g.add_men(self, make_key(culture, p[0], mounted, p[1] == "shield", t["rank"]), men - women, kit)
+			if women > 0:
+				g.add_men(self, make_key(culture, p[0], mounted, p[1] == "shield", t["rank"], true), women, kit)
 
 
 ## x rounded down or up, up with the chance of its fraction.

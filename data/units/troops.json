@@ -6,21 +6,27 @@
    "plural": "fighters",
    "weapon": "melee",
    "atk": 1,
-   "def": 0
+   "def": 0,
+   "female_name": "woman fighter",
+   "female_plural": "women fighters"
   },
   "spearman": {
    "name": "spearman",
    "plural": "spearmen",
    "weapon": "polearm",
    "atk": 0,
-   "def": 1
+   "def": 1,
+   "female_name": "spearwoman",
+   "female_plural": "spearwomen"
   },
   "archer": {
    "name": "archer",
    "plural": "archers",
    "weapon": "ranged",
    "atk": 0,
-   "def": -1
+   "def": -1,
+   "female_name": "woman archer",
+   "female_plural": "women archers"
   }
  },
  "mounted": {

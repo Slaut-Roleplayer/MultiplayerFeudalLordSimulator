@@ -30,7 +30,7 @@ var morale_target := 50.0
 var morale_why := {} # what sets the target: reason -> points
 var morale_memory := 0.0 # recent battles, fading
 var pay_rate := 1.0 # wages are multiplied by this (Upkeep pay levels)
-var slaves := 0 # generic slaves held (named ones will be heroes); they share the prisoners' space
+var slaves: Array[Dictionary] = [] # unnamed slaves held: {female, age, culture} (Slaves); they share the prisoners' space
 var slow_days := 0
 var people := 0 # refugees and settlers: the people on the move (their men are the troops)
 var journey := {} # refugees and settlers: {kind, to (slot, refugees), at (Vector2, settlers), from, ref, culture, clan}
@@ -161,7 +161,7 @@ func owned_here() -> int:
 
 
 func captive_room() -> int:
-	return prisoner_limit() - prisoner_count() - slaves - owned_here()
+	return prisoner_limit() - prisoner_count() - slaves.size() - owned_here()
 
 
 ## How many prisoners the band can keep: a base, more with the leader's Prisoner Keeping.

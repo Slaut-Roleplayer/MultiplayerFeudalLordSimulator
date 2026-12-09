@@ -216,7 +216,7 @@ static func spawn_bandits(sim: WorldSim) -> void:
 		g.gold = float(sim.rng.randi_range(int(b["gold"][0]), int(b["gold"][1])))
 		var names: Array = b["names"]
 		g.name = (names[sim.rng.randi() % names.size()] as String) % sim.units.random_name(sim.rng, near.culture, false)
-		sim.units.raise_into(g, sim.rng, near.culture, b["template"], sim.rng.randi_range(int(b["men"][0]), int(b["men"][1])))
+		sim.units.raise_into(g, sim.rng, near.culture, b["template"], sim.rng.randi_range(int(b["men"][0]), int(b["men"][1])), Gender.troop_women(sim.world, near.settlement.get("clan", "")))
 		g.apply_skills(Group.DEFAULT_SPEED, Group.DEFAULT_CAPACITY, sim.units)
 		g.lair = lair
 		sim.groups.append(g)

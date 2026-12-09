@@ -37,6 +37,9 @@ func _init() -> void:
 	# time passes: births, deaths, successions, wars
 	for y in 3:
 		Lords.year(sim)
+	for a in sim.armies.values().duplicate().slice(0, 40):
+		if (a.leader() as Hero).alive:
+			Lords.die(sim, a.leader())
 	sim.advance(24.0 * 3)
 	_check_all(sim, "after three years of lives and three days of the world")
 
@@ -75,6 +78,12 @@ func _check_all(sim: WorldSim, when: String) -> void:
 				failures += 1
 				print("FAIL %s: %s is in %s but thinks it is in %d" % [when, h.name, g.name, h.group_id])
 				return
+	for id in sim.armies:
+		var a: Group = sim.armies[id]
+		if a.leader() == null or a.leader().id != id:
+			failures += 1
+			print("FAIL %s: the army of %d has lost its leader" % [when, id])
+			return
 	var lost := 0
 	var twice := 0
 	var living := 0

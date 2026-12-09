@@ -40,5 +40,11 @@
   4
  ],
  "bred_share": 0.7,
- "_doc_owned": "A lord of an owning law starts with this many owned partners; an owner breeds each with this chance (or not)."
+ "_doc_owned": "A lord of an owning law starts with this many owned partners; an owner breeds each with this chance (or not).",
+ "troops_female": {
+  "supramisogynistic": 0.0,
+  "amazonian": 1.0,
+  "egalitarian": 0.1,
+  "_doc": "Share of women among the troops a clan raises (levies, garrisons, lords' and caravans' men, bandits, recruits). Women and men fight the same."
+ }
 }

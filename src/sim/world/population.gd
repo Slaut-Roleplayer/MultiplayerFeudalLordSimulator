@@ -44,7 +44,7 @@ static func call_levy(sim: WorldSim, m: Market) -> void:
 	if g == null or g.levied > 0:
 		return
 	var pros := g.troop_count()
-	sim.units.raise_into(g, sim.rng, m.culture, rules()["levy_template"], levy_size(m))
+	sim.units.raise_into(g, sim.rng, m.culture, rules()["levy_template"], levy_size(m), Gender.troop_women(sim.world, m.settlement.get("clan", "")))
 	var n := g.troop_count() - pros
 	g.levied = n
 	g.pos = m.pos
@@ -131,7 +131,7 @@ static func day(sim: WorldSim) -> void:
 static func _refill(sim: WorldSim, m: Market, g: Group) -> void:
 	var gap := garrison_size(m) - g.troop_count()
 	if gap > 0:
-		sim.units.raise_into(g, sim.rng, m.culture, "garrison", ceili(gap * float(rules()["garrison"]["refill"])))
+		sim.units.raise_into(g, sim.rng, m.culture, "garrison", ceili(gap * float(rules()["garrison"]["refill"])), Gender.troop_women(sim.world, m.settlement.get("clan", "")))
 
 
 # --- prosperity and disasters ----------------------------------------------------------
@@ -253,7 +253,7 @@ static func _send_settlers(sim: WorldSim, lost: Market, by_player: bool) -> void
 	g.name = "Settlers from %s" % origin.settlement["name"]
 	g.people = n
 	g.clan = origin.settlement.get("clan", "")
-	sim.units.raise_into(g, sim.rng, origin.culture, "militia", int(round(n * float(r["militia_share"]))))
+	sim.units.raise_into(g, sim.rng, origin.culture, "militia", int(round(n * float(r["militia_share"]))), Gender.troop_women(sim.world, g.clan))
 	g.journey = {"kind": "settlers", "at": site, "from": origin.id, "culture": origin.culture}
 	_set_off(sim, g, origin, site)
 

@@ -20,7 +20,7 @@ static func rules() -> Dictionary:
 ## Mouths to feed: every man, wounded or not, the heroes, the household, the prisoners and
 ## the slaves.
 static func mouths(g: Group) -> int:
-	return g.troop_count() + g.heroes.size() + g.household.size() + g.prisoner_count() + g.slaves
+	return g.troop_count() + g.heroes.size() + g.household.size() + g.prisoner_count() + g.slaves.size()
 
 
 static func is_food(db: EconomyDB, gi: int) -> bool:
@@ -123,10 +123,9 @@ static func day(g: Group, db: EconomyDB, units: UnitDB, rng: RandomNumberGenerat
 	var pay := pay_level(g.pay_rate)
 	if float(pay["morale"]) != 0.0:
 		why[pay["name"]] = float(pay["morale"])
-	var owned := g.slaves + g.owned_here() # slave women of the band and owned people travelling with it
-	if owned > 0:
-		var sl: Dictionary = r["slaves"]
-		why["slaves"] = minf(float(sl["max"]), float(sl["per_slave_share"]) * owned / maxf(1.0, g.fit_count()))
+	var sm := Slaves.morale(g, units) # the band's slaves and owned people travelling with it
+	if sm > 0.0:
+		why["slaves"] = sm
 	if absf(g.morale_memory) >= 0.5:
 		why["recent battles"] = g.morale_memory
 	g.morale_memory *= float(m["battle_memory_days"])

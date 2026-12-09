@@ -83,20 +83,25 @@ func refresh() -> void:
 			_body.add_child(label("Nobody here buys slaves.", MUTED, 14))
 
 	# slaves for the band
-	if mer.slaves_for_sale() > 0 or (me.slaves > 0 and mer.buys_women()):
+	if mer.slaves_for_sale() > 0 or not me.slaves.is_empty():
 		_body.add_child(label("Slave market", TEXT, 18))
 		var sh := HBoxContainer.new()
-		sh.add_child(label("%d slave women for sale at about %d each. You hold %d; room for %d more captives.   " % [
-			mer.slaves_for_sale(), mer.women_price(), me.slaves, me.captive_room()], TEXT, 14))
+		sh.add_child(label("%d slave women for sale, about %d each (young). Room for %d more captives.   " % [
+			mer.slaves_for_sale(), mer.women_price(), me.captive_room()], TEXT, 14))
 		sh.add_child(button("Buy 1", func() -> void:
-			mer.buy_slave(me)
+			mer.buy_slave(me, sim.rng)
 			changed.emit()
 			refresh(), mer.slaves_for_sale() > 0 and me.captive_room() > 0 and me.gold >= mer.women_price()))
-		sh.add_child(button("Sell 1", func() -> void:
-			mer.sell_slave(me)
-			changed.emit()
-			refresh(), me.slaves > 0 and mer.buys_women()))
 		_body.add_child(sh)
+		var flow := HFlowContainer.new()
+		for i in me.slaves.size():
+			var s: Dictionary = me.slaves[i]
+			var who := "%s, %d (%s)" % ["woman" if s["female"] else "man", s["age"], sim.units.rules["cultures"].get(s["culture"], {}).get("adjective", s["culture"])]
+			flow.add_child(button("Sell %s: %d" % [who, mer.price_of_slave(s)], func() -> void:
+				mer.sell_slave(me, i)
+				changed.emit()
+				refresh(), mer.buys_slave(s)))
+		_body.add_child(flow)
 
 	# goods
 	_body.add_child(label("Goods", TEXT, 18))

@@ -112,7 +112,7 @@ func holds(c: Dictionary) -> bool:
 			"prisoners_per_man_at_least":
 				if g.prisoner_count() < float(v) * g.fit_count(): return false
 			"slaves_at_least":
-				if g.slaves < int(v): return false
+				if g.slaves.size() < int(v): return false
 			"captive_room_at_least":
 				if g.captive_room() < int(v): return false
 			"skill_at_least":
@@ -201,7 +201,7 @@ func choices(e: Dictionary) -> Array:
 
 
 func _can_pay(cost: Dictionary) -> bool:
-	return g.gold >= _gold_cost(cost) and g.slaves >= int(cost.get("slaves", 0)) and g.prisoner_count() >= int(cost.get("prisoners", 0))
+	return g.gold >= _gold_cost(cost) and g.slaves.size() >= int(cost.get("slaves", 0)) and g.prisoner_count() >= int(cost.get("prisoners", 0))
 
 
 func _gold_cost(cost: Dictionary) -> float:
@@ -224,7 +224,8 @@ func choose(e: Dictionary, index: int) -> Dictionary:
 	var c: Dictionary = e["choices"][index]
 	var cost: Dictionary = c.get("cost", {})
 	g.gold -= _gold_cost(cost)
-	g.slaves -= int(cost.get("slaves", 0))
+	for i in mini(int(cost.get("slaves", 0)), g.slaves.size()):
+		g.slaves.pop_back()
 	if int(cost.get("prisoners", 0)) > 0:
 		g.release_prisoners(int(cost["prisoners"]))
 	var roll := {}
@@ -288,7 +289,7 @@ func apply(fx: Dictionary) -> String:
 					out.append("%+d %s" % [x, sim.db.goods[gi]["name"]])
 			"recruits":
 				var n := int(_amount(v["n"]))
-				sim.units.raise_into(g, rng, context.get("culture", "torc"), v.get("template", "peasants"), n)
+				sim.units.raise_into(g, rng, context.get("culture", "torc"), v.get("template", "peasants"), n, Gender.troop_women(sim.world, context.get("clan", "")))
 				out.append("%d men join you" % n)
 			"lose_men":
 				var n := mini(int(_amount(v)), g.fit_count())
@@ -309,8 +310,12 @@ func apply(fx: Dictionary) -> String:
 					out.append("%d prisoners gone" % g.release_prisoners(-x))
 			"slaves":
 				var x := int(_amount(v))
-				x = mini(x, g.captive_room()) if x > 0 else maxi(x, -g.slaves)
-				g.slaves += x
+				x = mini(x, g.captive_room()) if x > 0 else maxi(x, -g.slaves.size())
+				for i in absi(x):
+					if x > 0:
+						g.slaves.append(Slaves.bought(rng, context.get("culture", "torc")))
+					else:
+						g.slaves.pop_back()
 				out.append("%+d slaves" % x)
 			"items":
 				for id in v:
@@ -365,5 +370,5 @@ func make_enemy(spec: Dictionary) -> Group:
 	e.basis = sim.db.zeros()
 	e.gold = _amount(spec.get("gold", [10, 60]))
 	e.pos = g.pos
-	sim.units.raise_into(e, rng, spec.get("culture", context.get("culture", "torc")), spec.get("template", "militia"), int(_amount(spec.get("n", [6, 12]))))
+	sim.units.raise_into(e, rng, spec.get("culture", context.get("culture", "torc")), spec.get("template", "militia"), int(_amount(spec.get("n", [6, 12]))), Gender.troop_women(sim.world, context.get("clan", "")))
 	return e

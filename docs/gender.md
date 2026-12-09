@@ -48,3 +48,19 @@ Ulus, for instance, a woman starts at about −31 and a man at about −17.
 
 The settlement info shows each clan's law; the character sheet shows gender, gender opinion,
 religion and the gender part of prestige.
+
+
+## Troops
+
+Clans raise troops by their law (gender.json "troops_female"): amazonian clans women,
+supra-misogynistic clans men, egalitarian clans mostly men (10% women). A stack's gender is
+part of what it is ("seasoned Torc spearwomen"). Women and men fight the same.
+
+## Slaves and morale
+
+The band's unnamed slaves each have a gender, an age and a people (src/sim/groups/slaves.gd).
+Each lifts the morale of the troops who want that gender: women slaves the men, men slaves
+the women; a little (15%) the others too. Weighted by age: full from 16 to 25, down to a
+third at 60, none for children. Owned people travelling with the band count the same way.
+Prices follow age more steeply (full at 16-25, half at 40, 15% at 60); markets sell young
+women, and buy women or men at their own price.
