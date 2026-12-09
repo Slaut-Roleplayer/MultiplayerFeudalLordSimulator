@@ -49,6 +49,13 @@ func refresh() -> void:
 	for q in board.active:
 		var row := HBoxContainer.new()
 		row.add_child(label(q.status(ctx), TEXT, 14))
+		for act in q.actions(ctx):
+			var go: Callable = act["do"]
+			row.add_child(button(act["label"], func() -> void:
+				go.call()
+				board.tidy()
+				changed.emit()
+				refresh(), act["ok"]))
 		row.add_child(button("Give up", func() -> void:
 			board.abandon(q)
 			changed.emit()

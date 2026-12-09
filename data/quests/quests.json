@@ -36,5 +36,16 @@
   "guard_hexes": 2.0,
   "reward_factor": 0.8,
   "relation": 5
+ },
+ "slaver": {
+  "_doc": "A slaver in a town wants N slaves or prisoners of a given people (women where his clan holds women as property, men where it holds men, either among equals), before a deadline, at a premium over the going price.",
+  "count": [
+   3,
+   8
+  ],
+  "days": 30,
+  "premium": 1.6,
+  "relation": 8,
+  "peoples_within_hexes": 60
  }
 }

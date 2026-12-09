@@ -12,10 +12,10 @@ static func make(female: bool, age: int, culture: String) -> Dictionary:
 	return {"female": female, "age": age, "culture": culture}
 
 
-## A slave as markets sell them: a young woman of the market's people.
-static func bought(rng: RandomNumberGenerator, culture: String) -> Dictionary:
+## A slave as markets sell them: young, of the market's people.
+static func bought(rng: RandomNumberGenerator, culture: String, female := true) -> Dictionary:
 	var a: Array = rules()["bought_age"]
-	return make(true, rng.randi_range(int(a[0]), int(a[1])), culture)
+	return make(female, rng.randi_range(int(a[0]), int(a[1])), culture)
 
 
 ## A value read off a curve of [age, value] points, straight between them.

@@ -380,6 +380,9 @@
     "village": 0.2,
     "town": 0.05,
     "castle": 0.02
+   },
+   "supply_per_1000": {
+    "town": 0.03
    }
   },
   {

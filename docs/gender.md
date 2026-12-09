@@ -62,5 +62,7 @@ The band's unnamed slaves each have a gender, an age and a people (src/sim/group
 Each lifts the morale of the troops who want that gender: women slaves the men, men slaves
 the women; a little (15%) the others too. Weighted by age: full from 16 to 25, down to a
 third at 60, none for children. Owned people travelling with the band count the same way.
-Prices follow age more steeply (full at 16-25, half at 40, 15% at 60); markets sell young
-women, and buy women or men at their own price.
+Prices follow age more steeply (full at 16-25, half at 40, 15% at 60) and the market's clan
+law: women ×1.5 and men ×0.8 where women are property, the reverse where men are. Town slave
+markets sell young women and men (16-30) of their own people and buy both. People carried
+off from a settlement (Enslave) become slaves, men and women of 8-55.

@@ -11,6 +11,7 @@ const LAWS := ["supramisogynistic", "amazonian", "egalitarian"]
 
 static var _rules := {}
 static var _shares := {} # culture -> {law: share of its clans}
+static var _laws := {} # clan -> law, once assigned
 
 
 static func rules() -> Dictionary:
@@ -42,6 +43,7 @@ static func assign_laws(world: WorldData, rng: RandomNumberGenerator) -> void:
 		for i in n:
 			var law := "amazonian" if i < na else ("egalitarian" if i < na + ne else "supramisogynistic")
 			world.clans[ids[i]]["gender_law"] = law
+			_laws[ids[i]] = law
 		_shares[culture] = {"amazonian": float(na) / n, "egalitarian": float(ne) / n, "supramisogynistic": float(n - na - ne) / n}
 
 
@@ -60,6 +62,16 @@ static func _count(x: float, rng: RandomNumberGenerator) -> int:
 
 static func law_of(world: WorldData, clan: String) -> String:
 	return world.clans.get(clan, {}).get("gender_law", "egalitarian")
+
+
+## A clan's law, once laws are assigned (egalitarian for no clan).
+static func law(clan: String) -> String:
+	return _laws.get(clan, "egalitarian")
+
+
+## × a slave's price in a market of a clan of this law.
+static func slave_price(law_id: String, female: bool) -> float:
+	return float(rules()["slave_price"][law_id]["female" if female else "male"])
 
 
 static func law_name(law: String) -> String:

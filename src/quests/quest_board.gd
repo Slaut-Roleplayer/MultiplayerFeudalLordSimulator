@@ -83,6 +83,10 @@ func arrived(settlement_id: int) -> void:
 	_tidy()
 
 
+func tidy() -> void:
+	_tidy()
+
+
 func _tidy() -> void:
 	for q in active.duplicate():
 		if q.state != "active":

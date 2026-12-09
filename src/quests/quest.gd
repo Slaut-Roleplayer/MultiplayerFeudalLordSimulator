@@ -42,6 +42,12 @@ func on_abandon(ctx: QuestContext) -> void:
 	fail(ctx, "You gave up: %s." % title)
 
 
+## Things the player can do about this quest right now, shown as buttons in the quest log:
+## [{"label": String, "ok": bool, "do": Callable}].
+func actions(_ctx: QuestContext) -> Array:
+	return []
+
+
 ## One line for the quest log: where it stands.
 func status(ctx: QuestContext) -> String:
 	return "%s — %s" % [title, QuestLib.time_left(ctx, deadline)]

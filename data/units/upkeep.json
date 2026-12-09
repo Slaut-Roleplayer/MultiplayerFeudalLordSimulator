@@ -131,7 +131,12 @@
   "bought_age": [
    16,
    30
-  ]
+  ],
+  "enslaved_age": [
+   8,
+   55
+  ],
+  "_doc_enslaved": "People carried off from a settlement: men and women alike, of these ages."
  },
  "army_size": {
   "_doc": "How many men a band may lead: its leader's party limit (Leadership, Charisma, renown) × (1 + per_food_kind × kinds of food carried, at least food_kind_at_least units each) × pay_rate^pay_exponent × (1 + per_victory × battles won in a row, up to max_victories).",

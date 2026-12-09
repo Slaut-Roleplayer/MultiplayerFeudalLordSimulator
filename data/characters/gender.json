@@ -46,5 +46,20 @@
   "amazonian": 1.0,
   "egalitarian": 0.1,
   "_doc": "Share of women among the troops a clan raises (levies, garrisons, lords' and caravans' men, bandits, recruits). Women and men fight the same."
+ },
+ "slave_price": {
+  "_doc": "\u00d7 a slave's price by the gender law of the market's clan.",
+  "supramisogynistic": {
+   "female": 1.5,
+   "male": 0.8
+  },
+  "amazonian": {
+   "female": 0.8,
+   "male": 1.5
+  },
+  "egalitarian": {
+   "female": 1.0,
+   "male": 1.0
+  }
  }
 }

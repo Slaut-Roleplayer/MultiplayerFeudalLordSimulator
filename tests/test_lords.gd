@@ -79,7 +79,7 @@ func _init() -> void:
 	Hostile.act(sim, "exterminate", t, me, boss, true)
 	check(t.people < p0, "exterminate kills")
 	Hostile.act(sim, "enslave", t, me, boss, true)
-	check(me.prisoner_count() > 0, "enslave carries them off")
+	check(not me.slaves.is_empty(), "enslave carries them off")
 	var old := sim.character(int(t.settlement["lord"]))
 	Hostile.act(sim, "conquer", t, me, boss, true)
 	check(int(t.settlement["lord"]) == boss.id and t.id in boss.holdings and not t.id in old.holdings, "conquer: it changes hands")

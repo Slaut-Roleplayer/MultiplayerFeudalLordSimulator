@@ -26,8 +26,9 @@ static func act(sim: WorldSim, action: String, m: Market, g: Group, by: Hero, pl
 			if n <= 0:
 				return "No room for more captives."
 			m.set_people(m.people - n)
-			var k := UnitDB.make_key(m.culture, "fighter", false, false, "novice")
-			g.prisoners[k] = int(g.prisoners.get(k, 0)) + n
+			var a: Array = Slaves.rules()["enslaved_age"]
+			for i in n:
+				g.slaves.append(Slaves.make(sim.rng.randf() < 0.5, sim.rng.randi_range(int(a[0]), int(a[1])), m.culture))
 			return "%d people of %s are carried off." % [n, m.settlement["name"]]
 		"conquer":
 			Lords.give(sim, m.id, by)

@@ -33,6 +33,7 @@ func on_accept(ctx: QuestContext) -> void:   # e.g. set the deadline
 func on_hour(ctx: QuestContext) -> void:     # every game hour
 func on_arrive(ctx: QuestContext, settlement_id: int) -> void:
 func on_late(ctx: QuestContext) -> void:     # default: fail
+func actions(ctx: QuestContext) -> Array:    # buttons in the quest log: [{label, ok, do}]
 ```
 
 Call `succeed(ctx, line)` or `fail(ctx, line)` to end it.
@@ -51,3 +52,8 @@ plus two days.
   ride with his caravan to its next stop. Be within 2 hexes of the destination when it gets
   there: paid 80% of the distance reward. Fails if the caravan is destroyed, goes elsewhere,
   or arrives without you.
+- **A slaver's order** (`slaver`): a slaver in a town has a client who wants 3-8 people of a
+  given people (one living within 60 hexes): women if his clan holds women as property, men
+  if it holds men, either among equals. Within 30 days, at 1.6 × the going price a head.
+  However you get them is your business: slaves or prisoners, bought, taken or carried off.
+  In his town, "Hand over" in the quest log gives them up and pays.

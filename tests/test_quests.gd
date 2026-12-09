@@ -82,6 +82,46 @@ func _init() -> void:
 				break
 		print("caravan quest: %s (%s)" % [jq.state, said[-1]])
 		check(jq.state == "done" and band.gold > g0, "riding with it to the end pays")
+	# a slaver's order
+	var sq: Quest = null
+	var st: Market = null
+	for m in sim.markets:
+		if m.role == "town":
+			sq = board.kinds["slaver"].offer(ctx, m)
+			if sq != null:
+				st = m
+				break
+	check(sq != null, "a slaver has an order")
+	if sq != null:
+		sq.kind = "slaver"
+		print(sq.text)
+		board.accept(sq)
+		band.pos = st.pos + Vector2(500, 0)
+		band.slaves.clear()
+		check(not sq.actions(ctx)[0]["ok"], "nothing to hand over yet")
+		var fem: bool = sq.data["want"] != "men"
+		for i in int(sq.data["n"]) + 1:
+			band.slaves.append(Slaves.make(fem, 20, sq.data["people"]))
+		band.slaves.append(Slaves.make(fem, 20, "nobody"))
+		check(not sq.actions(ctx)[0]["ok"], "not until you are in his town")
+		band.pos = st.pos
+		check(sq.actions(ctx)[0]["ok"], "there, with enough of them, you can hand them over")
+		var gold := band.gold
+		sq.actions(ctx)[0]["do"].call()
+		board.tidy()
+		check(sq.state == "done" and band.gold == gold + sq.reward and band.slaves.size() == 2, "paid; the others stay yours")
+
+	# slave prices follow the market's clan law
+	var dear := {}
+	for m in sim.markets:
+		if m.role != "town":
+			continue
+		var law := Gender.law(m.settlement.get("clan", ""))
+		var mer := sim.merchants_of(m.id)
+		var s := Slaves.make(true, 20, m.culture)
+		dear[law] = mer.price_of_slave(s) / maxf(1.0, mer.price_of_slave(Slaves.make(false, 20, m.culture)))
+	print("women's price over men's by law: %s" % str(dear))
+	check(dear.get("supramisogynistic", 0.0) > dear.get("amazonian", 99.0), "women dearer where women are property, men where men are")
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)
 

@@ -85,7 +85,11 @@ func _init() -> void:
 	boss.id = 777777
 	me.heroes.append(boss)
 	Hostile.act(sim, "enslave", vil, me, boss, true)
-	check(me.prisoner_count() == me.prisoner_limit(), "villagers carried off as prisoners (%d)" % me.prisoner_count())
+	check(me.slaves.size() == me.prisoner_limit(), "villagers carried off as slaves (%d)" % me.slaves.size())
+	var genders := {}
+	for s in me.slaves:
+		genders[s["female"]] = true
+	check(genders.size() == 2, "men and women")
 	var count0 := _live(sim)
 	var culture := vil.culture
 	var groups0 := sim.groups.size()

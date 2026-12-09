@@ -193,23 +193,27 @@ func _women() -> int:
 	return market.db.index["slave_women"]
 
 
-## Slave women for sale here (generic slaves for a band).
-func slaves_for_sale() -> int:
-	return int(market.stock[_women()])
+## Slaves for sale here: women from the slave_women stock, men from the slaves stock.
+func slaves_for_sale(female: bool) -> int:
+	return int(market.stock[_women() if female else _slaves()])
 
 
 func buys_women() -> bool:
 	return market.desired[_women()] > 0.0
 
 
-func women_price() -> float:
-	return roundf(market.price(_women()))
+## The going price for a young slave of a gender here.
+func slave_going_price(female: bool) -> float:
+	return price_of_slave(Slaves.make(female, 20, market.culture))
 
 
-## A slave's price here: the market's price for slave women (or for male slaves), for age.
+## A slave's price here: the market's price for slave women (or men), for age, and for what
+## the clan's gender law makes of that gender (women dear where women are property, men
+## where men are).
 func price_of_slave(s: Dictionary) -> float:
 	var good := _women() if s["female"] else _slaves()
-	return roundf(market.price(good) * Slaves.price_factor(int(s["age"])))
+	var law := Gender.law(market.settlement.get("clan", ""))
+	return roundf(market.price(good) * Slaves.price_factor(int(s["age"])) * Gender.slave_price(law, s["female"]))
 
 
 ## Does this market buy this slave?
@@ -217,15 +221,15 @@ func buys_slave(s: Dictionary) -> bool:
 	return buys_women() if s["female"] else buys_slaves()
 
 
-## The group buys one slave woman, if it has the silver and the room.
-func buy_slave(g: Group, rng: RandomNumberGenerator) -> bool:
-	if slaves_for_sale() < 1 or g.captive_room() < 1:
+## The group buys one slave of a gender, if it has the silver and the room.
+func buy_slave(g: Group, rng: RandomNumberGenerator, female := true) -> bool:
+	if slaves_for_sale(female) < 1 or g.captive_room() < 1:
 		return false
-	var s := Slaves.bought(rng, market.culture)
+	var s := Slaves.bought(rng, market.culture, female)
 	var p := price_of_slave(s)
 	if g.gold < p:
 		return false
-	market.stock[_women()] -= 1.0
+	market.stock[_women() if female else _slaves()] -= 1.0
 	g.gold -= p
 	g.slaves.append(s)
 	return true
