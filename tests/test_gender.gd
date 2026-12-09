@@ -52,6 +52,28 @@ func _init() -> void:
 			"egalitarian":
 				check(lord.owned.is_empty(), "among equals nobody is owned")
 	print("lords by law: %s" % str(seen))
+	var from_houses := 0
+	var slaves := 0
+	var example := ""
+	for a in sim.armies.values():
+		var lord: Hero = a.leader()
+		for id in lord.owned:
+			var o := sim.character(id)
+			check(o.name != "" and sim.characters.has(o.id), "owned people are characters with names")
+			if o.slave:
+				slaves += 1
+			elif o.father != 0:
+				from_houses += 1
+				if example == "":
+					example = "%s owns %s, daughter of %s" % [lord.name, o.name, sim.character(o.father).name] if o.female else "%s owns %s, son of %s" % [lord.name, o.name, sim.character(o.father).name]
+	print("owned: %d from other houses, %d slaves; e.g. %s" % [from_houses, slaves, example])
+	check(from_houses > 0 and slaves > 0, "some from other lords' houses, some slaves")
+	var husbands_outside := 0
+	for id in sim.characters:
+		var h: Hero = sim.characters[id]
+		if h.spouse != 0 and Gender.owns(Gender.law_of(w, h.clan)) and h.holdings.size() > 0:
+			husbands_outside += 1
+	check(husbands_outside == 0, "no lord has a spouse outside egalitarian clans")
 	check(seen["amazonian"] > 0 and seen["egalitarian"] > 0 and seen["supramisogynistic"] > 0, "lords under every law")
 
 	# heirs and births by law

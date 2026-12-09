@@ -672,7 +672,17 @@ func _show_group(g: Group) -> void:
 	info_body.text = "\n".join(lines)
 
 
-## "Brann, 41, married to Aife, 3 children" (or "you").
+## "Nessa (slave)", "Aife, daughter of Brann".
+func _owned_name(o: Hero) -> String:
+	if o.slave:
+		return "%s (slave)" % o.name
+	var dad := sim.character(o.father)
+	if dad != null:
+		return "%s, %s of %s" % [o.name, "daughter" if o.female else "son", dad.name]
+	return o.name
+
+
+## "Brann (m), 41, married to Aife, 3 children" (or "you").
 func _who(h: Hero) -> String:
 	if h == player:
 		return "you"
@@ -680,13 +690,21 @@ func _who(h: Hero) -> String:
 	var sp := sim.character(h.spouse)
 	if sp != null:
 		parts.append(("married to %s" if sp.alive else "widowed of %s") % sp.name)
-	var own := 0
+	var ow := sim.character(h.owner)
+	if ow != null:
+		parts.append("owned by %s" % ow.name)
+	if not h.rivals.is_empty():
+		var rv := PackedStringArray()
+		for id in h.rivals:
+			rv.append(sim.character(id).name)
+		parts.append("at war with " + ", ".join(rv))
+	var own := PackedStringArray()
 	for id in h.owned:
 		var o := sim.character(id)
 		if o != null and o.alive:
-			own += 1
-	if own > 0:
-		parts.append("owns %d %s" % [own, "men" if h.female else "women"])
+			own.append(_owned_name(o))
+	if not own.is_empty():
+		parts.append("owns " + ", ".join(own))
 	var kids := 0
 	for id in h.children:
 		var c := sim.character(id)

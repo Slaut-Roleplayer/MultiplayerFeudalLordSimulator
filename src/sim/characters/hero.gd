@@ -24,6 +24,8 @@ var children: Array[int] = []
 var owned: Array[int] = [] # under an owning gender law: the people this character owns
 var owner := 0 # and who owns this one
 var bred := false # an owned person: bred by the owner, or not
+var slave := false # a person of no house, owned
+var rivals: Array[int] = [] # lords this one is at war with over an inheritance
 var gender_opinion := "egalitarian" # see Gender
 var religion := "" # to be decided
 
@@ -261,7 +263,7 @@ func to_dict() -> Dictionary:
 		"skill_points": skill_points, "proficiency_points": proficiency_points,
 		"renown": renown, "hp": hp, "prestige": prestige, "honor": honor, "relations": relations,
 		"noble": noble, "holdings": holdings, "father": father, "mother": mother, "spouse": spouse, "children": children,
-		"owned": owned, "owner": owner, "bred": bred, "gender_opinion": gender_opinion, "religion": religion}
+		"owned": owned, "owner": owner, "bred": bred, "gender_opinion": gender_opinion, "religion": religion, "slave": slave, "rivals": rivals}
 
 
 static func from_dict(d: Dictionary) -> Hero:
@@ -289,6 +291,9 @@ static func from_dict(d: Dictionary) -> Hero:
 	for x in d.get("owned", []):
 		h.owned.append(int(x))
 	h.bred = bool(d.get("bred", false))
+	h.slave = bool(d.get("slave", false))
+	for x in d.get("rivals", []):
+		h.rivals.append(int(x))
 	h.gender_opinion = d.get("gender_opinion", "egalitarian")
 	h.religion = d.get("religion", "")
 	for x in d.get("holdings", []):

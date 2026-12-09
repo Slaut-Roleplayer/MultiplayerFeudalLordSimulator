@@ -38,7 +38,8 @@
   ],
   "father_alive": 0.5,
   "mother_alive": 0.6,
-  "_doc": "A lord's family at the start: a spouse with this chance, children, brothers and sisters, and parents alive with these chances (if young enough)."
+  "_doc": "A lord's family at the start: a spouse with this chance, children, brothers and sisters, and parents alive with these chances (if young enough). Partners (a spouse, or owned people) are taken from other lords' houses with chance partner_from_houses, else they are slaves.",
+  "partner_from_houses": 0.6
  },
  "life": {
   "year_days": 84,
@@ -75,5 +76,16 @@
    ]
   ],
   "_doc": "Once a year every member of a lord's family ages a year, may die (by age), and a married woman of fertile age may have a child. A lord who dies is succeeded by his eldest son, else eldest daughter, else a brother or sister, else his widow, else a kinsman."
+ },
+ "succession": {
+  "_doc": "A lord's lands go to his children of the favoured gender (any among equals): the eldest keeps the seat and the army, the rest are dealt round. A younger child mightier than the heir contests with contest_stronger, any other with contest_otherwise: a civil war. Might = level \u00d7 level + Leadership \u00d7 leadership + Strength \u00d7 strength. New lords raise an army army_share full.",
+  "contest_stronger": 0.7,
+  "contest_otherwise": 0.1,
+  "army_share": 0.3,
+  "might": {
+   "level": 1.0,
+   "leadership": 2.0,
+   "strength": 0.5
+  }
  }
 }

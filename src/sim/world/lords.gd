@@ -35,30 +35,41 @@ static func setup(sim: WorldSim) -> void:
 		lord.gender_opinion = Gender.opinion_for(sim.world, lord.clan, sim.rng)
 		lord.noble = true
 		sim.add_character(lord)
-		_family(sim, lord)
+		_blood_family(sim, lord)
 		lord.holdings.append(m.id)
 		m.settlement["lord"] = lord.id
 		for vid in m.settlement.get("villages", []):
 			if sim.slot_of.has(vid):
 				lord.holdings.append(int(vid))
 				sim.market_of(vid).settlement["lord"] = lord.id
-		var army := Group.new()
-		army.id = sim._new_id()
-		army.kind = "lord"
-		army.faction = m.culture
-		army.clan = lord.clan
-		army.landed = true
-		army.home = m.id
-		army.pos = m.pos
-		army.cargo = sim.db.zeros()
-		army.basis = sim.db.zeros()
-		army.gold = float(r["start_gold"])
-		army.heroes.append(lord)
-		sim.units.raise_into(army, sim.rng, m.culture, r["recruit"]["template"], int(army.size_limit(sim.db) * float(r["start_army_share"])))
-		army.apply_skills(Group.DEFAULT_SPEED, Group.DEFAULT_CAPACITY, sim.units)
-		_name_army(sim, army)
-		sim.groups.append(army)
-		sim.armies[lord.id] = army
+		make_army(sim, lord, m.id, float(r["start_army_share"]))
+	# once every lord's kin exists, partners can come from other houses
+	for id in sim.armies.keys():
+		_partners_and_children(sim, sim.armies[id].leader())
+
+
+## An army for a lord, raised at a settlement of his, a share full.
+static func make_army(sim: WorldSim, lord: Hero, seat_id: int, share: float) -> Group:
+	var m := sim.market_of(seat_id)
+	var r := rules()
+	var army := Group.new()
+	army.id = sim._new_id()
+	army.kind = "lord"
+	army.faction = lord.culture
+	army.clan = lord.clan
+	army.landed = true
+	army.home = seat_id
+	army.pos = m.pos
+	army.cargo = sim.db.zeros()
+	army.basis = sim.db.zeros()
+	army.gold = float(r["start_gold"])
+	army.heroes.append(lord)
+	sim.units.raise_into(army, sim.rng, lord.culture, r["recruit"]["template"], int(army.size_limit(sim.db) * share))
+	army.apply_skills(Group.DEFAULT_SPEED, Group.DEFAULT_CAPACITY, sim.units)
+	_name_army(sim, army)
+	sim.groups.append(army)
+	sim.armies[lord.id] = army
+	return army
 
 
 static func _name_army(sim: WorldSim, army: Group) -> void:
@@ -82,11 +93,11 @@ static func _person(sim: WorldSim, culture: String, female: bool, age: int, clan
 	return h
 
 
-static func _family(sim: WorldSim, lord: Hero) -> void:
+## Parents (living or not) and brothers and sisters.
+static func _blood_family(sim: WorldSim, lord: Hero) -> void:
 	var f: Dictionary = rules()["family"]
 	var c := lord.culture
 	var rng := sim.rng
-	var law := Gender.law_of(sim.world, lord.clan)
 	var father := _person(sim, c, false, lord.age + rng.randi_range(20, 35), lord.clan)
 	var mother := _person(sim, c, true, father.age - rng.randi_range(0, 8), lord.clan)
 	Gender.unite(sim.world, father, mother, rng)
@@ -96,27 +107,55 @@ static func _family(sim: WorldSim, lord: Hero) -> void:
 	for i in rng.randi_range(int(f["siblings"][0]), int(f["siblings"][1])):
 		var sib := _person(sim, c, rng.randf() < 0.5, lord.age + rng.randi_range(-10, 10), lord.clan)
 		_add_child(father, mother, sib)
+
+
+## A spouse among equals; under an owning law, the people the lord owns. Partners are taken
+## from other houses (daughters, sisters, sons, brothers of other lords) where any are free,
+## else they are slaves. Then the children.
+static func _partners_and_children(sim: WorldSim, lord: Hero) -> void:
+	var f: Dictionary = rules()["family"]
+	var rng := sim.rng
 	if lord.age < 18:
 		return
-	# partners: one spouse among equals, or as many as the lord owns under an owning law
+	var law := Gender.law_of(sim.world, lord.clan)
 	var partners: Array[Hero] = []
+	var want := 0
 	if Gender.owns(law):
 		var g: Dictionary = Gender.rules()
-		for i in rng.randi_range(int(g["owned_at_start"][0]), int(g["owned_at_start"][1])):
-			var p := _person(sim, c, not lord.female, maxi(16, lord.age - rng.randi_range(-5, 15)), lord.clan)
-			Gender.unite(sim.world, lord, p, rng)
-			if p.bred:
-				partners.append(p)
+		want = rng.randi_range(int(g["owned_at_start"][0]), int(g["owned_at_start"][1]))
 	elif rng.randf() < float(f["spouse"]):
-		var sp := _person(sim, c, not lord.female, lord.age - rng.randi_range(-5, 10), lord.clan)
-		Gender.unite(sim.world, lord, sp, rng)
-		partners.append(sp)
+		want = 1
+	for i in want:
+		var p := _find_partner(sim, lord)
+		Gender.unite(sim.world, lord, p, rng)
+		if p.spouse == lord.id or p.bred:
+			partners.append(p)
 	for i in (rng.randi_range(int(f["children"][0]), int(f["children"][1])) if not partners.is_empty() else 0):
 		var p: Hero = partners[rng.randi() % partners.size()]
 		var mom := p if p.female else lord
 		var dad := lord if p.female else p
 		var age := rng.randi_range(0, maxi(0, mom.age - 17))
-		_add_child(dad, mom, _person(sim, c, rng.randf() < 0.5, age, lord.clan))
+		_add_child(dad, mom, _person(sim, lord.culture, rng.randf() < 0.5, age, lord.clan))
+
+
+## A free adult of the other gender and the same people from another lord's house, with the
+## chance partner_from_houses; else a slave, a character of no house.
+static func _find_partner(sim: WorldSim, lord: Hero) -> Hero:
+	var rng := sim.rng
+	if rng.randf() < float(rules()["family"]["partner_from_houses"]):
+		var pool: Array[Hero] = []
+		for id in sim.characters:
+			var x: Hero = sim.characters[id]
+			if x.noble and x.alive and x.female != lord.female and x.culture == lord.culture and x.age >= 16 \
+					and absi(x.age - lord.age) <= 15 and x.spouse == 0 and x.owner == 0 and x.owned.is_empty() \
+					and x.holdings.is_empty() and x.father != lord.father and x.id != lord.id:
+				pool.append(x)
+		if not pool.is_empty():
+			return pool[rng.randi() % pool.size()]
+	var s := _person(sim, lord.culture, not lord.female, maxi(16, lord.age - rng.randi_range(-5, 15)), "")
+	s.noble = true # her life moves on like the household's
+	s.slave = true
+	return s
 
 
 static func _add_child(father: Hero, mother: Hero, child: Hero) -> void:
@@ -235,15 +274,71 @@ static func _death_chance(age: int, table: Array) -> float:
 	return p
 
 
-## A noble dies; a lord's lands and army go to his heir.
+## A noble dies. A lord's children of the favoured gender (any children among equals) share
+## his lands, or fight over them: a younger child stronger than the heir contests with a
+## good chance, any other with a small one. Without children, a brother or sister, else the
+## spouse, else a kinsman takes all.
 static func die(sim: WorldSim, h: Hero) -> void:
 	h.alive = false
 	if h.holdings.is_empty() and not sim.armies.has(h.id):
 		return
-	var heir := heir_of(sim, h)
-	if heir == null:
-		heir = _person(sim, h.culture, false, sim.rng.randi_range(20, 45), h.clan) # a kinsman from afar
-	inherit(sim, h, heir)
+	var claim := claimants(sim, h)
+	if claim.size() <= 1:
+		var heir := claim[0] if not claim.is_empty() else heir_of(sim, h)
+		if heir == null:
+			heir = _person(sim, h.culture, Gender.favoured(Gender.law_of(sim.world, h.clan)) == "female", sim.rng.randi_range(20, 45), h.clan)
+		inherit(sim, h, heir)
+		return
+	succession(sim, h, claim)
+
+
+## The children with a claim, eldest first: of the favoured gender if there are any.
+static func claimants(sim: WorldSim, h: Hero) -> Array[Hero]:
+	var kids: Array[Hero] = []
+	for id in h.children:
+		var c := sim.character(id)
+		if c != null and c.alive:
+			kids.append(c)
+	kids.sort_custom(func(a: Hero, b: Hero) -> bool: return a.age > b.age)
+	var fav := Gender.favoured(Gender.law_of(sim.world, h.clan))
+	var picked: Array[Hero] = kids.filter(func(c: Hero) -> bool: return fav == "" or (fav == "female") == c.female)
+	return picked if not picked.is_empty() else kids
+
+
+## How strong a claimant is: his level, Leadership and Strength (succession "might").
+static func might(c: Hero) -> float:
+	var m: Dictionary = rules()["succession"]["might"]
+	return c.level * float(m["level"]) + c.skill("leadership") * float(m["leadership"]) + c.attribute("strength") * float(m["strength"])
+
+
+## Sharing or civil war. The eldest keeps the seat and the army; the other holdings are dealt
+## round the claimants. Those who contest go to war with the heir.
+static func succession(sim: WorldSim, dead: Hero, claim: Array[Hero]) -> void:
+	var sc: Dictionary = rules()["succession"]
+	var heir := claim[0]
+	var lands := dead.holdings.duplicate()
+	inherit(sim, dead, heir) # all to the heir first: seat and army
+	var shares := {}
+	for c in claim:
+		shares[c.id] = []
+	var i := 1
+	for id in lands.slice(1):
+		var to: Hero = claim[i % claim.size()]
+		i += 1
+		if to != heir:
+			shares[to.id].append(id)
+	var war := false
+	for c in claim.slice(1):
+		for id in shares[c.id]:
+			give(sim, id, c)
+		var p := float(sc["contest_stronger"]) if might(c) > might(heir) else float(sc["contest_otherwise"])
+		if sim.rng.randf() < p:
+			war = true
+			c.rivals.append(heir.id)
+			heir.rivals.append(c.id)
+		if not c.holdings.is_empty() and not sim.armies.has(c.id):
+			make_army(sim, c, c.holdings[0], float(sc["army_share"]))
+	sim.news.append(("Civil war: %s's children fight over his lands." if war else "%s's lands are shared among his children.") % dead.name)
 
 
 ## By the clan's gender law: the eldest child of the favoured gender, then any child (the
@@ -274,6 +369,14 @@ static func inherit(sim: WorldSim, dead: Hero, heir: Hero) -> void:
 		sim.world.by_id[id]["lord"] = heir.id
 	dead.holdings.clear()
 	var army: Group = sim.armies.get(dead.id)
+	if army != null and sim.armies.has(heir.id): # the heir has his own army: the men join it
+		sim.armies.erase(dead.id)
+		var own: Group = sim.armies[heir.id]
+		for k in army.troops:
+			own.add_men(sim.units, k, int(army.troops[k]), army.gear.get(k, {}))
+		own.gold += army.gold
+		sim.groups.erase(army)
+		army = null
 	if army != null:
 		sim.armies.erase(dead.id)
 		army.heroes.erase(dead)

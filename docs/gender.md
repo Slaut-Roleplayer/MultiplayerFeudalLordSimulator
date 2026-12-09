@@ -29,13 +29,15 @@ Ulus, for instance, a woman starts at about −31 and a man at about −17.
 ## Lords and their families
 
 - A supra-misogynistic clan's lord is a man, an amazonian clan's lord a woman; among equals
-  either.
-- Under an owning law a lord starts with 1-4 owned partners of the other gender instead of a
-  spouse; he breeds each with a 70% chance. Among equals: a spouse, with a 70% chance.
-- Each year a woman of 16-45 may have a child (30%) by her husband, by her owner if he breeds
-  her, or by one of the men she owns and breeds.
-- Heirs: the eldest child of the favoured gender, else the eldest child; among equals the
-  eldest child of either gender. Then a brother or sister, then the spouse.
+  either. There are husbands and wives only in egalitarian clans.
+- Under an owning law a lord starts owning 1-4 people of the other gender; he breeds each
+  with a 70% chance. Among equals: a spouse, with a 70% chance.
+- Owned people and spouses are characters: 60% of the time a free daughter, sister, son or
+  brother from another lord's house of the same people, otherwise a slave (a character of no
+  house). The map shows them by name ("owns Nessa (slave), Aife, daughter of Brann").
+- Each year a woman of 16-45 may have a child (30%): by her husband among equals; by her
+  owner, if he breeds her; or, if she owns men, by one of those she breeds.
+- Succession: see docs/lords.md.
 
 The settlement info shows each clan's law; the character sheet shows gender, gender opinion,
 religion and the gender part of prestige.

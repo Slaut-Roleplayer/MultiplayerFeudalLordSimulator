@@ -106,6 +106,28 @@ func _init() -> void:
 	check(lord.age == ages + 10 or not lord.alive, "a year at a time, they age")
 	check(kids1 > kids0, "children are born (%d -> %d)" % [kids0, kids1])
 
+	# a lord with several children: his lands are shared, or fought over
+	var shared := 0
+	var wars := 0
+	for a in sim.armies.values().duplicate():
+		var l: Hero = a.leader()
+		if not l.alive or l.holdings.size() < 3 or Lords.claimants(sim, l).size() < 2:
+			continue
+		var claim := Lords.claimants(sim, l)
+		Lords.die(sim, l)
+		var holders := 0
+		for c in claim:
+			if not c.holdings.is_empty():
+				holders += 1
+			if not c.rivals.is_empty():
+				wars += 1
+		check(holders >= 2, "the children share the lands (%d holders)" % holders)
+		shared += 1
+		if shared >= 8:
+			break
+	print("successions: %d, claimants at war: %d; %s" % [shared, wars, sim.news.slice(-3)])
+	check(shared > 0, "successions with several children happened")
+
 	# bandits: in the wilds, they fall on weaker caravans; lords hunt them
 	var bands: Array[Group] = []
 	for g in sim.groups:

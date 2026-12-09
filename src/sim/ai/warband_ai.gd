@@ -94,6 +94,19 @@ static func _lord_plan(sim: WorldSim, g: Group) -> void:
 	var r := Lords.rules()
 	var step := _hex_px(sim)
 	var mine := g.strength(sim.units)
+	# a civil war comes first: the nearest holding of a rival he is strong enough to take
+	var rival_target: Market = null
+	for rid in lord.rivals.duplicate():
+		var rv := sim.character(rid)
+		if rv == null or not rv.alive or rv.holdings.is_empty():
+			lord.rivals.erase(rid) # that war is over
+			continue
+		for hid in rv.holdings:
+			var m := sim.market_of(hid)
+			if mine > Population.defence_strength(sim, m) * float(r["war"]["margin"]) and (rival_target == null or m.pos.distance_squared_to(g.pos) < rival_target.pos.distance_squared_to(g.pos)):
+				rival_target = m
+	if rival_target != null and _go(sim, g, rival_target.pos, {"do": "war", "target": rival_target.id}):
+		return
 	if Lords.wants_war(sim, g):
 		var best: Market = null
 		var reach := float(r["war"]["range_hexes"]) * step
