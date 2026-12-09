@@ -1,0 +1,40 @@
+{
+ "_doc": "Quests (src/quests/, docs/quests.md). Shared numbers; each quest's own are under its id.",
+ "offers_per_tavern": [
+  1,
+  3
+ ],
+ "refresh_days": 7,
+ "reward_base": 20,
+ "reward_per_hex": 6,
+ "deadline_factor": 2.0,
+ "deadline_extra_days": 2,
+ "tavern_names": {
+  "torc": "mead hall",
+  "reindeer": "fire lodge",
+  "thalassoi": "wine shop",
+  "irami": "beer house",
+  "varangar": "longhouse",
+  "ulus": "guest yurt",
+  "vagari": "inn",
+  "tianxia": "tea house",
+  "varnai": "pavilion",
+  "ndari": "palaver tree",
+  "_default": "tavern"
+ },
+ "escort_son": {
+  "hexes": [
+   8,
+   40
+  ],
+  "relation": 10,
+  "honor": 2,
+  "fail_relation": -15,
+  "fail_honor": -3
+ },
+ "join_caravan": {
+  "guard_hexes": 2.0,
+  "reward_factor": 0.8,
+  "relation": 5
+ }
+}

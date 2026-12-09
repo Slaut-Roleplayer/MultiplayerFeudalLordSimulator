@@ -10,6 +10,7 @@ extends Node2D
 ##   --meet (meet the nearest caravan)  --fight (and attack it)  --market=SETTLEMENT_ID
 ##   --strong=N (add N warriors before fighting)  --rounds=N (play N steps of the battle)
 ##   --event=ID (open an event)
+##   --tavern=ID (open the tavern of a settlement)
 
 ## Game hours per real second: Normal about 96 s a day, Fast about 53 s, Fastest about 34 s.
 const SPEEDS := [0.0, 0.25, 0.45, 0.7]
@@ -50,6 +51,9 @@ var market_panel: MarketPanel
 var here := {} # the settlement we are in, if any
 var market_button: Button
 var attack_button: Button
+var tavern_button: Button
+var tavern_panel: TavernPanel
+var quests: QuestBoard
 var pursuit: Group # the group we are marching after
 var _pursuit_hours := 0.0
 var sheet: CharacterSheet
@@ -120,6 +124,16 @@ func _ready() -> void:
 	sim.units.raise_into(player_group, start_rng, START_FACTION, "peasants", 6)
 	events = CampaignEvents.new()
 	events.setup(sim, player_group, player, sim.rng)
+	var qc := QuestContext.new()
+	qc.sim = sim
+	qc.player = player
+	qc.band = player_group
+	qc.rng = sim.rng
+	qc.log_line = func(line: String) -> void:
+		journal.append(line)
+		status_label.text = line
+	quests = QuestBoard.new()
+	quests.setup(qc)
 	party = PartyToken.new()
 	party.world = world
 	party.arms = CoatOfArms.from_code(PLAYER_ARMS)
@@ -156,6 +170,7 @@ func _process(delta: float) -> void:
 		sim.player_pos = party.position
 		sim.advance(dh)
 		player_group.pos = party.position
+		quests.advance()
 		_follow(dh)
 		group_layer.queue_redraw()
 		if group_layer.hovered != null:
@@ -253,6 +268,9 @@ func _set_here(s: Dictionary) -> void:
 	var open := not s.is_empty() and not bool(s.get("ruin", false))
 	market_button.disabled = not open
 	attack_button.visible = open and sim.garrisons.has(s["id"])
+	tavern_button.visible = open
+	if open:
+		tavern_button.text = QuestLib.tavern_name(sim.market_of(s["id"]).culture).capitalize()
 	if attack_button.visible:
 		attack_button.text = "Attack %s" % s["name"]
 
@@ -289,6 +307,7 @@ func _on_arrived(target: Dictionary) -> void:
 	else:
 		status_label.text = "Arrived at %s." % target["name"]
 		_set_here(target)
+		quests.arrived(target["id"])
 		layer.set_selected(target)
 		_update_context()
 		_offer_event(events.draw("arrive", ARRIVE_EVENT_CHANCE))
@@ -402,6 +421,19 @@ func _build_hud() -> void:
 	market_button.disabled = true
 	market_button.pressed.connect(_open_market)
 	row.add_child(market_button)
+	tavern_button = Button.new()
+	tavern_button.text = "Tavern"
+	tavern_button.focus_mode = Control.FOCUS_NONE
+	tavern_button.visible = false
+	tavern_button.pressed.connect(func() -> void:
+		_set_speed(0)
+		tavern_panel.open(quests, here["id"]))
+	row.add_child(tavern_button)
+	var qb := Button.new()
+	qb.text = "Quests"
+	qb.focus_mode = Control.FOCUS_NONE
+	qb.pressed.connect(func() -> void: tavern_panel.open(quests))
+	row.add_child(qb)
 	attack_button = Button.new()
 	attack_button.text = "Attack the village"
 	attack_button.focus_mode = Control.FOCUS_NONE
@@ -432,6 +464,9 @@ func _build_hud() -> void:
 	battle_screen = BattleScreen.new()
 	battle_screen.finished.connect(_battle_over)
 	hud.add_child(battle_screen)
+	tavern_panel = TavernPanel.new()
+	tavern_panel.changed.connect(_on_player_changed)
+	hud.add_child(tavern_panel)
 	event_panel = EventPanel.new()
 	event_panel.changed.connect(_on_player_changed)
 	event_panel.fight.connect(_event_battle)
@@ -903,6 +938,9 @@ func _run_cli() -> void:
 	if args.has("market"):
 		_set_here(world.by_id[int(args["market"])])
 		_open_market()
+	if args.has("tavern"):
+		_set_here(world.by_id[int(args["tavern"])])
+		tavern_panel.open(quests, int(args["tavern"]))
 	if args.has("event"):
 		_update_context()
 		event_panel.open(events.by_id(args["event"]), events)
