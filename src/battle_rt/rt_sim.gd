@@ -41,6 +41,7 @@ var time := 0.0
 var state := "fighting" # fighting, done
 var report := {}
 var log: Array[String] = []
+var events: Array[Dictionary] = [] # {kind, pos} since the screen last took them: hit, block, shot, charge, run_in
 var kills := {} # "side group>enemy group blade|arrow front|flank|rear" -> men felled; for tests/rt_trace.gd
 
 var hero: RTSoldier
@@ -404,6 +405,8 @@ func step(dt: float) -> void:
 		soldiers = soldiers.filter(func(m: RTSoldier) -> bool: return not m.gone)
 	_morale_step(dt)
 	_news(dt)
+	if events.size() > 4000: # nobody is listening (tests): don't let them pile up
+		events.clear()
 	_check_end()
 
 
@@ -446,6 +449,7 @@ func _slots() -> void:
 				anchor = hero.pos - hero.facing * 8.0
 			var f: Vector2 = o["facing"]
 			# charging from afar: the group advances in its formation, and runs in only when close
+			var was_closing: bool = o.get("closing", false)
 			o["closing"] = false
 			if o["order"] == "charge" or o["order"] == "engage":
 				var c := group_info(s, gr)["centre"] as Vector2
@@ -462,6 +466,8 @@ func _slots() -> void:
 					o["facing"] = f
 					anchor = c + f * 20.0
 					o["closing"] = true
+				elif was_closing:
+					events.append({"kind": "run_in", "pos": group_info(s, gr)["centre"], "mounted": men[0].mounted})
 			var places := shape(o["formation"], men.size(), anchor, f)
 			for i in men.size():
 				men[i].slot = places[i]
@@ -808,12 +814,15 @@ func _blow(m: RTSoldier, t: RTSoldier) -> void:
 	var up := clampf(1.0 + float(_g["blow_per_metre"]) * (ground.height_at(m.pos) - ground.height_at(t.pos)), 1.0 - bm, 1.0 + bm)
 	var hit := clampf(m.atk * up / (m.atk * up + def), float(r["hit"]["min"]), float(r["hit"]["max"]))
 	if rng.randf() > hit:
+		events.append({"kind": "block" if t.shield else "hit", "pos": t.pos})
 		return
+	events.append({"kind": "hit", "pos": t.pos})
 	var wr: Dictionary = r["weapons"][m.weapon]
 	var k := float(wr["damage"])
 	if m.mounted and m.vel.length() >= float(r["charge"]["min_speed"]):
 		k *= float(r["charge"]["bonus"])
 		if not t.mounted and t.weapon != "polearm" and t != hero:
+			events.append({"kind": "charge", "pos": t.pos})
 			# thrown back by the horse, and reeling
 			t.pos += m.vel.normalized() * float(r["charge"]["knock"])
 			t.stun = float(r["charge"]["stun"])
@@ -867,6 +876,7 @@ func _shoot(m: RTSoldier, t: RTSoldier) -> void:
 		return
 	m.cooldown = float(wr["reload"]) * rng.randf_range(0.85, 1.15)
 	m.ammo -= 1
+	events.append({"kind": "shot", "pos": m.pos})
 	var lead := t.vel * (m.pos.distance_to(t.pos) / float(wr["arrow_speed"]))
 	var aim := (t.pos + lead - m.pos).normalized().rotated(rng.randf_range(-0.06, 0.06))
 	var reach := maxf(float(wr["range"]), range_of(m, t)) if t.side != m.side else float(wr["range"])

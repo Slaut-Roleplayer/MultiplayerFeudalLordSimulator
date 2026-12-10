@@ -51,6 +51,7 @@ func start(p_sim: RTSim, my_colour: Color, their_colour: Color) -> void:
 	paused = true # the battle opens with the deployment
 	zoom = 6.0
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_sound_setup()
 	_bake.call_deferred()
 	grab_focus()
 
@@ -78,6 +79,7 @@ func _process(delta: float) -> void:
 			var before := _living()
 			sim.step(STEP)
 			_note_fallen(before)
+	_sounds(delta)
 	if not _free:
 		var me := sim.hero
 		var follow := me.pos if me != null and me.active() else sim._centre(0, "infantry", cam)
@@ -452,3 +454,81 @@ func _bake() -> void:
 	_vp.queue_free()
 	_vp = null
 	_baked = true
+
+
+# --- sound -------------------------------------------------------------------------------
+
+const SOUND := "res://assets/battle/sound/"
+var _players: Array[AudioStreamPlayer] = []
+var _hooves: AudioStreamPlayer
+var _sfx := {} # name -> AudioStream
+var _last := {} # kind -> ms it last sounded
+var _shots_window := 0.0
+var _shots := 0
+
+
+func _sound_setup() -> void:
+	for n in ["clash_0", "clash_1", "clash_2", "thud_0", "thud_1", "thud_2", "volley", "arrows", "hooves", "cry"]:
+		_sfx[n] = load(SOUND + n + ".wav")
+	for i in 10:
+		var p := AudioStreamPlayer.new()
+		p.volume_db = -8.0
+		add_child(p)
+		_players.append(p)
+	_hooves = AudioStreamPlayer.new()
+	_hooves.stream = _sfx["hooves"]
+	_hooves.volume_db = -10.0
+	add_child(_hooves)
+
+
+func _play(name: String, every_ms: int, db := -8.0, pitch := 1.0) -> void:
+	var now := Time.get_ticks_msec()
+	var kind := name.get_slice("_", 0)
+	if now - int(_last.get(kind, -100000)) < every_ms:
+		return
+	_last[kind] = now
+	for p in _players:
+		if not p.playing:
+			p.stream = _sfx[name]
+			p.volume_db = db
+			p.pitch_scale = pitch * randf_range(0.92, 1.08)
+			p.play()
+			return
+
+
+## What the battle did since the last frame, heard if it happened in view.
+func _sounds(delta: float) -> void:
+	var view := Rect2(cam - size * 0.5 / zoom, size / zoom).grow(30.0)
+	var near := 0.0
+	for e in sim.events:
+		if not view.has_point(e["pos"]):
+			continue
+		match e["kind"]:
+			"hit":
+				_play("clash_%d" % randi_range(0, 2), 70, -9.0)
+			"block":
+				_play("thud_%d" % randi_range(0, 2), 90, -7.0)
+			"charge":
+				_play("thud_%d" % randi_range(0, 2), 60, -3.0, 0.7)
+			"shot":
+				_shots += 1
+			"run_in":
+				_play("cry", 2500, -6.0, 0.9 if e.get("mounted", false) else 1.0)
+	sim.events.clear()
+	# a volley: many shots in a moment; its arrows whistle in a little after
+	_shots_window += delta
+	if _shots_window > 0.6:
+		if _shots >= 5:
+			_play("volley", 1200, -6.0)
+			get_tree().create_timer(1.2).timeout.connect(func() -> void: _play("arrows", 1500, -9.0))
+		_shots = 0
+		_shots_window = 0.0
+	# riders at the gallop in view: hooves
+	var galloping := 0
+	for m in sim.soldiers:
+		if m.mounted and m.active() and m.vel.length() > 5.0 and view.has_point(m.pos):
+			galloping += 1
+	if galloping >= 4 and not _hooves.playing and not paused:
+		_hooves.play()
+	elif (galloping < 4 or paused) and _hooves.playing:
+		_hooves.stop()

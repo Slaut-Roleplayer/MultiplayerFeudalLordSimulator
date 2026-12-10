@@ -69,6 +69,11 @@ spear. Each group's name and strength stand over it, for both sides; the news of
 (a group down to half, broken, out of arrows, a side wavering) shows at the top right; your
 hero's life shows over him, his swing as an arc.
 
+Sounds (assets/battle/sound, synthesised by tools/make_battle_sounds.py, our own): blows
+clash, blows on shields thud, a charge hits hard, a volley leaves its bows and whistles in
+a moment later, riders at the gallop drum, a group running in roars. Only what happens in
+view is heard, and each sound at most every so often, so a melee doesn't become a din.
+
 ## Controls
 
 By key position, so W A S D on QWERTY are Z Q S D on AZERTY (the help line shows your own

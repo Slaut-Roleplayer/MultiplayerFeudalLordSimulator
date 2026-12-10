@@ -1,0 +1,3 @@
+Battle sounds made for this game by tools/make_battle_sounds.py (synthesised from noise and
+tones: no recordings), so they are the project's own. Rebuild with:
+  python3 tools/make_battle_sounds.py assets/battle/sound

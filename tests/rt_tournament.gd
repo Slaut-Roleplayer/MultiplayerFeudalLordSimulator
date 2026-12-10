@@ -1,11 +1,12 @@
 extends SceneTree
 ## Commanders fight one another with large random armies (not part of the quick tests: slow).
-##   godot --headless --script res://tests/rt_tournament.gd -- --seeds=4 --versions=1,2,3 [--same] [--kind=horde] [--fields=plain,forest+ | --map]
+##   godot --headless --script res://tests/rt_tournament.gd -- --seeds=4 --versions=1,2,3 [--same] [--kind=horde] [--fields=plain,forest+ | --map] [--hz=15]
 ## Each match is fought twice with the armies swapped, so neither side's luck decides it.
 
 const Armies := preload("res://tests/rt_armies.gd")
 
 var _same := false # --same: both armies alike, so only the commanders differ
+var _dt := 1.0 / 30.0 # --hz=15: fewer steps a second, for quicker runs
 var _kind := "random" # --kind=horde: both armies riders' armies (tests/rt_armies.gd)
 var _fields: Array = [] # kinds of field, one per seed in turn (--fields=plain,forest+; default all; --map: the map's)
 
@@ -18,6 +19,7 @@ func _init() -> void:
 	var seeds := int(args.get("seeds", "4"))
 	_same = args.has("same")
 	_kind = args.get("kind", "random")
+	_dt = 1.0 / float(args.get("hz", "30"))
 	_fields = Array(String(args["fields"]).split(",")) if args.has("fields") else (Armies.FIELDS.duplicate() if not args.has("map") else [])
 	var versions: Array = []
 	for v in String(args.get("versions", "1,2,3")).split(","):
@@ -63,8 +65,8 @@ func _battle(units: UnitDB, w: WorldData, seed: int, v0: int, v1: int) -> Dictio
 	var field: String = _fields[(seed - 1000) % _fields.size()] if not _fields.is_empty() else ""
 	var sim := Armies.make(units, w, seed, _same, [_kind, _kind], false, field)
 	sim.commanders = [RTCommanders.make(v0), RTCommanders.make(v1)]
-	for i in 30 * 1800:
-		sim.step(1.0 / 30.0)
+	for i in int(1800.0 / _dt):
+		sim.step(_dt)
 		if sim.state == "done":
 			break
 	var rep := sim.report.duplicate()
