@@ -12,6 +12,7 @@ extends RefCounted
 const BANDITS := "res://data/lords/bandits.json"
 const REROUTE_HOURS := 3
 const CHASE_HOURS := 48.0 # a chase given up after this long
+const IDLE_HOURS := 12 # a lord with nothing to do thinks again this often
 
 static var _bandit_rules := {}
 
@@ -55,6 +56,9 @@ static func think(sim: WorldSim, g: Group, hour: int) -> void:
 	if g.is_moving():
 		return
 	if g.kind == "lord":
+		# an idle lord looks about him every IDLE_HOURS (each at his own hour), not every hour
+		if g.plan.is_empty() and (hour + g.id) % IDLE_HOURS != 0:
+			return
 		_lord_plan(sim, g)
 	else:
 		_bandit_plan(sim, g)
