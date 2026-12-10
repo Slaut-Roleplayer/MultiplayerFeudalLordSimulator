@@ -272,6 +272,10 @@ fought twice, 8 battles a pairing (`--seeds=4 --hz=15`):
 So the enemy is now led by 20 (aggressive), 17 (defensive), 18 (cunning, the default) and
 16 (riders' armies). Waiting on high ground pays; charging alone does not.
 
+Then the commanders lost their sight of everything (fog for them too), on the same fields:
+17 beat 18 by 5-3 and 20 by 6-2, and every battle still came to an end; a river battle
+(`--field=plain~`) is fought at the fords.
+
 ## How many men
 
 Measured on the machine that builds the game (tests/rt_load.gd; the battle steps 30 times a
