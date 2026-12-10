@@ -25,6 +25,7 @@ var report := {}
 var hero_down := false # struck down in a clash: he sits out the rest
 var field_kind := "" # force a kind of ground (tests, --field); else the map's
 var field_rough := false
+var ground: BattleTerrain # the field, the same for every clash
 var commander := 0 # the enemy's version; 0: as his army and his leader make it (RTCommanders.for_army)
 
 
@@ -36,6 +37,20 @@ func setup(p_me: Group, p_foe: Group, p_units: UnitDB, p_world: WorldData, p_rng
 	rng = p_rng
 	player = p_player
 	start = [me.fit_count(), foe.fit_count()]
+
+
+## The field the clashes are fought on (made once, for the picking screen and every clash).
+func field() -> BattleTerrain:
+	if ground == null:
+		var probe := RTSim.new()
+		probe.r = RTSim.rules()
+		var size := Vector2(float(probe.r["field"][0]), float(probe.r["field"][1]))
+		var at := (me.pos + foe.pos) * 0.5
+		var kr := BattleTerrain.kind_at(world, at)
+		var kind: String = field_kind if field_kind != "" else kr[0]
+		var rough: bool = field_rough if field_kind != "" else kr[1]
+		ground = BattleTerrain.make(kind, rough, size, int(at.x) * 7919 + int(at.y) * 104729, kr[2])
+	return ground
 
 
 ## How many men each side may field in the next clash.
@@ -54,9 +69,7 @@ func clash(picks: Dictionary) -> RTSim:
 			mine[k] = c
 			n += c
 	sim = RTSim.new()
-	if field_kind != "":
-		sim.field_kind = field_kind
-		sim.field_rough = field_rough
+	sim.ground = field()
 	sim.setup(me, foe, units, world, rng, null if hero_down else player, [mine, {}])
 	if commander > 0:
 		sim.commanders[1] = RTCommanders.make(commander)

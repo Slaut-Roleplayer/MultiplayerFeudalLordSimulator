@@ -81,3 +81,15 @@ static func make(version: int) -> RTCommander:
 		20:
 			return CommanderV20.new()
 	return CommanderV9.new()
+
+
+## What the player is told of the enemy's general: his personality, by version.
+static func describe(version: int) -> String:
+	var g: Dictionary = RTSim.rules()["generals"]
+	if version == int(g["riders"]["commander"]):
+		return "a riders' general"
+	for p in g["personalities"]:
+		if int(p["commander"]) == version:
+			var n := String(p["name"])
+			return ("an " if n[0] in "aeiou" else "a ") + n + " general"
+	return "a general"

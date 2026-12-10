@@ -362,30 +362,9 @@ func _draw_minimap() -> void:
 var _mini: ImageTexture
 
 
-## The minimap's ground: height shading, woods darker, marsh and water blue-green.
+## The minimap's ground (BattleTerrain.preview).
 func _minimap_image() -> ImageTexture:
-	var g := sim.ground
-	var w := 240
-	var h := int(w * sim.field.y / sim.field.x)
-	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
-	var lo := INF
-	var hi := -INF
-	for v in g.height:
-		lo = minf(lo, v)
-		hi = maxf(hi, v)
-	var base := Color(String(g.spec.get("colour", "6f7d4a")))
-	for y in h:
-		for x in w:
-			var p := Vector2(x + 0.5, y + 0.5) * sim.field.x / w
-			var c := base.darkened(0.35 * (1.0 - (g.height_at(p) - lo) / maxf(1.0, hi - lo)))
-			if g.wooded(p):
-				c = c.darkened(0.45)
-			if g.marshy(p):
-				c = c.lerp(Color(0.3, 0.4, 0.38), 0.5)
-			if g.river > 0 and g.water[g._idx(p)] > 0:
-				c = Color(0.25, 0.4, 0.55) if g.deep(p) else Color(0.45, 0.55, 0.6)
-			img.set_pixel(x, y, c)
-	return ImageTexture.create_from_image(img)
+	return sim.ground.preview(240)
 
 
 ## Where the player last sent his men: a ring that fades.

@@ -145,7 +145,7 @@
    },
    {
     "name": "defensive",
-    "commander": 14,
+    "commander": 17,
     "traits": [
      "craven",
      "patient",
@@ -155,14 +155,14 @@
    },
    {
     "name": "cunning",
-    "commander": 13,
+    "commander": 18,
     "traits": [
      "deceitful",
      "diligent"
     ]
    }
   ],
-  "default": 13
+  "default": 18
  },
  "fields": {
   "_doc": "The ground of a real-time battle (BattleTerrain): by the biome of the battle's hex on the world map (biomes: biome id -> kind), with relief times rough_relief where the hex is rough (hills, mountains). Each kind: relief (metres between the lowest and highest ground), scale (metres across a hill or a dune), ridged (dunes), trees (share of the field wooded, in clumps tree_scale metres across), marsh (share, in low ground), colour (of the ground as drawn). The field is cut in cells of cell metres. A man sees across at most see_trees wooded cells.",

@@ -26,6 +26,15 @@ func ask(b: RTBattle) -> void:
 	if b.clashes > 0:
 		_body.add_child(label(b.log[-1], GOOD if b.sim.report["winner"] == 0 else BAD, 15))
 		_body.add_child(label("Your men: %.0f spirits, %d fit. Theirs: %.0f spirits, %d fit." % [b.me.morale, b.me.fit_count(), b.foe.morale, b.foe.fit_count()], TEXT, 14))
+	# the field: where it is fought, what it looks like
+	var g := b.field()
+	var where := ("hilly " if g.rough else "") + g.kind + (" by a river" if g.river > 0 else "")
+	_body.add_child(label("The field: %s, 3 by 2 km." % where, TEXT, 14))
+	var pic := TextureRect.new()
+	pic.texture = g.preview(300)
+	pic.custom_minimum_size = Vector2(300, 200)
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	_body.add_child(pic)
 	var caps := b.caps()
 	_body.add_child(label("You may field %d men; they will field %d." % [caps[0], caps[1]], TEXT, 15))
 	var auto := RTSim.pick_auto(b.me, int(caps[0]))

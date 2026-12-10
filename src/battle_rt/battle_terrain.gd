@@ -336,3 +336,28 @@ func summary() -> Dictionary:
 		lo = minf(lo, height[i])
 		hi = maxf(hi, height[i])
 	return {"kind": kind, "woods": float(w) / height.size(), "relief": hi - lo}
+
+
+## A small picture of the field (minimap, picking screen): heights shaded, woods darker, marsh
+## and water.
+func preview(w: int) -> ImageTexture:
+	var h := int(w * size.y / size.x)
+	var img := Image.create(w, h, false, Image.FORMAT_RGB8)
+	var lo := INF
+	var hi := -INF
+	for v in height:
+		lo = minf(lo, v)
+		hi = maxf(hi, v)
+	var base := Color(String(spec.get("colour", "6f7d4a")))
+	for y in h:
+		for x in w:
+			var p := Vector2(x + 0.5, y + 0.5) * size.x / w
+			var c := base.darkened(0.35 * (1.0 - (height_at(p) - lo) / maxf(1.0, hi - lo)))
+			if wooded(p):
+				c = c.darkened(0.45)
+			if marshy(p):
+				c = c.lerp(Color(0.3, 0.4, 0.38), 0.5)
+			if river > 0 and water[_idx(p)] > 0:
+				c = Color(0.25, 0.4, 0.55) if deep(p) else Color(0.45, 0.55, 0.6)
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)

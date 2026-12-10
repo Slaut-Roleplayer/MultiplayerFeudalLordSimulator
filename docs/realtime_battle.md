@@ -146,8 +146,8 @@ personality, the one with most of his traits (the default, cunning, on a tie or 
 | personality | traits | general |
 |---|---|---|
 | aggressive | brave, wrathful, proud, ambitious | 20: attacks as one army (since the 3 x 2 km field) |
-| defensive | craven, patient, paranoid, content | 14: lets the enemy come and breaks him on his line |
-| cunning (default) | deceitful, diligent | 13: hammer and anvil |
+| defensive | craven, patient, paranoid, content | 17: lets the enemy come and breaks him on his line, from the high ground he deployed on |
+| cunning (default) | deceitful, diligent | 18: hammer and anvil, deployed on the high ground |
 
 The riders' army of the tests (`tests/rt_armies.gd`): 55% horse archers, 25% other riders,
 20% raised from a random template.
@@ -250,6 +250,25 @@ so generals were compared with riders' armies on both sides. Traced, version 15 
 it rode its horse archers across the field into the enemy's waiting ones, and they shot at
 his riders, whose shields stop most arrows from the front. Version 16 waits and picks
 unshielded targets.
+
+### On real ground (3 x 2 km, metres)
+
+After the field became 3 x 2 km of real ground (and charges began to close in formation),
+with identical armies on four fields (plain, wooded hills, dunes, scrub by a river), each
+fought twice, 8 battles a pairing (`--seeds=4 --hz=15`):
+
+| pairing | result |
+|---|---|
+| 14 (defensive) vs 1 (charge) | 7-1 |
+| 20 (aggressive, as one army) vs 1 | 6-2 |
+| 14 vs 20 | 5-3 |
+| 13 (hammer and anvil) vs 14 | 4-4 |
+| 18 (13 deployed on high ground) vs 13 | 5-3 |
+| 17 (14 deployed on high ground) vs 14 | 6-2 |
+| riders' armies: 16 vs 19 (16 on high ground) | 6-2 |
+
+So the enemy is now led by 20 (aggressive), 17 (defensive), 18 (cunning, the default) and
+16 (riders' armies). Waiting on high ground pays; charging alone does not.
 
 ## How many men
 

@@ -82,15 +82,19 @@ func setup(me: Group, foe: Group, p_units: UnitDB, world: WorldData, p_rng: Rand
 	_skirmish_keep = float(r["skirmish_keep"])
 	_sw_speed = float(r["formations"]["shieldwall"]["speed"])
 	var at := (me.pos + foe.pos) * 0.5
-	var kr := BattleTerrain.kind_at(world, at)
-	if field_kind == "":
-		field_kind = kr[0]
-		field_rough = kr[1]
-	if field_river < 0:
-		field_river = kr[2]
-	if field_seed < 0:
-		field_seed = int(at.x) * 7919 + int(at.y) * 104729
-	ground = BattleTerrain.make(field_kind, field_rough, field, field_seed, field_river)
+	if ground == null: # else the battle made it already (RTBattle, the same for every clash)
+		var kr := BattleTerrain.kind_at(world, at)
+		if field_kind == "":
+			field_kind = kr[0]
+			field_rough = kr[1]
+		if field_river < 0:
+			field_river = kr[2]
+		if field_seed < 0:
+			field_seed = int(at.x) * 7919 + int(at.y) * 104729
+		ground = BattleTerrain.make(field_kind, field_rough, field, field_seed, field_river)
+	field_kind = ground.kind
+	field_rough = ground.rough
+	field_river = ground.river
 	_g = r["ground"]
 	_unit = float(r["dist_unit"])
 	_ford = float(r["fields"]["river"]["ford"])
@@ -114,7 +118,9 @@ func setup(me: Group, foe: Group, p_units: UnitDB, world: WorldData, p_rng: Rand
 		soldiers.append(hero)
 		# when the hero fights on his own (hero_ai), he charges
 		orders[0]["hero"] = {"order": "charge", "formation": "loose", "fire": true, "skirmish": false, "anchor": hero.pos, "facing": Vector2.RIGHT}
-	commanders[1] = RTCommanders.make(RTCommanders.for_army(units, fielded[1], foe.leader()))
+	var general := RTCommanders.for_army(units, fielded[1], foe.leader())
+	commanders[1] = RTCommanders.make(general)
+	log.append("They are led by %s." % RTCommanders.describe(general))
 	for s in 2:
 		for k in fielded[s]:
 			for i in mini(int(fielded[s][k]), groups[s].fit(k)):

@@ -86,7 +86,7 @@ func _init() -> void:
 	check(RTCommanders.for_army(units, {ha: 80, foot: 20}, null) == int(gen["riders"]["commander"]), "a riders' army gets the riders' general")
 	var lord := Hero.new()
 	lord.traits = ["patient", "paranoid", "brave"]
-	check(RTCommanders.for_army(units, {foot: 100}, lord) == 14, "a patient, wary lord defends")
+	check(RTCommanders.for_army(units, {foot: 100}, lord) == 17, "a patient, wary lord defends")
 	lord.traits = ["brave"]
 	check(RTCommanders.for_army(units, {foot: 100}, lord) == 20, "a brave lord attacks")
 	lord.traits = []
