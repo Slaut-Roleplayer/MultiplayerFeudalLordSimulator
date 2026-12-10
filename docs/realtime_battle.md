@@ -43,12 +43,26 @@ bottom, between the armies, 14-60 m wide, with two fords: men can't cross deep w
 man whose way crosses the river goes by the nearest ford, slowly. Heights, woods, marsh and
 the river are the rules' own; what is drawn is built from them.
 
+The ground isn't one shape repeated (realtime.json `fields`, `_doc_variety`): hills are pushed
+about by a second noise so they don't come out round and alike; long crests run across
+some kinds with valleys between (`ridges`); gullies a few metres deep wind across the field
+(`gully_depth`, twice as deep on rough ground), steep enough in places for rock; lone trees
+stand on open ground (each a wooded cell: it slows men, hides them and stops arrows like any
+wood). As drawn, patches of other ground lie over the kind's own (dry grass and bare earth on
+a plain, sand and gravel in scrub, rock and scree in snow), the colour drifts greener or
+more yellow over hundreds of metres, crests show lighter and hollows darker, each texture's
+repeats are turned and shifted so no grid shows, and clusters of rocks break through the
+open ground.
+
 What is drawn (`FieldScene`): Terrain3D (addons/terrain_3d, MIT) with our heights, ground
 textures by kind (assets/battle/ground, CC0 ambientCG), trees, plants and rocks
 (assets/battle/nature, CC0 Quaternius) placed by Terrain3D's instancer, water over the
 river. When a clash starts, the battle screen photographs it from straight above, tile by
 tile (realtime.json `photo`: 600 m tiles, 1024 pixels each), and draws the photographs:
-the trees are drawn once, not every frame, so the view costs the same at any zoom. The men
+the trees are drawn once, not every frame, so the view costs the same at any zoom. Zoomed
+in past 2.5 pixels a metre, the part of the field in view is photographed again at the
+screen's own sharpness (`photo` close_from, close_margin, close_pixels), and again when the
+view leaves it or the zoom changes much. The men
 are circles drawn over it (never smaller than a few pixels), and a minimap shows the whole
 field. `tests/field_views.gd` renders each kind of field from above and in 3D.
 
@@ -188,6 +202,8 @@ The riders' army of the tests (`tests/rt_armies.gd`): 55% horse archers, 25% oth
 | 14 | defensive: shield wall where it stands (square against riders), archers behind it, riders on the wing meeting riders and striking infantry locked with its own, horse archers on the other wing; goes in when the enemy is upon it or wavers; attacks as 13 if nobody comes in 150 s | beat 1 (12-0), 9 (12-0), 10 (10-2), 13 (11-1); lost to 4 (4-8), which stands off and lets its bows work: **defensive** |
 | 15 | riders' army: horse archers skirmish from the start, riders guard them, then hunt archers | riders' armies both sides: lost to 1 (0-8), 9 (0-8), 13 (2-6), even with 14 |
 | 16 | 15 traced and redone: horse archers wait on their side and shoot whoever comes, unshielded men first; riders stay beside them; skirmishers now keep away from the nearest enemy | riders' armies both sides: beat 1 (6-2), 9 (7-1), 13 (8-0), 15 (5-3): **riders' general** |
+| 17-20 | see "On real ground" below | |
+| 21 | the archer screen (below) | see "The archer screen" |
 
 (Results for 1-9 were taken before group centres became the middle man's place; after it,
 1 vs 4 went 5-1 and 1 vs 9 went 2-4.)
@@ -291,6 +307,34 @@ So the enemy is now led by 20 (aggressive), 17 (defensive), 18 (cunning, the def
 Then the commanders lost their sight of everything (fog for them too), on the same fields:
 17 beat 18 by 5-3 and 20 by 6-2, and every battle still came to an end; a river battle
 (`--field=plain~`) is fought at the fords.
+
+### The archer screen (version 21)
+
+With more archers than the enemy has bows (his foot and horse archers, at least 1.3 times)
+and arrows left, version 21 doesn't walk into a fight. Its archers go forward in loose order
+(3 m apart: an arrow that misses its man mostly falls on empty ground, and every arrow is
+flown, so this is the arrows themselves, not a rule) and shoot, the enemy's archers first.
+Its infantry follows 80 m behind them in line, standing in a shield wall, never nearer the
+enemy's foot than 230 m (out of reach of his bows, lobbed arrows included), and it never
+steps back: an enemy who comes on is received where it stands, and it goes in when he is
+130 m off. Its riders keep to the archers' flank and meet riders who go for them. The
+archers wait (shooting) if they get more than 160 m ahead of the infantry, and fall back
+behind it, to shoot over it, when enemy foot come within 70 m of them or enough riders
+(5, and 15% of their number) within 260 m. When the arrows run out, or the enemy wavers,
+it fights as 18.
+
+Tests (`tests/rt_versus.gd -- --a=21,18 --b=17,20 --army_a=archers --army_b=random
+--seeds=3`): an archers' army (40% foot archers, 30% spearmen, 18% other foot, 12% riders,
+raised from a people who fight on foot) against random armies of the same size on plain,
+wooded hills and dunes, each battle fought from both sides:
+
+| general of the archers' army | vs 17 (defensive) | vs 20 (aggressive) | in all |
+|---|---|---|---|
+| 21 (archer screen) | 5 of 6 | 4 of 6 | 9 of 12 |
+| 18 (cunning, as before) | 4 of 6 | 3 of 6 | 7 of 12 |
+
+Version 21 is not given to any lord yet (`generals` decides who leads): whether archers'
+armies should get it, as riders' armies get 16, is a choice to make.
 
 ## How many men
 

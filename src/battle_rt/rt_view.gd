@@ -28,7 +28,11 @@ var _marks: Array[Dictionary] = [] # orders given: {pos, at (ms)}
 var _escape_at := -100.0
 var _over_at := -1.0
 var _font: Font
-var _vp: SubViewport # the field in 3D (FieldScene), seen from above by _eye, while it is photographed
+var _vp: SubViewport # the field in 3D (FieldScene), seen from above by _eye, photographed
+var _close: ImageTexture # zoomed in: a sharper photograph of the part of the field in view
+var _close_rect := Rect2() # the field (metres) it shows
+var _close_zoom := 0.0 # the zoom it was taken for
+var _close_busy := false
 var _eye: Camera3D
 var _tiles := {} # Vector2i -> ImageTexture: the field photographed from above, tile by tile
 var _tile := 600.0 # metres a tile covers
@@ -71,6 +75,7 @@ func _process(delta: float) -> void:
 	if not _baked: # still photographing the field
 		queue_redraw()
 		return
+	_close_check()
 	if not paused:
 		_read_hero()
 		_acc += minf(delta, 0.1) * speed
@@ -217,6 +222,8 @@ func _draw() -> void:
 		var rect := Rect2(to_screen(at), Vector2.ONE * _tile * zoom)
 		if rect.intersects(Rect2(Vector2.ZERO, size)):
 			draw_texture_rect(_tiles[key], rect, false)
+	if _close != null and zoom >= float(sim.r["photo"]["close_from"]):
+		draw_texture_rect(_close, Rect2(to_screen(_close_rect.position), _close_rect.size * zoom), false)
 	var rad := maxf(float(sim.r["radius"]) * zoom, 2.5) # men stay visible when zoomed out
 	for f in _fallen:
 		# the fallen lie where they fell, darkened, a stain under them
@@ -462,9 +469,44 @@ func _bake() -> void:
 			img.convert(Image.FORMAT_RGB8)
 			img.generate_mipmaps()
 			_tiles[Vector2i(tx, ty)] = ImageTexture.create_from_image(img)
-	_vp.queue_free()
-	_vp = null
+	# kept, idle, for the close-ups
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_baked = true
+
+
+## Zoomed in past photo close_from, the tiles are too coarse: the part of the field in view
+## (and close_margin of it about) is photographed again at the screen's own sharpness (at most
+## close_pixels across), and again when the view leaves it or the zoom changes much.
+func _close_check() -> void:
+	var ph: Dictionary = sim.r["photo"]
+	if _close_busy or zoom < float(ph["close_from"]):
+		return
+	var view := Rect2(cam - size * 0.5 / zoom, size / zoom)
+	if _close != null and _close_rect.encloses(view) and absf(log(zoom / _close_zoom)) < 0.35:
+		return
+	_close_shot(view.grow_individual(view.size.x * float(ph["close_margin"]), view.size.y * float(ph["close_margin"]), view.size.x * float(ph["close_margin"]), view.size.y * float(ph["close_margin"])))
+
+
+func _close_shot(area: Rect2) -> void:
+	_close_busy = true
+	var most := float(sim.r["photo"]["close_pixels"])
+	var z := minf(zoom, most / maxf(area.size.x, area.size.y))
+	_vp.size = Vector2i(maxi(16, int(area.size.x * z)), maxi(16, int(area.size.y * z)))
+	_eye.size = area.size.y # an orthographic camera's size is the height it sees
+	var c := area.get_center()
+	_eye.position = Vector3(c.x, 1500.0, c.y)
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	for i in 2:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := _vp.get_texture().get_image()
+	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	img.convert(Image.FORMAT_RGB8)
+	img.generate_mipmaps()
+	_close = ImageTexture.create_from_image(img)
+	_close_rect = area
+	_close_zoom = zoom
+	_close_busy = false
 
 
 # --- sound -------------------------------------------------------------------------------

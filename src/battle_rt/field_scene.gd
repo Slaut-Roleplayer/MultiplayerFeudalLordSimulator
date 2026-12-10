@@ -35,6 +35,8 @@ func _ready() -> void:
 	add_child(terrain)
 	terrain.material.world_background = Terrain3DMaterial.NONE
 	terrain.material.auto_shader_enabled = false
+	# soft blends between textures (Terrain3D's own default is sharper, by texture height)
+	terrain.material.set_shader_param("blend_sharpness", float(BattleTerrain.fields()["blend_sharpness"]))
 	for i in TEXTURES.size():
 		var ta := Terrain3DTextureAsset.new()
 		ta.name = TEXTURES[i]
@@ -42,6 +44,9 @@ func _ready() -> void:
 		ta.normal_texture = load(DIR + TEXTURES[i] + "_nrm_rgh.png")
 		ta.uv_scale = 0.25 * spacing # a texture every 4 m
 		ta.albedo_color = Color(String(BattleTerrain.fields()["tints"].get(TEXTURES[i], "ffffff")))
+		# each repeat of the texture turned and shifted a little, so no grid of copies shows
+		ta.detiling_rotation = float(BattleTerrain.fields()["detiling"][0])
+		ta.detiling_shift = float(BattleTerrain.fields()["detiling"][1])
 		terrain.assets.set_texture_asset(i, ta)
 	var imgs := _maps()
 	terrain.data.import_images([imgs[0], imgs[1], imgs[2]], Vector3.ZERO, 0.0, exag)
@@ -59,7 +64,7 @@ func _ready() -> void:
 	env.environment.background_color = Color(0.6, 0.68, 0.78)
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color(0.7, 0.75, 0.85)
-	env.environment.ambient_light_energy = 0.3
+	env.environment.ambient_light_energy = 0.55 # shade not black
 	env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	add_child(env)
 
@@ -102,6 +107,35 @@ func _maps() -> Array:
 	edge.frequency = 0.12
 	edge.seed = 3
 	var d := vs # metres either side for the slope
+	# patches of other ground on the open field (the kind's patches: texture -> share), each
+	# where its own noise passes the level that leaves that share of the field above it
+	var patches := []
+	var pi := 0
+	for tex in spec.get("patches", {}):
+		var pn := FastNoiseLite.new()
+		pn.seed = field.seed + 200 + pi
+		pn.frequency = 1.0 / float(f["patch_scale"])
+		pn.fractal_octaves = 2
+		pi += 1
+		var samples := []
+		var sr := RandomNumberGenerator.new()
+		sr.seed = field.seed + pi
+		for k in 1500:
+			samples.append(pn.get_noise_2d(sr.randf() * size_m.x, sr.randf() * size_m.y))
+		samples.sort()
+		var level: float = samples[int(clampf(1.0 - float(spec["patches"][tex]), 0.0, 0.999) * samples.size())]
+		patches.append([TEXTURES.find(String(tex)), pn, level])
+	# the ground's colour drifting over hundreds of metres (greener, more yellow), and
+	# lighter on crests, darker in hollows
+	var drift := FastNoiseLite.new()
+	drift.seed = field.seed + 300
+	drift.frequency = 1.0 / float(f["colour_drift_scale"])
+	drift.fractal_octaves = 2
+	var fine := FastNoiseLite.new()
+	fine.seed = field.seed + 301
+	fine.frequency = 1.0 / 40.0
+	var hue := float(spec.get("colour_drift", f["colour_drift"]))
+	var crest := float(f["crest_light"])
 	for y in h:
 		for x in w:
 			var p := Vector2(x, y) * vs
@@ -121,6 +155,11 @@ func _maps() -> Array:
 			var s := (field.height_at(p + Vector2(d, 0)) - e) / d
 			var s2 := (field.height_at(p + Vector2(0, d)) - e) / d
 			var slope := Vector2(s, s2).length() + noise.get_noise_2d(p.x, p.y) * 0.08
+			for pa in patches:
+				var pv: float = (pa[1] as FastNoiseLite).get_noise_2d(p.x, p.y) + jag * 0.2
+				if id == base and pv > float(pa[2]):
+					over = pa[0]
+					blend = clampi(int((pv - float(pa[2])) / float(f["patch_soft"]) * 255.0), 0, int(f["patch_most"]))
 			if slope > steep:
 				over = rock
 				blend = clampi(int((slope - steep) / steep * 400.0), 0, 255)
@@ -128,8 +167,12 @@ func _maps() -> Array:
 				over = scree
 				blend = clampi(int((slope - steep * 0.7) / (steep * 0.3) * 200.0), 0, 200)
 			var nrm := Vector3(-s * 2.5, 1.0, -s2 * 2.5).normalized()
-			var lit := clampf(0.78 + (nrm.dot(light) - light.y) * 0.9, 0.5, 1.15) * (0.9 + 0.1 * (e - lo) / span)
-			co.set_pixel(x, y, Color(lit, lit, lit, 0.5))
+			var lit := clampf(0.8 + (nrm.dot(light) - light.y) * 0.7, 0.7, 1.12) * (0.9 + 0.1 * (e - lo) / span)
+			# a crest stands above the ground about it, a hollow below
+			var round_e := (field.height_at(p + Vector2(20, 0)) + field.height_at(p - Vector2(20, 0)) + field.height_at(p + Vector2(0, 20)) + field.height_at(p - Vector2(0, 20))) * 0.25
+			lit *= 1.0 + clampf((e - round_e) * crest, -0.08, 0.08) + fine.get_noise_2d(p.x, p.y) * 0.04
+			var tone := drift.get_noise_2d(p.x, p.y) * hue
+			co.set_pixel(x, y, Color(lit * (1.0 + tone), lit * (1.0 + tone * 0.35), lit * (1.0 - tone * 1.2), 0.5))
 			var bits := Terrain3DUtil.enc_base(id) | Terrain3DUtil.enc_overlay(over) | Terrain3DUtil.enc_blend(blend)
 			ci.set_pixel(x, y, Color(Terrain3DUtil.as_float(bits), 0, 0, 1))
 	# beyond the field (holes) the edge heights carry on, so no cliff shows at its edge
@@ -181,13 +224,26 @@ func _flora() -> void:
 	var under: Dictionary = spec.get("undergrowth", {})
 	var rocks := {"Rock_Medium_1": 1.0, "Rock_Medium_2": 1.0, "Rock_Medium_3": 1.0}
 	var steep := float(f["rock_slope"]) * float(f["outcrop_slope"])
+	var lone := {}
+	for i in field.lone:
+		lone[i] = true
+	# clusters of rocks breaking through the open ground (per square kilometre)
+	var clusters := int(round(float(spec.get("rock_clusters", 0.0)) * size_m.x * size_m.y / 1e6 * (float(f["rough_boulders"]) if field.rough else 1.0)))
+	for c in clusters:
+		var at := Vector2(rng.randf() * field.size.x, rng.randf() * field.size.y)
+		if field.wooded(at) or (field.river > 0 and field.water[field._idx(at)] > 0):
+			continue
+		for k in rng.randi_range(3, 8):
+			var q := at + Vector2.from_angle(rng.randf() * TAU) * rng.randf() * 12.0
+			if q.x >= 0.0 and q.y >= 0.0 and q.x < field.size.x and q.y < field.size.y:
+				_put(ids, xforms, _pick(rocks, rng), q, f["rock_size"], rng)
 	for y in field.rows:
 		for x in field.cols:
 			var p := (Vector2(x, y) + Vector2(rng.randf(), rng.randf())) * cell
 			if p.x >= field.size.x or p.y >= field.size.y:
 				continue
 			if field.trees[y * field.cols + x] == 1:
-				if not trees.is_empty() and rng.randf() < float(f["tree_chance"]):
+				if not trees.is_empty() and (lone.has(y * field.cols + x) or rng.randf() < float(f["tree_chance"])):
 					_put(ids, xforms, _pick(trees, rng), p, f["tree_size"], rng)
 				if not under.is_empty() and rng.randf() < float(f["undergrowth_chance"]):
 					_put(ids, xforms, _pick(under, rng), p + Vector2(rng.randf_range(-4, 4), rng.randf_range(-4, 4)), f["plant_size"], rng)

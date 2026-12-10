@@ -15,6 +15,7 @@ var size := Vector2.ZERO
 var height := PackedFloat32Array() # metres, per cell
 var trees := PackedByteArray() # 1 where a cell is wooded
 var marsh := PackedByteArray() # 1 where a cell is marsh
+var lone: Array[int] = [] # cells of lone trees on open ground (wooded cells, with a tree drawn)
 var spec := {} # the kind's parameters
 var m_per_px := 0.5
 var seed := 0
@@ -66,6 +67,8 @@ func _generate(p_kind: String, p_rough: bool, p_size: Vector2, p_seed: int) -> v
 	cols = int(ceil(size.x / cell)) + 1
 	rows = int(ceil(size.y / cell)) + 1
 	height.resize(cols * rows)
+	var gully_cut := PackedFloat32Array()
+	gully_cut.resize(cols * rows)
 	trees.resize(cols * rows)
 	marsh.resize(cols * rows)
 	var relief := float(spec["relief"]) * (float(f["rough_relief"]) if rough else 1.0)
@@ -76,6 +79,26 @@ func _generate(p_kind: String, p_rough: bool, p_size: Vector2, p_seed: int) -> v
 	hn.fractal_octaves = 3
 	var ridged: bool = spec.get("ridged", false)
 	var dir := Vector2.from_angle(float(p_seed % 628) / 100.0)
+	# hills, their shapes pushed about (warp) so they don't come out round and alike; long
+	# ridges (crests with valleys between) and narrow gullies cut into the ground
+	var warp := FastNoiseLite.new()
+	warp.seed = p_seed + 5
+	warp.frequency = 1.0 / (float(spec["scale"]) * 1.5)
+	var warp_m := float(spec.get("warp", 0.0)) * float(spec["scale"])
+	var rn := FastNoiseLite.new()
+	rn.seed = p_seed + 7
+	rn.noise_type = FastNoiseLite.TYPE_PERLIN
+	rn.frequency = 1.0 / float(spec.get("ridge_scale", 600.0))
+	rn.fractal_octaves = 2
+	var ridges := float(spec.get("ridges", 0.0))
+	var gn := FastNoiseLite.new()
+	gn.seed = p_seed + 11
+	gn.noise_type = FastNoiseLite.TYPE_PERLIN
+	gn.frequency = 1.0 / float(spec.get("gully_scale", 500.0))
+	gn.fractal_octaves = 2
+	var gully_w := float(spec.get("gully_width", f["gully_width"]))
+	# gullies no deeper than gully_depth metres (times rough_gully on rough ground)
+	var gully_m := float(spec.get("gully_depth", 0.0)) * (float(f["rough_gully"]) if p_rough else 1.0)
 	for y in rows:
 		for x in cols:
 			var p := Vector2(x, y) * cell
@@ -90,9 +113,25 @@ func _generate(p_kind: String, p_rough: bool, p_size: Vector2, p_seed: int) -> v
 				var prof := ph / 0.75 if ph < 0.75 else (1.0 - ph) / 0.25
 				v = prof * (0.65 + 0.35 * hn.get_noise_2d(across * 0.4, along * 0.05))
 			else:
-				v = (hn.get_noise_2d(p.x, p.y) + 1.0) * 0.5
+				var q := p
+				if warp_m > 0.0:
+					q += Vector2(warp.get_noise_2d(p.x, p.y), warp.get_noise_2d(p.x + 7000.0, p.y - 3000.0)) * warp_m
+				v = (hn.get_noise_2d(q.x, q.y) + 1.0) * 0.5
+				if ridges > 0.0:
+					# crests where the noise crosses 0, rounded on top, valleys between
+					var r := rn.get_noise_2d(q.x, q.y) * 2.0
+					v = v * (1.0 - ridges) + (1.0 - minf(1.0, r * r)) * ridges
+			var cut := 0.0
+			if gully_m > 0.0 and not ridged:
+				# a gully where its noise crosses 0: deepest on the line, gone gully_width away
+				var q2 := p + Vector2(warp.get_noise_2d(p.x, p.y), warp.get_noise_2d(p.x + 7000.0, p.y - 3000.0)) * warp_m
+				var g := absf(gn.get_noise_2d(q2.x, q2.y))
+				if g < gully_w:
+					var t := 1.0 - g / gully_w
+					cut = gully_m * t * t * (3.0 - 2.0 * t) # smooth-sided
 			height[y * cols + x] = v * relief
-	# stretched to the kind's relief, lowest ground at 0
+			gully_cut[y * cols + x] = cut
+	# stretched to the kind's relief, lowest ground at 0; then the gullies cut in, in metres
 	var lo := INF
 	var hi := -INF
 	for v in height:
@@ -101,8 +140,19 @@ func _generate(p_kind: String, p_rough: bool, p_size: Vector2, p_seed: int) -> v
 	if hi > lo:
 		for i in height.size():
 			height[i] = (height[i] - lo) / (hi - lo) * relief
+	for i in height.size():
+		height[i] = maxf(0.0, height[i] - gully_cut[i])
 	_cover(trees, float(spec.get("trees", 0.0)), float(spec.get("tree_scale", 250.0)), p_seed + 17, false)
 	_cover(marsh, float(spec.get("marsh", 0.0)), 300.0, p_seed + 31, true)
+	# lone trees on open ground (per hectare): a wooded cell each, drawn with a tree for sure
+	var rng := RandomNumberGenerator.new()
+	rng.seed = p_seed + 43
+	var per_cell := float(spec.get("lone_trees", 0.0)) * cell * cell * m_per_px * m_per_px / 10000.0
+	if per_cell > 0.0:
+		for i in trees.size():
+			if trees[i] == 0 and marsh[i] == 0 and rng.randf() < per_cell:
+				trees[i] = 1
+				lone.append(i)
 
 
 ## A river from the top edge of the field to the bottom, between the armies, wandering: its

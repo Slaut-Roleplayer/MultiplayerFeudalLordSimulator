@@ -11,7 +11,12 @@ const TEMPLATES := ["levy", "militia", "warband", "garrison", "caravan_guard", "
 const HORDE := {"rank": "seasoned", "mix": {"archer/noshield/light/mounted": 55, "fighter/shield/light/mounted": 15, "spearman/shield/heavy/mounted": 10}}
 
 
-## `kinds`: per army, "random" (1-3 random templates) or "horde". `flip`: the second army on
+## The archers' army ("archers"): 40% archers on foot, the rest spearmen, swordsmen and a
+## few riders. Only for these tests.
+const ARCHERS := {"rank": "seasoned", "mix": {"archer/noshield/light/foot": 40, "spearman/shield/medium/foot": 30, "fighter/shield/medium/foot": 18, "fighter/shield/light/mounted": 12}}
+
+
+## `kinds`: per army, "random" (1-3 random templates), "horde" or "archers". `flip`: the second army on
 ## side 0 (the same two armies, sides swapped).
 ## The kinds of field the tests go through, one per seed in turn ("+": hilly, "~": a river).
 const FIELDS := ["plain", "forest+", "dunes", "scrub~", "marsh", "plain+~", "forest", "snow+"]
@@ -20,6 +25,7 @@ const FIELDS := ["plain", "forest+", "dunes", "scrub~", "marsh", "plain+~", "for
 ## `field`: a kind of ground ("+" for hilly); "" for the ground of a random spot on the map.
 static func make(units: UnitDB, w: WorldData, seed: int, same: bool, kinds := ["random", "random"], flip := false, field := "") -> RTSim:
 	units.rules["templates"]["_horde"] = HORDE
+	units.rules["templates"]["_archers"] = ARCHERS
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var cultures := units.cultures()
@@ -40,7 +46,10 @@ static func make(units: UnitDB, w: WorldData, seed: int, same: bool, kinds := ["
 		g.morale = plan[s]["morale"]
 		var r2 := RandomNumberGenerator.new()
 		r2.seed = plan[s]["seed"]
-		if kinds[s] == "horde":
+		if kinds[s] == "archers":
+			# a people that fights on foot (steppe peoples put their archers on horses)
+			units.raise_into(g, r2, "torc", "_archers", size)
+		elif kinds[s] == "horde":
 			units.raise_into(g, r2, plan[s]["culture"], "_horde", int(size * 0.8))
 			units.raise_into(g, r2, plan[s]["culture"], plan[s]["parts"][0], size - int(size * 0.8))
 		else:

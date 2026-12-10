@@ -2,6 +2,8 @@ extends SceneTree
 ## Real-time battles (RTSim), run without a screen: the hero fights on his own (hero_ai).
 ##   godot --headless --script res://tests/test_realtime.gd
 
+const Armies := preload("res://tests/rt_armies.gd")
+
 var failures := 0
 
 
@@ -103,6 +105,19 @@ func _init() -> void:
 		var want := float(BattleTerrain.fields()["kinds"][kd].get("trees", 0.0))
 		print("%s: %.0f%% wooded, %.1f m of relief" % [kd, sm["woods"] * 100.0, sm["relief"]])
 		check(absf(float(sm["woods"]) - want) < 0.03, "%s is wooded as its kind says" % kd)
+	var lone_f := BattleTerrain.make("plain", false, fsz, 7)
+	var lone_ok := lone_f.lone.size() > 0
+	for i in lone_f.lone:
+		lone_ok = lone_ok and (lone_f.trees[i] == 1)
+	check(lone_ok, "lone trees stand on open ground, each a wooded cell")
+	# gullies: somewhere the ground lies well below the ground 20 m either side of it
+	var gully := false
+	for y in range(4, lone_f.rows - 4):
+		for x in range(4, lone_f.cols - 4):
+			var e := lone_f.height[y * lone_f.cols + x]
+			if lone_f.height[y * lone_f.cols + x - 4] - e > 1.0 and lone_f.height[y * lone_f.cols + x + 4] - e > 1.0:
+				gully = true
+	check(gully, "gullies are cut into the plain")
 	# a hill between two men hides them from each other; height lengthens a bow's reach
 	var hill := BattleTerrain.make("plain", false, fsz, 3)
 	hill.trees.fill(0)
@@ -242,6 +257,25 @@ func _init() -> void:
 	var line := s4.shape("line", 10, Vector2.ZERO, Vector2.RIGHT)
 	var wedge := s4.shape("wedge", 10, Vector2.ZERO, Vector2.RIGHT)
 	check(line.size() == 10 and wedge.size() == 10 and line[0] != wedge[0], "formations place every man")
+	# the archer screen (version 21): with more archers, they go forward loose, the infantry
+	# behind them; it never gives ground
+	var asim: RTSim = Armies.make(units, w, 2000, false, ["archers", "random"], false, "plain")
+	asim.commanders = [RTCommanders.make(21), RTCommanders.make(20)]
+	var inf_x := []
+	var ahead_ok := true
+	for st_i in 30 * 120:
+		asim.step(1.0 / 30.0)
+		if st_i % 150 == 149:
+			var ai: Dictionary = asim.group_info(0, "infantry")
+			var am: Dictionary = asim.group_info(0, "missile")
+			inf_x.append((ai["centre"] as Vector2).x)
+			if asim.time > 40.0 and asim.time < 80.0:
+				ahead_ok = ahead_ok and (am["centre"] as Vector2).x > (ai["centre"] as Vector2).x and asim.orders[0]["missile"]["formation"] == "loose"
+	var never_back := true
+	for n in range(1, inf_x.size()):
+		never_back = never_back and float(inf_x[n]) >= float(inf_x[n - 1]) - 15.0
+	check(ahead_ok, "the screen: archers loose, ahead of the infantry")
+	check(never_back, "the screen's infantry never gives ground")
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)
 

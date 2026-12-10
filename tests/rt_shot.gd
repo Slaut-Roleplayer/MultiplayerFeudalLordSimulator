@@ -45,6 +45,11 @@ func _run() -> void:
 	view.cam = best
 	while not view._baked:
 		await process_frame
+	# and the sharp close-up of what is in view, if zoomed in enough for one
+	for i in 3:
+		await process_frame
+	while view._close_busy:
+		await process_frame
 	for i in 3:
 		await process_frame
 	await RenderingServer.frame_post_draw
