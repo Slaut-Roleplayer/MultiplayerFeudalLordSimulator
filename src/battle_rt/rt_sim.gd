@@ -71,6 +71,7 @@ var _memory := 3.0
 var _see_all := false
 var _last_seen := {} # "viewer|side|group" -> where a group was last seen # the commanders have placed their men (first step)
 var _ford := 0.4
+const LEVEL_LOOK := 30.0 # metres an assaulting man looks for an enemy at his own height
 var _reach_up := 1.3 # men further apart in height than this can't strike each other (one on a wall, one below)
 var siege: SiegeField # the besieged settlement, when this is an assault (ground.siege)
 
@@ -434,7 +435,7 @@ func step(dt: float) -> void:
 		for m in soldiers:
 			if m.gone:
 				continue
-			if siege.blocked(m.pos) and m.free != Vector2.INF:
+			if m.free != Vector2.INF and (siege.blocked(m.pos) or not siege.can_step(m.free, m.pos)):
 				m.pos = m.free
 			else:
 				m.free = m.pos
@@ -708,6 +709,19 @@ func _move_toward(m: RTSoldier, p: Vector2, dt: float, wall := false) -> void:
 
 
 func _nearest_enemy(m: RTSoldier, only := "") -> RTSoldier:
+	if siege != null and m.shot <= 0.0:
+		# in an assault, a man who fights hand to hand goes for one he can reach: the nearest at
+		# his own height within LEVEL_LOOK, before one up on a wall or down below it
+		var same: RTSoldier = null
+		var sd := LEVEL_LOOK * LEVEL_LOOK
+		for e in _near(m.pos, LEVEL_LOOK):
+			if e.side != m.side and e.active() and absf(e.up - m.up) <= _reach_up:
+				var d0: float = e.pos.distance_squared_to(m.pos)
+				if d0 < sd:
+					sd = d0
+					same = e
+		if same != null:
+			return same
 	if only != "":
 		var t := _nearest_enemy_in(m, only)
 		if t != null:

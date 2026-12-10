@@ -16,6 +16,7 @@ const GATE := 3
 const CLIMB := 4
 const WALK := 5
 const WATER := 6
+const STAIR := 7
 const RAM_REACH := 60.0 # metres: attackers this near a gate go to the ram rather than a ladder
 
 var spec := {} # what the siege brought: kind, people, culture, ladders, ram, seed
@@ -48,6 +49,11 @@ var cell_top := PackedByteArray() # how high it stands, in decimetres (what stop
 var cell_up := PackedByteArray() # where a man stands on it, decimetres up
 var cell_depth := PackedByteArray() # inside how many rings
 var cell_gate := {} # cell -> gate index
+var street := PackedByteArray() # 1 a street, 2 a square
+var plot_taken := PackedByteArray() # 1 where a house's plot lies
+var streets: Array = [] # {pts, w}
+var plazas: Array = [] # {pos, r}
+var stairs: Array = [] # ways between a ring's walk and the ground inside: {ring, kind (stair, ladder), top, foot, busy}
 
 var _rng := RandomNumberGenerator.new()
 
@@ -93,6 +99,7 @@ func _build(ground: BattleTerrain, p_spec: Dictionary, field: Vector2, apart: fl
 	_raster_rings()
 	_make_gates()
 	_make_towers()
+	_make_stairs()
 	_make_buildings()
 	_shape_ground(ground, field)
 
@@ -175,6 +182,7 @@ func _grid(field: Vector2) -> void:
 	cell_top.resize(n)
 	cell_up.resize(n)
 	cell_depth.resize(n)
+	plot_taken.resize(n)
 	# inside how many rings: each ring's spans, row by row
 	for ri in rings.size():
 		var pts: PackedVector2Array = rings[ri]["pts"]
@@ -310,8 +318,9 @@ func _make_gates() -> void:
 				"hp": hp, "max": hp, "open": hp <= 0.0, "width": float(g["width"])}
 			var gi := gates.size()
 			gates.append(gate)
-			# its cells: across the ring's body, gate-wide
 			var along := Vector2(-n.y, n.x)
+			# the gateway at ground level: no walk across its inner end
+			_clear_walk(ri, pos, n, float(g["width"]) * 0.5 + 0.5, half + 4.0)
 			for y in range(-int(half) - 2, int(half) + 3):
 				for x in range(-int(float(g["width"]) * 0.5) - 1, int(float(g["width"]) * 0.5) + 2):
 					var c := pos + n * float(y) + along * float(x)
@@ -340,6 +349,20 @@ func _make_gates() -> void:
 						var i := idx(c)
 						if i >= 0 and cell[i] == WATER:
 							cell[i] = FREE
+
+
+## The walk of ring ri cleared to the ground `w` metres either side of `at`, `deep` metres in:
+## a way through at ground level (a gateway, a gap).
+func _clear_walk(ri: int, at: Vector2, n: Vector2, w: float, deep: float) -> void:
+	var along := n.orthogonal()
+	for y in range(0, int(deep * 2.0) + 2):
+		for x in range(-int(w * 2.0) - 1, int(w * 2.0) + 2):
+			var c := at - n * (y * 0.5) + along * (x * 0.5)
+			var i := idx(c)
+			if i >= 0 and cell[i] == WALK and int(cell_ring[i]) == ri and absf((c - at).dot(along)) <= w:
+				cell[i] = FREE
+				cell_up[i] = 0
+				cell_top[i] = 0
 
 
 ## Towers: stands for archers along the outer ring, away from the gates, higher than its walk.
@@ -386,62 +409,289 @@ func _make_towers() -> void:
 					cell_ring[ci] = 0
 
 
-## Buildings behind the defences: plots on a grid turned at random, built on by the kind's
-## density, leaving lanes from the gates to the middle and a square in the middle.
+## Stairs (or, on wooden walls, ladders) from each ring's walk down to the ground inside: by
+## every gate, and every so often along the ring (its piece's stairs: kind, every metres). A
+## stair is a ramp of cells a man walks; a ladder is climbed one man at a time.
+func _make_stairs() -> void:
+	for ri in rings.size():
+		var r: Dictionary = rings[ri]
+		var walk_h := float(r["walk_h"])
+		var st: Dictionary = r["p"].get("stairs", {})
+		if walk_h <= 0.0 or st.is_empty() or r["p"].get("climb", 0.0) > 0.0:
+			continue
+		var spots: Array[Vector2] = []
+		for g in gates:
+			if int(g["ring"]) != ri:
+				continue
+			var n: Vector2 = g["n"]
+			var along := n.orthogonal()
+			for sd in [-1.0, 1.0]:
+				spots.append((g["pos"] as Vector2) + along * sd * (float(g["width"]) * 0.5 + 5.0))
+		var pts: PackedVector2Array = r["pts"]
+		var segs := pts.size() - (1 if line else 0)
+		var every := float(st["every"])
+		var run := every * 0.5
+		for i in segs:
+			var a := pts[i]
+			var b := pts[(i + 1) % pts.size()]
+			var l := a.distance_to(b)
+			while run < l:
+				var p := a.lerp(b, run / l)
+				var clear := true
+				for q in spots:
+					clear = clear and q.distance_to(p) > every * 0.5
+				for g in gates:
+					clear = clear and (g["pos"] as Vector2).distance_to(p) > 12.0
+				for tw in towers:
+					clear = clear and (tw["pos"] as Vector2).distance_to(p) > 10.0
+				if clear:
+					spots.append(p)
+				run += every
+			run -= l
+		var half := float(r["thick"]) * 0.5
+		for p in spots:
+			var on := nearest_on(ri, p)
+			var at: Vector2 = on[0]
+			var n2: Vector2 = on[1]
+			var edge := at - n2 * (half + 2.5) # the inner edge of the walk
+			var top := at - n2 * (half + 1.2)
+			if st["kind"] == "stair":
+				var length := maxf(3.0, walk_h * 1.4)
+				var ok := true
+				for s in range(0, int(length) + 1):
+					for w in [-1.0, 0.0, 1.0]:
+						var i_c := idx(edge - n2 * float(s) + n2.orthogonal() * w)
+						ok = ok and i_c >= 0 and (cell[i_c] == FREE or cell[i_c] == WALK)
+				if not ok:
+					continue
+				for s2 in range(0, int(length * 2.0) + 1):
+					for w2 in range(-3, 4):
+						var c := edge - n2 * (s2 * 0.5) + n2.orthogonal() * (w2 * 0.5)
+						var i2 := idx(c)
+						if i2 >= 0 and cell[i2] == FREE:
+							cell[i2] = STAIR
+							cell_ring[i2] = ri
+							cell_up[i2] = clampi(int(walk_h * (1.0 - (s2 * 0.5) / length) * 10.0), 0, 255)
+							cell_top[i2] = cell_up[i2]
+				stairs.append({"ring": ri, "kind": "stair", "top": top, "foot": edge - n2 * (length + 1.0), "busy": 0.0})
+			else:
+				var foot := edge - n2 * 2.0
+				var i3 := idx(foot)
+				if i3 >= 0 and cell[i3] == FREE:
+					stairs.append({"ring": ri, "kind": "ladder", "top": top, "foot": foot, "busy": 0.0})
+
+
+## Buildings behind the defences, along streets: main streets from the gates to a square in
+## the middle (some straight, some winding), streets round the settlement following its walls,
+## straight streets across bigger places, and more squares in the biggest, with halls on them.
+## Houses stand in rows on both sides of every street, each on a plot a little bigger than
+## itself (by a margin that varies from place to place and house to house), and set anywhere
+## within its plot's spare room. As many as its people need (people / per_house), at most most.
 func _make_buildings() -> void:
 	var b: Dictionary = rules["buildings"]
 	var style := _style()
-	var plot := _plot()
-	var density := float(kind.get("density", 0.3))
-	var angle := _rng.randf_range(0.0, PI * 0.5)
-	var u := Vector2.from_angle(angle)
-	var v := Vector2(-u.y, u.x)
-	var extent := radius + 10.0
-	var cands := []
-	var n := int(extent * 2.0 / plot) + 1
-	for j in n:
-		for i in n:
-			# a little off the grid, so no rows show
-			var c := centre + u * ((i - n * 0.5) * plot + _rng.randf_range(-1.0, 1.0)) + v * ((j - n * 0.5) * plot + _rng.randf_range(-1.0, 1.0))
-			var ci := idx(c)
-			if ci < 0 or cell[ci] != FREE:
-				continue
-			if not rings.is_empty() and int(cell_depth[ci]) < 1:
-				continue
-			if rings.is_empty() and c.distance_to(centre) > radius:
-				continue
-			if line and (c.x < line_x + 15.0 or absf(c.y - centre.y) > radius * 1.5):
-				continue
-			if c.distance_to(centre) < 10.0:
-				continue # the square
-			var clear := true
-			for ri in rings.size():
-				if _dist_to_ring(ri, c) < 6.0:
-					clear = false
+	var target := mini(int(b["most"]), int(float(spec.get("people", 1000)) / float(rules["radius"]["per_house"])))
+	var spare := _rng.randf_range(float(b["spare"][0]), float(b["spare"][1])) # this place's margin round its houses
+	var built := 0
+	# squares: one in the middle, more in big places
+	plazas.append({"pos": centre, "r": clampf(6.0 + radius * float(b["square_share"]), 6.0, float(b["square_most"]))})
+	if not line:
+		for k in int(radius / float(b["more_squares_every"])):
+			for tries in 20:
+				var at := centre + Vector2.from_angle(_rng.randf() * TAU) * radius * _rng.randf_range(0.35, 0.7)
+				var ok := depth(at) >= 1 or rings.is_empty()
+				for q in plazas:
+					ok = ok and at.distance_to(q["pos"]) > float(q["r"]) + 40.0
+				if ok:
+					plazas.append({"pos": at, "r": _rng.randf_range(8.0, 16.0)})
 					break
-			for gate in gates:
-				if Geometry2D.get_closest_point_to_segment(c, gate["in"], centre).distance_to(c) < 4.0:
-					clear = false
-			if clear and _rng.randf() < density:
-				cands.append(c)
-	Gender.shuffle(cands, _rng)
-	for c in cands.slice(0, int(b["most"])):
-		var hall := _rng.randf() < 0.05
-		var s := _rng.randf_range(float(style["size"][0]), float(style["size"][1])) * (1.5 if hall else 1.0)
-		var size := Vector2(s, s)
-		match style["shape"]:
-			"long":
-				size = Vector2(s, clampf(s * 0.4, 3.5, 6.0))
-			"square":
-				size = Vector2(s, s * _rng.randf_range(0.7, 1.0))
-		var room := plot - 1.5
-		size = size.min(Vector2(room * (1.25 if style["shape"] == "long" else 1.0), room) * (1.5 if hall else 1.0))
-		var bd := {"pos": c, "size": size, "angle": angle + (PI * 0.5 if style["shape"] != "long" and _rng.randf() < 0.5 else 0.0) + _rng.randf_range(-0.15, 0.15), "shape": style["shape"], "roof": style["roof"], "wall": float(b["wall"]), "hall": hall}
-		buildings.append(bd)
-		_raster_building(bd)
+	# streets
+	var main_w := float(b["street_width"][1])
+	var side_w := float(b["street_width"][0])
+	for g in gates:
+		var to: Vector2 = centre if line == false else Vector2(centre.x + radius * 0.5, (g["in"] as Vector2).y)
+		streets.append({"pts": _winding(g["in"], to, 0.0 if _rng.randf() < 0.4 else _rng.randf_range(4.0, radius * 0.12)), "w": main_w})
+	for q in plazas.slice(1):
+		streets.append({"pts": _winding(q["pos"], centre, _rng.randf_range(0.0, 10.0)), "w": side_w})
+	if line:
+		for k in 3:
+			var x := line_x + 25.0 + k * 30.0
+			streets.append({"pts": PackedVector2Array([Vector2(x, centre.y - radius * 1.4), Vector2(x, centre.y + radius * 1.4)]), "w": side_w})
+	elif not rings.is_empty():
+		# the street along the inside of the wall
+		var inner := PackedVector2Array()
+		var keep := float(rings[0]["thick"]) * 0.5 + 2.5 + 3.0 + side_w * 0.5
+		for p in rings[0]["pts"]:
+			inner.append(centre + (p - centre) * maxf(0.3, 1.0 - keep / maxf(1.0, (p - centre).length())))
+		inner.append(inner[0])
+		streets.append({"pts": inner, "w": side_w})
+		var rounds := int(radius / float(b["ring_street_every"]))
+		for k in rounds:
+			var f := float(k + 1) / (rounds + 1)
+			var pts := PackedVector2Array()
+			for p in rings[0]["pts"]:
+				pts.append(centre + (p - centre) * f)
+			pts.append(pts[0])
+			streets.append({"pts": pts, "w": side_w})
+		for k in int(radius / float(b["cross_street_every"])):
+			var ang := _rng.randf() * PI
+			var through := centre + Vector2.from_angle(_rng.randf() * TAU) * radius * _rng.randf_range(0.1, 0.5)
+			var d := Vector2.from_angle(ang) * radius * 1.2
+			streets.append({"pts": PackedVector2Array([through - d, through + d]), "w": side_w})
+	street.resize(cell.size())
+	for st in streets:
+		var pts: PackedVector2Array = st["pts"]
+		for i in pts.size() - 1:
+			_mark_band(pts[i], pts[i + 1], float(st["w"]) * 0.5)
+	for q in plazas:
+		var c: Vector2 = q["pos"]
+		var rr := float(q["r"])
+		for y in range(int(c.y - rr - origin.y), int(c.y + rr - origin.y) + 1):
+			for x in range(int(c.x - rr - origin.x), int(c.x + rr - origin.x) + 1):
+				if x >= 0 and y >= 0 and x < gw and y < gh and (origin + Vector2(x + 0.5, y + 0.5)).distance_to(c) <= rr:
+					street[y * gw + x] = 2
+	# halls on the squares of big places, facing them
+	if radius >= float(b["halls_from"]):
+		for q in plazas:
+			for k in _rng.randi_range(1, 3):
+				var dir := Vector2.from_angle(_rng.randf() * TAU)
+				var size := Vector2(_rng.randf_range(12.0, 20.0), _rng.randf_range(8.0, 12.0))
+				var c2: Vector2 = (q["pos"] as Vector2) + dir * (float(q["r"]) + size.y * 0.5 + 1.0)
+				var ang2 := dir.angle() + PI * 0.5
+				if _plot_free(c2, size + Vector2.ONE * 2.0, ang2):
+					var hall := {"pos": c2, "size": size, "angle": ang2, "shape": "long" if style["shape"] == "long" else "square",
+						"roof": style["roof"], "wall": float(b["wall"]) * 1.6, "hall": true}
+					buildings.append(hall)
+					_raster_building(hall)
+	# rows of houses along every street, both sides, main streets first
+	for st in streets:
+		var pts: PackedVector2Array = st["pts"]
+		var lens := [0.0]
+		for i in pts.size() - 1:
+			lens.append(float(lens[-1]) + pts[i].distance_to(pts[i + 1]))
+		var total: float = lens[-1]
+		for side in [-1.0, 1.0]:
+			var along := _rng.randf_range(0.0, 3.0)
+			while along < total and built < target:
+				var at := _along(pts, lens, along)
+				var p: Vector2 = at[0]
+				var t: Vector2 = at[1]
+				var nrm: Vector2 = t.orthogonal() * float(side)
+				var off := float(st["w"]) * 0.5 + _rng.randf_range(0.2, 1.0)
+				var front := 0.0 # how long this plot runs along the street (the first row's)
+				for row in int(b["rows"]):
+					var house := _house_size(style)
+					var e := spare * _rng.randf_range(0.5, 1.5) # this plot's room round the house
+					var plot := house + Vector2.ONE * e
+					if row == 0:
+						front = plot.x
+					var c: Vector2 = p + nrm * (off + plot.y * 0.5)
+					# set anywhere within the spare room
+					var jig: Vector2 = t * _rng.randf_range(-e, e) * 0.45 + nrm * _rng.randf_range(-e, e) * 0.45
+					var ang := t.angle() + _rng.randf_range(-0.06, 0.06)
+					if not _plot_free(c, plot, ang):
+						break
+					var bd := {"pos": c + jig, "size": house, "angle": ang, "shape": style["shape"], "roof": style["roof"], "wall": float(b["wall"]), "hall": false}
+					buildings.append(bd)
+					_raster_building(bd, plot, c)
+					built += 1
+					off += plot.y
+				along += maxf(front, 3.0) if front > 0.0 else 4.0
 
 
-func _raster_building(bd: Dictionary) -> void:
+## A street from a to b, winding by up to `wob` metres either side (0: straight).
+func _winding(a: Vector2, b: Vector2, wob: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var n := maxi(2, int(a.distance_to(b) / 8.0))
+	var side := (b - a).normalized().orthogonal()
+	var freq := _rng.randf_range(0.6, 1.8)
+	var phase := _rng.randf() * TAU
+	for i in n + 1:
+		var t := float(i) / n
+		pts.append(a.lerp(b, t) + side * wob * sin(t * PI * freq * 2.0 + phase) * sin(t * PI))
+	return pts
+
+
+## The point `d` metres along a street and its way there.
+func _along(pts: PackedVector2Array, lens: Array, d: float) -> Array:
+	for i in pts.size() - 1:
+		if d <= float(lens[i + 1]) or i == pts.size() - 2:
+			var seg := float(lens[i + 1]) - float(lens[i])
+			var t := (d - float(lens[i])) / maxf(seg, 0.001)
+			return [pts[i].lerp(pts[i + 1], clampf(t, 0.0, 1.0)), (pts[i + 1] - pts[i]).normalized()]
+	return [pts[0], Vector2.RIGHT]
+
+
+func _house_size(style: Dictionary) -> Vector2:
+	var s := _rng.randf_range(float(style["size"][0]), float(style["size"][1]))
+	match style["shape"]:
+		"long":
+			return Vector2(s, clampf(s * 0.42, 3.5, 6.0))
+		"square":
+			return Vector2(s, s * _rng.randf_range(0.75, 1.0))
+	return Vector2(s, s)
+
+
+## The street cells: a band `half` metres either side of a to b.
+func _mark_band(a: Vector2, b: Vector2, half: float) -> void:
+	var lo := a.min(b) - Vector2.ONE * (half + 1.0)
+	var hi := a.max(b) + Vector2.ONE * (half + 1.0)
+	for y in range(maxi(0, int(lo.y - origin.y)), mini(gh, int(hi.y - origin.y) + 1)):
+		for x in range(maxi(0, int(lo.x - origin.x)), mini(gw, int(hi.x - origin.x) + 1)):
+			var c := origin + Vector2(x + 0.5, y + 0.5)
+			if c.distance_to(Geometry2D.get_closest_point_to_segment(c, a, b)) <= half:
+				street[y * gw + x] = 1
+
+
+## Is a plot of `size` at c (turned by ang) all open ground inside the settlement, off the
+## streets and squares, clear of the defences and of other plots?
+func _plot_free(c: Vector2, size: Vector2, ang: float) -> bool:
+	# the ways to every gate, both sides, and to every stair, kept clear
+	var reach0 := size.length() * 0.5
+	for g in gates:
+		if c.distance_to(g["out"]) < reach0 + 6.0 or c.distance_to(g["in"]) < reach0 + 6.0:
+			return false
+	for st in stairs:
+		if c.distance_to(st["foot"]) < reach0 + 2.5:
+			return false
+	var u := Vector2.from_angle(ang)
+	var v := u.orthogonal()
+	var hx := size.x * 0.5
+	var hy := size.y * 0.5
+	var reach := size.length() * 0.5 + 1.0
+	for y in range(int(c.y - reach - origin.y), int(c.y + reach - origin.y) + 1):
+		for x in range(int(c.x - reach - origin.x), int(c.x + reach - origin.x) + 1):
+			var p := origin + Vector2(x + 0.5, y + 0.5) - c
+			if absf(p.dot(u)) > hx or absf(p.dot(v)) > hy:
+				continue
+			if x < 0 or y < 0 or x >= gw or y >= gh:
+				return false
+			var i := y * gw + x
+			if cell[i] != FREE or street[i] != 0 or plot_taken[i] != 0:
+				return false
+			if rings.is_empty():
+				if (origin + Vector2(x + 0.5, y + 0.5)).distance_to(centre) > radius:
+					return false
+			elif cell_depth[i] < 1:
+				return false
+			if line and (origin.x + x) < line_x + 6.0:
+				return false
+	return true
+
+
+func _raster_building(bd: Dictionary, plot := Vector2.ZERO, plot_at := Vector2.INF) -> void:
+	if plot != Vector2.ZERO:
+		# the whole plot is taken, so the next house keeps its distance
+		var u0 := Vector2.from_angle(float(bd["angle"]))
+		var v0 := u0.orthogonal()
+		var r0 := plot.length() * 0.5 + 1.0
+		for y in range(int(plot_at.y - r0 - origin.y), int(plot_at.y + r0 - origin.y) + 1):
+			for x in range(int(plot_at.x - r0 - origin.x), int(plot_at.x + r0 - origin.x) + 1):
+				if x < 0 or y < 0 or x >= gw or y >= gh:
+					continue
+				var q := origin + Vector2(x + 0.5, y + 0.5) - plot_at
+				if absf(q.dot(u0)) <= plot.x * 0.5 and absf(q.dot(v0)) <= plot.y * 0.5:
+					plot_taken[y * gw + x] = 1
 	var c: Vector2 = bd["pos"]
 	var size: Vector2 = bd["size"]
 	var u := Vector2.from_angle(float(bd["angle"]))
@@ -527,6 +777,25 @@ func _shape_ground(ground: BattleTerrain, field: Vector2) -> void:
 
 # --- what the battle asks ----------------------------------------------------------
 
+## The level a man is at: 1 up on a walk (or a tower), 0 on the ground, -1 on a stair (either).
+func level(p: Vector2) -> int:
+	var i := idx(p)
+	if i < 0:
+		return 0
+	var k := cell[i]
+	return 1 if k == WALK else (-1 if k == STAIR else 0)
+
+
+## Can a man step from a to b: not into a wall, and not between a walk and the ground but on a
+## stair.
+func can_step(a: Vector2, b: Vector2) -> bool:
+	if blocked(b):
+		return false
+	var la := level(a)
+	var lb := level(b)
+	return la == lb or la < 0 or lb < 0
+
+
 ## Blocks a man: a wall, a building, a closed gate, the water.
 func blocked(p: Vector2) -> bool:
 	var i := idx(p)
@@ -542,7 +811,7 @@ func up_at(p: Vector2) -> float:
 	if i < 0:
 		return 0.0
 	var k := cell[i]
-	return cell_up[i] / 10.0 if k == WALK or k == CLIMB else 0.0
+	return cell_up[i] / 10.0 if k == WALK or k == CLIMB or k == STAIR else 0.0
 
 
 ## Slows a man: clambering over wagons.
@@ -563,13 +832,13 @@ func depth(p: Vector2) -> int:
 
 ## A man moves from a to b: where he ends up (sliding along what blocks him).
 func move(a: Vector2, b: Vector2) -> Vector2:
-	if not blocked(b):
+	if can_step(a, b):
 		return b
 	var bx := Vector2(b.x, a.y)
-	if not blocked(bx):
+	if can_step(a, bx):
 		return bx
 	var by := Vector2(a.x, b.y)
-	if not blocked(by):
+	if can_step(a, by):
 		return by
 	return a
 
@@ -594,7 +863,7 @@ func cuts_line(a: Vector2, za: float, b: Vector2, zb: float) -> bool:
 			continue
 		var z := lerpf(za, zb, t)
 		# a man standing on this very spot doesn't hide himself
-		if (k2 == WALK or k2 == CLIMB) and (p.distance_to(a) < 1.5 or p.distance_to(b) < 1.5):
+		if (k2 == WALK or k2 == CLIMB or k2 == STAIR) and (p.distance_to(a) < 1.5 or p.distance_to(b) < 1.5):
 			continue
 		if z < cell_top[i] / 10.0:
 			return true
@@ -615,7 +884,7 @@ func stops_arrow(p: Vector2, z: float) -> bool:
 	if i < 0:
 		return false
 	var k := cell[i]
-	if k == FREE or k == WATER or k == WALK:
+	if k == FREE or k == WATER or k == WALK or k == STAIR:
 		return false
 	return z < cell_top[i] / 10.0
 
@@ -637,7 +906,7 @@ func route(sim: RTSim, m: RTSoldier, want: Vector2) -> Vector2:
 	var dm := depth(m.pos)
 	var dw := depth(want)
 	if dm == dw:
-		return want
+		return _level_route(sim, m, want)
 	if dw < dm and m.side == 1:
 		return m.pos # the defenders keep inside their walls
 	var going_in := dw > dm
@@ -671,6 +940,12 @@ func route(sim: RTSim, m: RTSoldier, want: Vector2) -> Vector2:
 	if not best.is_empty() and not far_round and (bd < 400.0 or m.side == 1 or ladders_left <= 0):
 		var a2: Vector2 = best["out"] if going_in else best["in"]
 		var b2: Vector2 = best["in"] if going_in else best["out"]
+		# already in the passage (past its near end, on the way through): on through it
+		if not best in ladders:
+			var ab := b2 - a2
+			var t := (m.pos - a2).dot(ab) / maxf(ab.length_squared(), 0.001)
+			if t > 0.0 and t < 1.0 and m.pos.distance_to(a2 + ab * t) < 3.0:
+				return b2
 		if m.pos.distance_to(a2) < 2.0:
 			if best in ladders:
 				var climb := float(rules["works"]["ladder"].get("climb_seconds", 4.0))
@@ -738,6 +1013,35 @@ func route(sim: RTSim, m: RTSoldier, want: Vector2) -> Vector2:
 	return want
 
 
+## Between the walk and the ground: by the nearest stair or ladder.
+func _level_route(sim: RTSim, m: RTSoldier, want: Vector2) -> Vector2:
+	var lm := level(m.pos)
+	var lw := level(want)
+	if lm < 0 or lw < 0 or lm == lw or stairs.is_empty():
+		return want
+	var best := {}
+	var bd := INF
+	for st in stairs:
+		var a: Vector2 = st["foot"] if lm == 0 else st["top"]
+		var b: Vector2 = st["top"] if lm == 0 else st["foot"]
+		var d := m.pos.distance_to(a) + b.distance_to(want) + (6.0 if st["kind"] == "ladder" else 0.0)
+		if d < bd:
+			bd = d
+			best = st
+	var start: Vector2 = best["foot"] if lm == 0 else best["top"]
+	var end: Vector2 = best["top"] if lm == 0 else best["foot"]
+	if m.pos.distance_to(start) < 1.5:
+		if best["kind"] == "ladder":
+			var climb := float(rules["works"]["ladder"].get("climb_seconds", 4.0)) * 0.75
+			if float(best["busy"]) <= sim.time:
+				best["busy"] = sim.time + climb
+				m.climbing = climb
+				m.ladder_to = end
+			return m.pos
+		return end
+	return start
+
+
 func _nearest_gate(ri: int, p: Vector2) -> int:
 	var best := -1
 	var bd := INF
@@ -801,8 +1105,8 @@ func step(sim: RTSim, dt: float) -> void:
 		if float(cuts[key]) >= need:
 			cuts.erase(key)
 			_open_gap(sim, ri, at_cut[key][1])
-	# men on ladders
-	for m in sim._alive[0]:
+	# men on ladders, both sides
+	for m in sim._alive[0] + sim._alive[1]:
 		if m.climbing > 0.0:
 			m.climbing -= dt
 			if m.climbing <= 0.0:
@@ -836,6 +1140,7 @@ func _open_gap(sim: RTSim, ri: int, p: Vector2) -> void:
 			if i >= 0 and cell[i] == WALL and int(cell_ring[i]) == ri:
 				cell[i] = FREE
 				cell_top[i] = 0
+	_clear_walk(ri, at, n, 2.5, half + 4.0)
 	gaps.append({"ring": ri, "pos": at, "out": at + n * (half + 2.0), "in": at - n * (half + 3.0)})
 	sim.events.append({"kind": "gap", "pos": at})
 	sim.log.append("A way is cut through the %s." % String(rings[ri]["piece"]).replace("_", " "))
@@ -867,7 +1172,7 @@ func wall_places(ri: int, n: int, toward: Vector2, spacing: float) -> Array[Vect
 		lengths.append(l)
 		total += l
 	var cands: Array[Vector2] = []
-	var count := mini(n, int(total / spacing))
+	var count := mini(n * 2, int(total / spacing)) # twice as many as needed: some fall where the walk is cleared
 	for k in count:
 		# alternately right and left of the start
 		var off := (k + 1) / 2 * spacing * (1.0 if k % 2 == 0 else -1.0)
@@ -893,7 +1198,8 @@ func wall_places(ri: int, n: int, toward: Vector2, spacing: float) -> Array[Vect
 		var q: Vector2 = (on[0] as Vector2) - (on[1] as Vector2) * back
 		cands.append(q)
 	for p3 in cands:
-		if not blocked(p3):
+		# up on the walk where the ring has one (not where it is cleared for a gateway)
+		if out.size() < n and not blocked(p3) and (float(r["walk_h"]) <= 0.0 or level(p3) == 1):
 			out.append(p3)
 	while out.size() < n:
 		out.append(centre)

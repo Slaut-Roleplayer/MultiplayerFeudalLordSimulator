@@ -50,7 +50,8 @@ func field() -> BattleTerrain:
 		var kr := BattleTerrain.kind_at(world, at)
 		var kind: String = field_kind if field_kind != "" else kr[0]
 		var rough: bool = field_rough if field_kind != "" else kr[1]
-		ground = BattleTerrain.make(kind, rough, size, int(at.x) * 7919 + int(at.y) * 104729, kr[2])
+		# no river through a siege: the settlement's own water (moats, lakes, the sea) is its own
+		ground = BattleTerrain.make(kind, rough, size, int(at.x) * 7919 + int(at.y) * 104729, kr[2] if siege.is_empty() else 0)
 		if not siege.is_empty():
 			SiegeField.build(ground, siege, size, float(probe.r["start_apart"]))
 	return ground

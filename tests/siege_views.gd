@@ -31,7 +31,7 @@ func _run() -> void:
 			await _shot(t, Vector3(s.centre.x, 1500.0, s.centre.y), Vector3(s.centre.x, 0.0, s.centre.y + 0.01), span, true),
 			await _shot(t, Vector3(s.centre.x - span * 1.1, span * 0.55, s.centre.y + span * 0.25), Vector3(s.centre.x, 0.0, s.centre.y), 0.0, false),
 			await _shot(t, Vector3(gate.x - 55.0, 22.0 + t.height_at(gate), gate.y + 25.0), Vector3(gate.x + 5.0, t.height_at(gate) + 2.0, gate.y), 0.0, false),
-			await _shot(t, Vector3(s.centre.x + 15.0, t.height_at(s.centre) + 14.0, s.centre.y + 40.0), Vector3(s.centre.x - 30.0, t.height_at(s.centre) + 2.0, s.centre.y - 10.0), 0.0, false)]
+			await _inside(t, s)]
 		for i in 4:
 			var img: Image = shots[i]
 			sheet.blit_rect(img, Rect2i(Vector2i.ZERO, SHOT), [Vector2i(0, 0), Vector2i(SHOT.x, 0), Vector2i(0, SHOT.y), Vector2i(SHOT.x, SHOT.y)][i])
@@ -39,6 +39,18 @@ func _run() -> void:
 		sheet.save_png(path)
 		print("%s: %s (radius %.0f m, %d buildings, %d gates, %d towers)" % [k, path, s.radius, s.buildings.size(), s.gates.size(), s.towers.size()])
 	quit()
+
+
+## From inside, at a stair or a ladder up the wall if there is one, else at the middle.
+func _inside(t: BattleTerrain, s: SiegeField) -> Image:
+	if s.stairs.is_empty():
+		return await _shot(t, Vector3(s.centre.x + 15.0, t.height_at(s.centre) + 14.0, s.centre.y + 40.0), Vector3(s.centre.x - 30.0, t.height_at(s.centre) + 2.0, s.centre.y - 10.0), 0.0, false)
+	var st: Dictionary = s.stairs[0]
+	var foot: Vector2 = st["foot"]
+	var top: Vector2 = st["top"]
+	var back := (foot - top).normalized()
+	var eye := foot + back * 14.0 + back.orthogonal() * 9.0
+	return await _shot(t, Vector3(eye.x, t.height_at(foot) + 9.0, eye.y), Vector3(top.x, t.height_at(foot) + 3.0, top.y), 0.0, false)
 
 
 func _shot(t: BattleTerrain, from: Vector3, at: Vector3, ortho: float, top: bool) -> Image:

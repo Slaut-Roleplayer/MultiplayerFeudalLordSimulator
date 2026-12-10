@@ -34,6 +34,10 @@ func decide(sim: RTSim, side: int) -> void:
 		if s.depth(e.pos) >= 1 or e.up > 0.5:
 			inside = true
 			break
+		for g in s.gates:
+			if g["open"] and e.pos.distance_to(g["pos"]) < 10.0:
+				inside = true # in the gateway
+	
 	var wall_ring := 0
 	# archers on the walls, facing the enemy
 	var arch: Dictionary = sim.group_info(side, "missile")

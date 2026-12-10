@@ -150,6 +150,8 @@ func _maps() -> Array:
 			var jag := edge.get_noise_2d(p.x, p.y) * 0.3
 			if field.river > 0 and field.water[field._idx(p)] > 0:
 				id = river_bed
+			elif field.siege != null and _street_near(p):
+				id = TEXTURES.find("dry") # streets and squares: bare, trodden earth
 			elif field.cover_at(field.trees, p) + jag > 0.5:
 				id = under
 			elif field.cover_at(field.marsh, p) + jag > 0.5:
@@ -183,6 +185,18 @@ func _maps() -> Array:
 			if x >= w or y >= h:
 				hi.set_pixel(x, y, hi.get_pixel(mini(x, w - 1), mini(y, h - 1)))
 	return [hi, ci, co]
+
+
+## A street or square of a besieged settlement under this vertex (or half a cell round it).
+func _street_near(p: Vector2) -> bool:
+	var s := field.siege
+	if s.street.is_empty():
+		return false
+	for o in [Vector2.ZERO, Vector2(1.5, 0), Vector2(-1.5, 0), Vector2(0, 1.5), Vector2(0, -1.5)]:
+		var i := s.idx(p + o)
+		if i >= 0 and s.street[i] != 0:
+			return true
+	return false
 
 
 ## The river's surface: a strip along its course, a little wider than its bed.

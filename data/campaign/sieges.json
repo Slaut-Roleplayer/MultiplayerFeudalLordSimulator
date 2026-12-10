@@ -40,7 +40,7 @@
   "max": 900
  },
  "pieces": {
-  "_doc": "What a ring of defences can be made of. height: metres above the ground (what stops arrows and men below); thick: metres; walk: men can stand on it, up at walk_height (defenders, and attackers who climb up a ladder); climb: men can clamber over it slowly (speed factor), else they need the gate, a ladder (ladders: true) or a gap; cut: seconds of one man's work to open a metre of it (0: it can't be cut); cover: share of arrows stopped for a man on or right behind it.",
+  "_doc": "What a ring of defences can be made of. height: metres above the ground (what stops arrows and men below); thick: metres; walk: men can stand on it, up at walk_height (defenders, and attackers who climb up a ladder); climb: men can clamber over it slowly (speed factor), else they need the gate, a ladder (ladders: true) or a gap; cut: seconds of one man's work to open a metre of it (0: it can't be cut); cover: share of arrows stopped for a man on or right behind it. stairs: how men get between the walk and the ground inside (kind stair: a ramp; ladder: climbed one at a time), beside every gate and every `every` metres along the ring.",
   "palisade": {
    "height": 3.5,
    "thick": 0.5,
@@ -48,7 +48,11 @@
    "walk_height": 2.0,
    "ladders": true,
    "cut": 90,
-   "cover": 0.5
+   "cover": 0.5,
+   "stairs": {
+    "kind": "ladder",
+    "every": 25
+   }
   },
   "stockade": {
    "height": 3.0,
@@ -57,7 +61,11 @@
    "walk_height": 1.8,
    "ladders": true,
    "cut": 110,
-   "cover": 0.5
+   "cover": 0.5,
+   "stairs": {
+    "kind": "ladder",
+    "every": 25
+   }
   },
   "stone_wall": {
    "height": 6.5,
@@ -66,7 +74,11 @@
    "walk_height": 5.5,
    "ladders": true,
    "cut": 0,
-   "cover": 0.7
+   "cover": 0.7,
+   "stairs": {
+    "kind": "stair",
+    "every": 45
+   }
   },
   "brick_wall": {
    "height": 5.5,
@@ -75,7 +87,11 @@
    "walk_height": 4.5,
    "ladders": true,
    "cut": 0,
-   "cover": 0.7
+   "cover": 0.7,
+   "stairs": {
+    "kind": "stair",
+    "every": 40
+   }
   },
   "mud_wall": {
    "height": 4.0,
@@ -84,7 +100,11 @@
    "walk_height": 3.2,
    "ladders": true,
    "cut": 400,
-   "cover": 0.6
+   "cover": 0.6,
+   "stairs": {
+    "kind": "stair",
+    "every": 35
+   }
   },
   "compound_wall": {
    "height": 3.5,
@@ -131,7 +151,7 @@
   "hack_per_man": 1.0
  },
  "buildings": {
-  "_doc": "Behind the defences, random buildings by the people's style: density (the kind's) is the share of the ground inside built on, in plots of plot metres (or the style's own) with lanes between; each a house of size metres (walls wall metres high; a hall, one in twenty, half as big again), roof by the style. At most most of them. They stop men, arrows and sight.",
+  "_doc": "Behind the defences, along streets (SiegeField._make_buildings): main streets from each gate to the square in the middle (straight two times in five, else winding), streets round the settlement every ring_street_every metres of radius following its walls, a straight street across it every cross_street_every metres, one more square every more_squares_every metres, with halls on the squares from halls_from metres. Streets street_width [side, main] metres wide; the middle square square_share x radius across (at most square_most). Houses in up to rows rows each side of every street, each on a plot bigger than itself by a margin of spare (a range for the place, then half to one and a half of it for each house), set anywhere within the plot's spare room; size metres, roof by the people's style; walls wall metres high. As many as people / per_house, at most most. They stop men, arrows and sight.",
   "plot": 8,
   "most": 4000,
   "styles": {
@@ -226,7 +246,22 @@
     "roof": "thatch"
    }
   },
-  "wall": 2.2
+  "wall": 2.2,
+  "spare": [
+   0.4,
+   2.0
+  ],
+  "rows": 3,
+  "street_width": [
+   3.0,
+   5.0
+  ],
+  "ring_street_every": 55,
+  "cross_street_every": 110,
+  "more_squares_every": 160,
+  "halls_from": 120,
+  "square_share": 0.09,
+  "square_most": 40
  },
  "kinds": {
   "_doc": "Each kind of defences on the map, its own: shape (ring: round and uneven; square: a walled compound; line: a wall across a pass, with steep ground at both ends), size (metres across, instead of by people), rings from the outside in (each: piece, at (metres outside the settlement's edge; negative: inside it, for an inner fort), gates (how many), ditch (metres wide, deep, dug just outside it)), rise (metres the settlement stands above the ground about it), water (a ring of deep water so many metres wide: only the gate's causeway crosses), sea_behind (open water at its back), towers (raised stands for archers, around the ring), density (of buildings), stores (x the role's stores_days), hold (x defenders' strength when the assault isn't fought on the field), fear (attackers' morale lost at the sight).",

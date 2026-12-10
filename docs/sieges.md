@@ -54,15 +54,32 @@ with axes 1 a second each.
 
 ## On the battle field
 
-The settlement stands on the defender's side of the field, sized by its people (√people × 5
-metres across, 60-900; the biggest towns are bigger in truth, but must fit the field). The
-ground is levelled inside it (raised by its rise and falling away outside), ditches are dug
-before the rings that have them, the water ring is lowered and filled, and nothing grows on
-or inside the defences. Behind the defences: random buildings in the people's style (round
-houses of the Torc and the Ndari, long halls of the Varangar, flat-roofed square houses of the
-Irami and the Varnai, tiled ones of the Thalassoi and the Tianxia...), on plots of a grid
-turned at random, with lanes kept clear from the gates to a square in the middle. Buildings
-stop men, arrows and sight.
+The settlement stands on the defender's side of the field, as big as its houses need: one
+house for every 12 people, each on its plot, at the kind's density (a few big towns are capped
+at 900 m across to fit the field). Where a battle at a settlement would have a river, a siege
+has none: the settlement's own water is its moat, its lake or its sea. The ground is levelled
+inside (raised by its rise and falling away outside), ditches are dug before the rings that
+have them, the water ring is lowered and filled, and nothing grows on or inside the defences.
+
+**Streets and houses** (`sieges.json` `buildings`): a main street from every gate to the square
+in the middle (straight two times in five, else winding); a street along the inside of the
+wall; streets round the settlement following its walls (one every 55 m of radius); straight
+streets across bigger places (one every 110 m); one more square every 160 m, and halls on the
+squares of places 120 m across or more. Houses stand in up to three rows on both sides of every
+street, each on a plot only a little bigger than itself: by a margin of 0.4-2 m chosen for the
+place, then half to one and a half of that for each house; each house is set anywhere within
+its plot's spare room, so no rows run perfectly straight. Huts are small (the Torc's round
+houses 4-6 m across, with walls 2.2 m high), in the people's style. Gateways and stair feet are
+kept clear. Streets and squares are drawn as bare earth.
+
+**Walls**: a stone, brick or mud-brick wall is drawn as its body up to the walk, a parapet on
+its outer edge, and merlons on it in one even rhythm all the way round.
+
+**Up and down**: the walk on top of a ring is a level of its own. Men get up and down only by
+the stairs (stone ramps, by every gate and every 35-45 m) or, on palisades and stockades,
+ladders inside (by every gate and every 25 m; one man at a time). Attackers who come up a
+ladder from outside fight along the walk and come down by the defenders' stairs; defenders
+reach the walk the same way. Gateways and gaps cut through a ring are open at ground level.
 
 The battle keeps the defences on a grid of 1 m cells: walls, buildings, closed gates and water
 stop men; walls and buildings stop arrows below their tops and cut lines of sight. A man on a
@@ -82,8 +99,11 @@ for the rest of the battle, its clashes too.
 
 **The defenders** (`SiegeDefence`): archers along the outer ring's walk (or just behind a ring
 that has none), on the stretch facing the attackers; infantry behind the gate nearest the
-attackers; riders in the middle. Once the enemy is in (inside a ring or up on its walk), the
-infantry and the riders go at him.
+attackers; riders in the middle. Once the enemy is in (inside a ring, up on its walk, or in an
+open gateway), the infantry and the riders go at him.
+
+In an assault, a man who fights hand to hand goes for the nearest enemy at his own height
+within 30 m before one up on a wall (or down below it) he can't reach.
 
 `tests/rt_siege.gd` fights an assault on each kind; `tests/siege_views.gd` pictures them;
 `tests/rt_shot.gd --siege=KIND` shows one in the battle view; `--besiege=ID [--days=N]` on the

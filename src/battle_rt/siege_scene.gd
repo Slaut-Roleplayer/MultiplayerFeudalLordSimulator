@@ -9,6 +9,7 @@ const COLOURS := {
 	"brick_wall": Color(0.7, 0.55, 0.4), "mud_wall": Color(0.66, 0.53, 0.36), "compound_wall": Color(0.72, 0.62, 0.46),
 	"hedge": Color(0.22, 0.32, 0.14), "wagons": Color(0.5, 0.38, 0.24), "gate": Color(0.3, 0.2, 0.12),
 	"tower": Color(0.42, 0.38, 0.32), "water": Color(0.22, 0.34, 0.42, 0.9)}
+const MERLON := 0.9 # metres: a merlon, then a gap as wide
 const WALLS := {"thatch": Color(0.62, 0.52, 0.38), "tile": Color(0.85, 0.82, 0.74), "flat": Color(0.72, 0.6, 0.44),
 	"hide": Color(0.68, 0.6, 0.48), "felt": Color(0.86, 0.82, 0.72)}
 const ROOFS := {"thatch": Color(0.6, 0.5, 0.28), "tile": Color(0.62, 0.3, 0.2), "flat": Color(0.68, 0.56, 0.4),
@@ -56,6 +57,8 @@ func _build(parent: Node3D) -> void:
 		_pyramid(c, Vector2(t["size"], t["size"]) * 1.1, n.angle(), y0 + float(t["up"]) + 1.5, y0 + float(t["up"]) + 3.5, ROOFS["thatch"] if s.rings[0]["piece"] in ["palisade", "stockade"] else ROOFS["tile"])
 	for bd in s.buildings:
 		_building(bd)
+	for st in s.stairs:
+		_stair(st)
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
@@ -80,6 +83,9 @@ func _ring(ri: int) -> void:
 	var thick := float(r["thick"])
 	var segs := pts.size() - (1 if s.line else 0)
 	var step := 4.0 if piece == "wagons" else 2.0
+	var walk_h := float(r["walk_h"])
+	var acc := 0.0 # metres along the ring so far: the merlons keep one rhythm all the way round
+	var step_len := 0.0
 	for i in segs:
 		var a := pts[i]
 		var b := pts[(i + 1) % pts.size()]
@@ -88,6 +94,9 @@ func _ring(ri: int) -> void:
 			var p0 := a.lerp(b, float(k) / n)
 			var p1 := a.lerp(b, float(k + 1) / n)
 			var mid := (p0 + p1) * 0.5
+			if k > 0 or i > 0:
+				acc += step_len
+			step_len = p0.distance_to(p1)
 			var gate := _gate_at(ri, mid)
 			var y0 := minf(_y(p0), _y(p1)) - 1.0
 			if not gate.is_empty():
@@ -102,12 +111,24 @@ func _ring(ri: int) -> void:
 					var j := 0.85 + 0.3 * absf(sin(mid.x * 0.7 + mid.y * 1.3))
 					_seg(p0, p1, thick, y0, y0 + 1.0 + h * j, col.darkened(0.1 * j))
 				_:
-					_seg(p0, p1, thick, y0, y0 + 1.0 + h, col)
-					if piece in ["palisade", "stockade"]:
-						_seg(p0, p1, thick * 0.4, y0 + 1.0 + h, y0 + 1.4 + h, col.darkened(0.15)) # the points
-					elif piece in ["stone_wall", "brick_wall", "mud_wall"] and k % 2 == 0:
-						# crenels: the merlon, outside half of the top
-						_seg(p0, p0.lerp(p1, 0.5), thick * 0.35, y0 + 1.0 + h, y0 + 1.9 + h, col.darkened(0.08))
+					if piece in ["stone_wall", "brick_wall", "mud_wall"] and walk_h > 0.0:
+						# the body up to the walk; a parapet on the outer edge; merlons on it, evenly
+						var out := Vector2.LEFT if s.line else (mid - s.centre).normalized()
+						var o := out * (thick * 0.5 - 0.3)
+						_seg(p0, p1, thick, y0, y0 + 1.0 + walk_h, col)
+						_seg(p0 + o, p1 + o, 0.6, y0 + 1.0 + walk_h, y0 + 1.0 + h, col.darkened(0.04))
+						var l := p0.distance_to(p1)
+						var t0 := 0.0
+						while t0 < l - 0.001:
+							var into := fposmod(acc + t0, MERLON * 2.0)
+							var t1 := minf(l, t0 + maxf(0.02, MERLON * 2.0 - into if into >= MERLON else MERLON - into))
+							if into < MERLON:
+								_seg(p0.lerp(p1, t0 / l) + o, p0.lerp(p1, t1 / l) + o, 0.6, y0 + 1.0 + h, y0 + 1.75 + h, col.darkened(0.08))
+							t0 = t1
+					else:
+						_seg(p0, p1, thick, y0, y0 + 1.0 + h, col)
+						if piece in ["palisade", "stockade"]:
+							_seg(p0, p1, thick * 0.4, y0 + 1.0 + h, y0 + 1.4 + h, col.darkened(0.15)) # the points
 
 
 func _gate_at(ri: int, p: Vector2) -> Dictionary:
@@ -232,6 +253,55 @@ func _cone(c: Vector2, rad: float, y0: float, y1: float, col: Color, sides := 12
 		var a := c + Vector2.from_angle(TAU * i / sides) * rad
 		var b := c + Vector2.from_angle(TAU * (i + 1) / sides) * rad
 		_tri(Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), top, col)
+
+
+## A stair (a ramp of the wall's stone) or a ladder (two rails and rungs) from the walk down.
+func _stair(st: Dictionary) -> void:
+	var r: Dictionary = s.rings[int(st["ring"])]
+	var top: Vector2 = st["top"]
+	var foot: Vector2 = st["foot"]
+	var gy := _y(foot)
+	var walk := float(r["walk_h"])
+	var dir := (foot - top).normalized()
+	var side := dir.orthogonal()
+	if st["kind"] == "stair":
+		var col: Color = COLOURS.get(r["piece"], Color.GRAY).darkened(0.1)
+		var start := top + dir * (float(r["thick"]) * 0.0 + 1.3)
+		var hi := gy + 0.0 + walk
+		var a := start - side
+		var b := start + side
+		var c := foot + side
+		var d := foot - side
+		var A := Vector3(a.x, hi, a.y)
+		var B := Vector3(b.x, hi, b.y)
+		var C := Vector3(c.x, gy, c.y)
+		var D := Vector3(d.x, gy, d.y)
+		var Ab := Vector3(a.x, gy - 0.5, a.y)
+		var Bb := Vector3(b.x, gy - 0.5, b.y)
+		_quad(A, B, C, D, col.lightened(0.05)) # the steps' slope
+		_tri(A, D, Ab, col)
+		_tri(B, Bb, C, col)
+		_quad(A, Ab, Bb, B, col)
+	else:
+		var col2 := Color(0.42, 0.3, 0.17)
+		var lean := top + dir * 0.6
+		for sd in [-0.35, 0.35]:
+			_beam(Vector3(foot.x + side.x * sd, gy, foot.y + side.y * sd), Vector3(lean.x + side.x * sd, gy + walk + 0.8, lean.y + side.y * sd), 0.12, col2)
+		for k in int(walk / 0.4):
+			var t := (k + 1) * 0.4 / (walk + 0.8)
+			var p := foot.lerp(lean, t)
+			_beam(Vector3(p.x - side.x * 0.35, gy + t * (walk + 0.8), p.y - side.y * 0.35), Vector3(p.x + side.x * 0.35, gy + t * (walk + 0.8), p.y + side.y * 0.35), 0.07, col2)
+
+
+## A thin square beam from a to b.
+func _beam(a: Vector3, b: Vector3, w: float, col: Color) -> void:
+	var d := (b - a).normalized()
+	var u := d.cross(Vector3.UP if absf(d.y) < 0.95 else Vector3.RIGHT).normalized() * w * 0.5
+	var v := d.cross(u).normalized() * w * 0.5
+	var c := [u + v, -u + v, -u - v, u - v]
+	for i in 4:
+		var j := (i + 1) % 4
+		_quad(a + c[i], a + c[j], b + c[j], b + c[i], col)
 
 
 ## The water ring: a flat band at the water's level.
