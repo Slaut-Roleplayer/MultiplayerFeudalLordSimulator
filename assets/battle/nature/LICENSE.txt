@@ -1,0 +1,5 @@
+Models and textures from Quaternius's Stylized Nature MegaKit (standard, free version),
+CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
+https://quaternius.com/packs/stylizednaturemegakit.html - by @Quaternius.
+Textures larger than 512 px were reduced to 512 px.
+Leaves_TwistedTree_C.png was recoloured from red to olive green (its shading kept).

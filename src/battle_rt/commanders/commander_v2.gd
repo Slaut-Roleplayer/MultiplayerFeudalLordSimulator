@@ -23,16 +23,16 @@ func decide(sim: RTSim, side: int) -> void:
 	if mine > theirs * 1.2:
 		# let the bows work
 		_form(sim, side, "infantry", "shieldwall")
-		if close < 160.0:
+		if close < sim.u(160.0):
 			_order(sim, side, "infantry", "charge")
 		else:
 			_order(sim, side, "infantry", "hold")
-		if close < 300.0:
+		if close < sim.u(300.0):
 			_order(sim, side, "cavalry", "charge")
 	else:
 		# close the distance
 		_form(sim, side, "infantry", "line")
-		if close < 180.0:
+		if close < sim.u(180.0):
 			_order(sim, side, "infantry", "charge")
 		elif near[0] != null:
 			_order(sim, side, "infantry", "move", (near[0] as RTSoldier).pos)

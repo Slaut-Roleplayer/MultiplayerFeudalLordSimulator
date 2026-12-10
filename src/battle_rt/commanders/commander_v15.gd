@@ -37,9 +37,9 @@ func decide(sim: RTSim, side: int) -> void:
 	var mine: Vector2 = inf["centre"] if int(inf["men"]) > 0 else (ha["centre"] if int(ha["men"]) > 0 else cav["centre"])
 	var near: Array = sim.nearest_enemy_to(side, mine)
 	var free_riders := int(their_cav["men"]) > 0 and int(their_cav["men"]) - int(their_cav["engaged"]) > int(their_cav["men"]) / 2
-	if all_in or float(near[1]) < 130.0:
+	if all_in or float(near[1]) < sim.u(130.0):
 		_committed = true
-	if free_riders and not wavering and Vector2(their_cav["centre"]).distance_to(inf["centre"]) < 160.0:
+	if free_riders and not wavering and Vector2(their_cav["centre"]).distance_to(inf["centre"]) < sim.u(160.0):
 		_form(sim, side, "infantry", "square")
 		_order(sim, side, "infantry", "hold")
 	elif _committed:

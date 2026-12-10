@@ -30,7 +30,7 @@ func decide(sim: RTSim, side: int) -> void:
 	# riders of his coming at the infantry, not held by mine
 	var riders_free := int(their_cav["men"]) - int(their_cav["engaged"])
 	var riders_close: bool = int(their_cav["men"]) > 0 and riders_free > int(their_cav["men"]) / 2 \
-		and Vector2(their_cav["centre"]).distance_to(inf["centre"]) < 160.0 and not wavering
+		and Vector2(their_cav["centre"]).distance_to(inf["centre"]) < sim.u(160.0) and not wavering
 	if riders_close:
 		_form(sim, side, "infantry", "square")
 		_order(sim, side, "infantry", "hold")

@@ -23,6 +23,8 @@ var log: Array[String] = []
 var state := "pick" # pick (the player picks his men), fighting, between, done
 var report := {}
 var hero_down := false # struck down in a clash: he sits out the rest
+var field_kind := "" # force a kind of ground (tests, --field); else the map's
+var field_rough := false
 var commander := 0 # the enemy's version; 0: as his army and his leader make it (RTCommanders.for_army)
 
 
@@ -52,6 +54,9 @@ func clash(picks: Dictionary) -> RTSim:
 			mine[k] = c
 			n += c
 	sim = RTSim.new()
+	if field_kind != "":
+		sim.field_kind = field_kind
+		sim.field_rough = field_rough
 	sim.setup(me, foe, units, world, rng, null if hero_down else player, [mine, {}])
 	if commander > 0:
 		sim.commanders[1] = RTCommanders.make(commander)
@@ -115,7 +120,7 @@ func end(winner: int, routed: int, retreat := false) -> void:
 
 
 ## Clash after clash with the men picked by share, until the battle ends (tests, --rt).
-func run_out(hero_ai := true, seconds := 900.0) -> void:
+func run_out(hero_ai := true, seconds := 1800.0, most_clashes := 20) -> void:
 	while state != "done":
 		var s := clash({})
 		s.hero_ai = hero_ai
@@ -126,5 +131,5 @@ func run_out(hero_ai := true, seconds := 900.0) -> void:
 		if s.state != "done":
 			s.finish(-1, -1)
 		clash_over()
-		if state == "between" and clashes >= 20:
+		if state == "between" and clashes >= most_clashes:
 			end(-1, -1)

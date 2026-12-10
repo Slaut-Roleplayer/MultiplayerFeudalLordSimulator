@@ -1,8 +1,8 @@
 {
- "_doc": "Real-time battles (src/battle_rt/, docs/realtime_battle.md). Distances in field pixels, times in seconds.",
+ "_doc": "Real-time battles (src/battle_rt/, docs/realtime_battle.md). Distances in metres, times in seconds.",
  "field": [
-  1800,
-  1100
+  3000,
+  2000
  ],
  "max_on_field": 300,
  "_doc_max": "A battle (RTBattle) is fought in clashes. In each, each side fields the men picked for it (the player picks his; the enemy by share of his stacks), at most max_on_field in all: shares by numbers raised to field_share_power (0.5: ten times the men field about three times as many), never more than a side has. No one else comes onto the field during a clash.",
@@ -13,33 +13,33 @@
   "winner": 5.0,
   "fights_on_at": 0.6
  },
- "radius": 6.0,
+ "radius": 0.35,
  "speed": {
-  "foot": 42.0,
-  "mounted": 95.0,
-  "hero": 55.0,
-  "_doc": "px/s; terrain scales mounted speed by its 'mounted' factor"
+  "foot": 3.0,
+  "mounted": 8.0,
+  "hero": 3.5,
+  "_doc": "m/s: men on foot at a jog, riders at a canter, the hero"
  },
  "weapons": {
   "melee": {
-   "reach": 15.0,
+   "reach": 0.9,
    "cooldown": 1.0,
    "damage": 1.0
   },
   "polearm": {
-   "reach": 24.0,
+   "reach": 1.8,
    "cooldown": 1.25,
    "damage": 0.95,
    "vs_riders": 1.8
   },
   "ranged": {
-   "reach": 11.0,
+   "reach": 0.6,
    "cooldown": 1.3,
    "damage": 0.45,
-   "range": 330.0,
+   "range": 180.0,
    "reload": 2.2,
    "ammo": 20,
-   "arrow_speed": 480.0,
+   "arrow_speed": 55.0,
    "arrow_damage": 0.9
   }
  },
@@ -55,7 +55,7 @@
  },
  "charge": {
   "bonus": 1.8,
-  "min_speed": 60.0,
+  "min_speed": 5.0,
   "_doc": "a rider moving at least min_speed strikes with this bonus"
  },
  "shield_block": {
@@ -87,28 +87,28 @@
  },
  "formations": {
   "line": {
-   "spacing": 15.0,
+   "spacing": 1.2,
    "width": 30
   },
   "loose": {
-   "spacing": 30.0,
+   "spacing": 3.0,
    "width": 20,
    "_doc": "spread out: fewer arrows find a man"
   },
   "shieldwall": {
-   "spacing": 12.0,
+   "spacing": 0.9,
    "width": 30,
    "def_bonus": 4.0,
    "speed": 0.5,
    "_doc": "tight and slow (speed \u00d70.5); men with shields standing (not running) defend +def_bonus and stop more arrows"
   },
   "square": {
-   "spacing": 14.0,
+   "spacing": 1.1,
    "vs_riders": 5.0,
    "_doc": "men in a square defend +vs_riders against riders"
   },
   "wedge": {
-   "spacing": 15.0,
+   "spacing": 1.4,
    "charge": 1.25,
    "_doc": "riders charging in a wedge strike \u00d7charge"
   }
@@ -161,5 +161,256 @@
    }
   ],
   "default": 13
- }
+ },
+ "fields": {
+  "_doc": "The ground of a real-time battle (BattleTerrain): by the biome of the battle's hex on the world map (biomes: biome id -> kind), with relief times rough_relief where the hex is rough (hills, mountains). Each kind: relief (metres between the lowest and highest ground), scale (metres across a hill or a dune), ridged (dunes), trees (share of the field wooded, in clumps tree_scale metres across), marsh (share, in low ground), colour (of the ground as drawn). The field is cut in cells of cell metres. A man sees across at most see_trees wooded cells.",
+  "cell": 5.0,
+  "metres_per_px": 1.0,
+  "rough_relief": 5.0,
+  "see_trees": 4,
+  "kinds": {
+   "plain": {
+    "relief": 15.0,
+    "scale": 1200.0,
+    "trees": 0.05,
+    "tree_scale": 350.0,
+    "colour": "6f7d4a",
+    "ground": "grass",
+    "trees_drawn": {
+     "CommonTree_1": 1,
+     "CommonTree_2": 1,
+     "CommonTree_3": 1,
+     "CommonTree_4": 1,
+     "CommonTree_5": 1
+    },
+    "undergrowth": {
+     "Bush_Common": 3,
+     "Fern_1": 1
+    },
+    "scatter": 0.5,
+    "boulders": 0.3
+   },
+   "steppe": {
+    "relief": 10.0,
+    "scale": 1500.0,
+    "trees": 0.0,
+    "colour": "8f8a58",
+    "ground": "dry",
+    "trees_drawn": {},
+    "undergrowth": {
+     "Bush_Common": 1
+    },
+    "scatter": 1.5,
+    "boulders": 0.2,
+    "tree_scale": 300.0
+   },
+   "dunes": {
+    "relief": 20.0,
+    "scale": 200.0,
+    "ridged": true,
+    "trees": 0.0,
+    "colour": "c9a96a",
+    "ground": "sand",
+    "trees_drawn": {},
+    "undergrowth": {},
+    "scatter": 0.0,
+    "boulders": 0.3,
+    "outcrops": false,
+    "tree_scale": 300.0
+   },
+   "scrub": {
+    "relief": 20.0,
+    "scale": 900.0,
+    "trees": 0.1,
+    "tree_scale": 200.0,
+    "colour": "7c7a4c",
+    "ground": "dry",
+    "scree": true,
+    "trees_drawn": {
+     "TwistedTree_1": 1,
+     "TwistedTree_2": 1,
+     "TwistedTree_3": 1,
+     "DeadTree_1": 0.5,
+     "DeadTree_2": 0.5,
+     "Bush_Common": 4
+    },
+    "undergrowth": {
+     "Bush_Common": 1
+    },
+    "scatter": 3.0,
+    "boulders": 1.0
+   },
+   "forest": {
+    "relief": 25.0,
+    "scale": 1000.0,
+    "trees": 0.5,
+    "tree_scale": 450.0,
+    "colour": "55683c",
+    "ground": "grass",
+    "trees_drawn": {
+     "CommonTree_1": 2,
+     "CommonTree_2": 2,
+     "CommonTree_3": 2,
+     "CommonTree_4": 2,
+     "CommonTree_5": 2,
+     "Pine_1": 1,
+     "Pine_2": 1,
+     "Pine_3": 1,
+     "DeadTree_3": 0.3
+    },
+    "undergrowth": {
+     "Fern_1": 2,
+     "Bush_Common": 1
+    },
+    "scatter": 0.3,
+    "boulders": 0.3
+   },
+   "marsh": {
+    "relief": 4.0,
+    "scale": 700.0,
+    "trees": 0.12,
+    "tree_scale": 300.0,
+    "marsh": 0.4,
+    "colour": "5f6c4a",
+    "ground": "grass",
+    "trees_drawn": {
+     "DeadTree_1": 1,
+     "DeadTree_2": 1,
+     "DeadTree_4": 1,
+     "TwistedTree_4": 1,
+     "TwistedTree_5": 1,
+     "Bush_Common": 2
+    },
+    "undergrowth": {
+     "Bush_Common": 1,
+     "Fern_1": 1
+    },
+    "scatter": 1.0,
+    "boulders": 0.1
+   },
+   "tundra": {
+    "relief": 15.0,
+    "scale": 1000.0,
+    "trees": 0.03,
+    "tree_scale": 250.0,
+    "colour": "8a8f78",
+    "ground": "dry",
+    "scree": true,
+    "under_trees": "dry",
+    "trees_drawn": {
+     "Pine_4": 1,
+     "Pine_5": 1,
+     "DeadTree_5": 1
+    },
+    "undergrowth": {
+     "Bush_Common": 1
+    },
+    "scatter": 0.5,
+    "boulders": 1.0
+   },
+   "snow": {
+    "relief": 60.0,
+    "scale": 800.0,
+    "trees": 0.06,
+    "tree_scale": 250.0,
+    "colour": "c9ccc8",
+    "ground": "snow",
+    "scree": true,
+    "under_trees": "snow",
+    "trees_drawn": {
+     "Pine_1": 1,
+     "Pine_2": 1,
+     "Pine_3": 1,
+     "Pine_4": 1,
+     "Pine_5": 1
+    },
+    "undergrowth": {},
+    "scatter": 0.0,
+    "boulders": 1.5
+   }
+  },
+  "biomes": {
+   "4": "snow",
+   "5": "tundra",
+   "6": "forest",
+   "7": "steppe",
+   "8": "forest",
+   "9": "forest",
+   "10": "plain",
+   "11": "steppe",
+   "12": "dunes",
+   "13": "steppe",
+   "14": "scrub",
+   "15": "scrub",
+   "16": "forest",
+   "17": "forest",
+   "18": "marsh",
+   "19": "plain",
+   "20": "snow"
+  },
+  "rock_slope": 0.6,
+  "_doc_ground": "As drawn (FieldScene, Terrain3D): each kind's ground texture (ground), under its trees (under_trees, default forest_floor), in its marsh (marsh_ground, default mud); rock shows where the slope (metres per metre) passes rock_slope, scree below it where the kind has scree. Textures: grass, sand, dry, forest_floor, mud, scree, rock, snow (assets/battle/ground).",
+  "tints": {
+   "_doc": "Colour each ground texture is multiplied by (FieldScene).",
+   "grass": "9fb48a",
+   "dry": "d8d0c0",
+   "sand": "e8e0d0",
+   "forest_floor": "c8c0b0",
+   "mud": "6a6250"
+  },
+  "_doc_flora": "What stands on the field as drawn (FieldScene, Terrain3D's instancer; models in assets/battle/nature, CC0 from Quaternius): in each wooded cell a tree with tree_chance (picked from trees by weight), with undergrowth_chance a plant from undergrowth; on open ground scatter plants per hectare from undergrowth; boulders per hectare (times rough_boulders on rough ground) and, where the slope passes rock_slope x outcrop_slope, a rock with outcrop_chance per cell. Sizes: tree_size, plant_size, rock_size (times the model's own). A kind with outcrops false gets none (dunes: steep sand, not rock).",
+  "tree_chance": 0.6,
+  "undergrowth_chance": 0.25,
+  "outcrop_slope": 0.8,
+  "outcrop_chance": 0.35,
+  "rough_boulders": 4.0,
+  "tree_size": [
+   1.6,
+   2.4
+  ],
+  "plant_size": [
+   1.2,
+   1.8
+  ],
+  "rock_size": [
+   1.0,
+   2.5
+  ],
+  "river": {
+   "_doc": "Where the battle's hex on the map has a river (class 2 and up), a river crosses the field from its top edge to its bottom, between the armies, wandering: width metres wide by class, depth metres below the banks; men can't wade it but at its fords (fords of them, each ford_width wide), where they go at ford of their speed.",
+   "width": {
+    "2": 14.0,
+    "3": 30.0,
+    "4": 60.0
+   },
+   "depth": 3.0,
+   "fords": 2,
+   "ford_width": 30.0,
+   "ford": 0.4,
+   "wander": 250.0
+  },
+  "vertex_spacing": 4.0
+ },
+ "ground": {
+  "_doc": "What the ground does. Range: a bow carries range_per_metre metres further for each metre the shooter stands above his mark (less below), never under min_range of its reach. Blows: a man striking from higher ground hits and wounds (1 + blow_per_metre x metres above), within blow_max either way. Slopes: going up a slope (metres per metre) slows a man by up_foot (riders up_riders) times it, going down speeds him by down times it (at most down_max). In woods men on foot go at woods_foot of their speed and riders at woods_riders (too slow to charge); in marsh at marsh. An arrow crossing a wooded cell is stopped with tree_stop. Shooters only shoot at men they see (eye heights eye_foot, eye_riders metres).",
+  "range_per_metre": 1.5,
+  "min_range": 0.5,
+  "blow_per_metre": 0.04,
+  "blow_max": 0.3,
+  "up_foot": 1.5,
+  "up_riders": 2.5,
+  "down": 0.5,
+  "down_max": 1.15,
+  "woods_foot": 0.75,
+  "woods_riders": 0.45,
+  "marsh": 0.55,
+  "tree_stop": 0.15,
+  "eye_foot": 1.8,
+  "eye_riders": 2.6
+ },
+ "dist_unit": 0.545,
+ "_doc_dist_unit": "The commanders (src/battle_rt/commanders/) were written when the field was measured in pixels; their distances are turned into metres by this (RTSim.u): a bow's old reach of 330 to its 180 m.",
+ "start_apart": 1000.0,
+ "_doc_start": "The two armies start this far apart (metres), across the middle of the field.",
+ "time_limit": 1800.0
 }

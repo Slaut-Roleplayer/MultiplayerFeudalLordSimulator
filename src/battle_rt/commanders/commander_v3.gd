@@ -36,8 +36,8 @@ func decide(sim: RTSim, side: int) -> void:
 	var near_arch: Array = sim.nearest_enemy_to(side, arch["centre"])
 	if float(arch["ammo"]) <= 0.05:
 		_order(sim, side, "missile", "charge")
-	elif near_arch[0] != null and not (near_arch[0] as RTSoldier).mounted and float(near_arch[1]) < 120.0 and int(inf["men"]) > 0:
-		var back: Vector2 = inf["centre"] - _forward(sim, side) * 70.0
+	elif near_arch[0] != null and not (near_arch[0] as RTSoldier).mounted and float(near_arch[1]) < sim.u(120.0) and int(inf["men"]) > 0:
+		var back: Vector2 = inf["centre"] - _forward(sim, side) * sim.u(70.0)
 		_order(sim, side, "missile", "move", back)
 	elif mine <= theirs * 1.2 or all_in:
 		_order(sim, side, "missile", "charge") # get in range
@@ -46,20 +46,20 @@ func decide(sim: RTSim, side: int) -> void:
 
 	# infantry
 	var riders_close := false
-	for e in sim._near(inf["centre"], 200.0):
-		if e.side == foe and e.mounted and e.active() and e.pos.distance_to(inf["centre"]) < 200.0:
+	for e in sim._near(inf["centre"], sim.u(200.0)):
+		if e.side == foe and e.mounted and e.active() and e.pos.distance_to(inf["centre"]) < sim.u(200.0):
 			riders_close = true
 			break
 	if riders_close and float(cav["power"]) < float(enemy_cav["power"]) * 0.8 and close > 40.0:
 		_form(sim, side, "infantry", "square")
 		_order(sim, side, "infantry", "hold")
-	elif sim.under_fire[side] > 3.0 and close > 150.0 and mine <= theirs:
+	elif sim.under_fire[side] > 3.0 and close > sim.u(150.0) and mine <= theirs:
 		_form(sim, side, "infantry", "shieldwall")
 		if near_inf[0] != null:
 			_order(sim, side, "infantry", "move", (near_inf[0] as RTSoldier).pos)
-	elif all_in or close < 180.0 or mine <= theirs * 1.2:
+	elif all_in or close < sim.u(180.0) or mine <= theirs * 1.2:
 		_form(sim, side, "infantry", "line")
-		if close < 180.0 or all_in:
+		if close < sim.u(180.0) or all_in:
 			_order(sim, side, "infantry", "charge")
 		elif near_inf[0] != null:
 			_order(sim, side, "infantry", "move", (near_inf[0] as RTSoldier).pos)
@@ -71,7 +71,7 @@ func decide(sim: RTSim, side: int) -> void:
 	_form(sim, side, "cavalry", "wedge")
 	if int(sim.group_info(foe, "missile")["men"]) > 0 and float(sim.group_info(foe, "missile")["ammo"]) > 0.05:
 		_order(sim, side, "cavalry", "engage", Vector2(RTSim.GROUPS.find("missile"), 0))
-	elif close < 60.0 and near_inf[0] != null:
+	elif close < sim.u(60.0) and near_inf[0] != null:
 		# their men locked with my infantry: hit them from behind
 		_order(sim, side, "cavalry", "engage", Vector2(RTSim.GROUPS.find((near_inf[0] as RTSoldier).group) if (near_inf[0] as RTSoldier).group in RTSim.GROUPS else 0, 0))
 	elif all_in or sim.time > 8.0:

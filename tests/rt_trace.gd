@@ -1,7 +1,7 @@
 extends SceneTree
 ## One battle between two commanders, told as it goes: every few seconds each group's men,
 ## order, formation and place, both sides' spirits; at the end who felled whom.
-##   godot --headless --script res://tests/rt_trace.gd -- --seed=1000 --v0=4 --v1=1 [--same] [--every=10] [--kind=horde]
+##   godot --headless --script res://tests/rt_trace.gd -- --seed=1000 --v0=4 --v1=1 [--same] [--every=10] [--kind=horde] [--field=forest+]
 ## The armies are the tournament's (tests/rt_tournament.gd) for the same seed.
 
 const Armies := preload("res://tests/rt_armies.gd")
@@ -15,11 +15,12 @@ func _init() -> void:
 	var units := UnitDB.load_default()
 	var w := WorldData.load_default()
 	var kind: String = args.get("kind", "random")
-	var sim := Armies.make(units, w, int(args.get("seed", "1000")), args.has("same"), [kind, kind])
+	var sd := int(args.get("seed", "1000"))
+	var sim := Armies.make(units, w, sd, args.has("same"), [kind, kind], false, args.get("field", Armies.FIELDS[(sd - 1000) % Armies.FIELDS.size()]))
 	sim.commanders = [RTCommanders.make(int(args.get("v0", "4"))), RTCommanders.make(int(args.get("v1", "1")))]
 	var every := float(args.get("every", "10"))
 	var next := 0.0
-	for i in 30 * 900:
+	for i in 30 * 1800:
 		if sim.time >= next:
 			next += every
 			_snap(sim)

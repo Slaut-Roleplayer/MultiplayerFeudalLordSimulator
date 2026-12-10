@@ -1,0 +1,11 @@
+Ground textures from ambientCG (https://ambientcg.com), CC0 1.0 Universal
+(https://docs.ambientcg.com/license/), packed for Terrain3D: colour + height (alb_ht),
+OpenGL normal + roughness (nrm_rgh), at 512 px.
+grass: https://ambientcg.com/view?id=Ground037
+sand: https://ambientcg.com/view?id=Ground080
+dry: https://ambientcg.com/view?id=Ground106
+forest_floor: https://ambientcg.com/view?id=Ground048
+mud: https://ambientcg.com/view?id=Ground109
+scree: https://ambientcg.com/view?id=Gravel043
+rock: https://ambientcg.com/view?id=Rock030
+snow: https://ambientcg.com/view?id=Snow014

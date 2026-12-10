@@ -72,4 +72,10 @@ static func make(version: int) -> RTCommander:
 			return CommanderV15.new()
 		16:
 			return CommanderV16.new()
+		17:
+			return CommanderV17.new()
+		18:
+			return CommanderV18.new()
+		19:
+			return CommanderV19.new()
 	return CommanderV9.new()

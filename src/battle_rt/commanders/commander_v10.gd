@@ -97,24 +97,24 @@ func _riders(sim: RTSim, side: int, wavering: bool) -> void:
 	# his infantry locked with mine: round on the wing, then into his back
 	var locked: bool = int(their_inf["men"]) > 0 and int(their_inf["engaged"]) >= maxi(3, int(their_inf["men"]) / 4)
 	if locked:
-		var half := minf(30.0, float(their_inf["men"])) * 15.0 * 0.5
-		var round_at := _inside(sim, theirs + wing * (half + 140.0))
-		var behind := _inside(sim, theirs + fwd * 110.0 + wing * (half * 0.5))
+		var half := minf(30.0, float(their_inf["men"])) * float(sim.r["formations"]["line"]["spacing"]) * 0.5
+		var round_at := _inside(sim, theirs + wing * (half + sim.u(140.0)))
+		var behind := _inside(sim, theirs + fwd * sim.u(110.0) + wing * (half * 0.5))
 		if _hammer != "round":
 			_hammer = "round"
-		if fwd.dot(c - theirs) > 40.0 or c.distance_to(behind) < 120.0:
+		if fwd.dot(c - theirs) > sim.u(40.0) or c.distance_to(behind) < sim.u(120.0):
 			_hammer = "strike"
 			_order(sim, side, "cavalry", "engage", Vector2(RTSim.GROUPS.find("infantry"), 0))
-		elif c.distance_to(round_at) < 90.0 or wing.dot(c - theirs) > half + 60.0:
+		elif c.distance_to(round_at) < sim.u(90.0) or wing.dot(c - theirs) > half + sim.u(60.0):
 			_order(sim, side, "cavalry", "move", behind)
 		else:
 			_order(sim, side, "cavalry", "move", round_at)
 		return
 	# otherwise wait on the wing, beside the infantry
 	_hammer = "wait"
-	_order(sim, side, "cavalry", "move", _inside(sim, mine + wing * 240.0 - fwd * 30.0))
+	_order(sim, side, "cavalry", "move", _inside(sim, mine + wing * sim.u(240.0) - fwd * sim.u(30.0)))
 
 
 ## Whether enemy riders at `tc` threaten my riders, infantry or archers.
-func _threatens(_sim: RTSim, _side: int, tc: Vector2, c: Vector2, mine: Vector2, arch: Dictionary) -> bool:
-	return tc.distance_to(c) < 220.0 or tc.distance_to(mine) < 200.0 or (int(arch["men"]) > 0 and tc.distance_to(arch["centre"]) < 200.0)
+func _threatens(sim: RTSim, _side: int, tc: Vector2, c: Vector2, mine: Vector2, arch: Dictionary) -> bool:
+	return tc.distance_to(c) < sim.u(220.0) or tc.distance_to(mine) < sim.u(200.0) or (int(arch["men"]) > 0 and tc.distance_to(arch["centre"]) < sim.u(200.0))

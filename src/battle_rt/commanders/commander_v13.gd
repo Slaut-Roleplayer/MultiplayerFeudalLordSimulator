@@ -21,7 +21,7 @@ func decide(sim: RTSim, side: int) -> void:
 	var their_cav: Dictionary = sim.group_info(foe, "cavalry")
 	var free := int(their_cav["men"]) - int(their_cav["engaged"])
 	if int(their_cav["men"]) > 0 and free > int(their_cav["men"]) / 2 and sim.morale[foe] >= 40.0 \
-			and Vector2(their_cav["centre"]).distance_to(inf["centre"]) < 160.0:
+			and Vector2(their_cav["centre"]).distance_to(inf["centre"]) < sim.u(160.0):
 		_form(sim, side, "infantry", "square")
 		_order(sim, side, "infantry", "hold")
 	if sim.time >= float(sim.r["enemy_charge_after"]):
@@ -29,7 +29,7 @@ func decide(sim: RTSim, side: int) -> void:
 
 
 func _threatens(sim: RTSim, side: int, tc: Vector2, c: Vector2, mine: Vector2, arch: Dictionary) -> bool:
-	if tc.distance_to(c) < 380.0 or tc.distance_to(mine) < 380.0 or (int(arch["men"]) > 0 and tc.distance_to(arch["centre"]) < 380.0):
+	if tc.distance_to(c) < sim.u(380.0) or tc.distance_to(mine) < sim.u(380.0) or (int(arch["men"]) > 0 and tc.distance_to(arch["centre"]) < sim.u(380.0)):
 		return true
 	var ha: Dictionary = sim.group_info(side, "missile_cavalry")
-	return int(ha["men"]) > 0 and tc.distance_to(ha["centre"]) < 380.0
+	return int(ha["men"]) > 0 and tc.distance_to(ha["centre"]) < sim.u(380.0)

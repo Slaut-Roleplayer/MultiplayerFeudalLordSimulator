@@ -33,10 +33,10 @@ func decide(sim: RTSim, side: int) -> void:
 	var their_arch: Dictionary = sim.group_info(foe, "missile")
 	var dry: bool = int(ha["men"]) == 0 or float(ha["ammo"]) <= 0.05
 	var all_in := wavering or dry
-	var home_x := 300.0 if side == 0 else sim.field.x - 300.0
+	var home_x: float = sim._home(side, "missile_cavalry").x
 	var ha_at: Vector2 = ha["centre"] if int(ha["men"]) > 0 else Vector2(home_x, sim.field.y * 0.5)
 	var near_ha: Array = sim.nearest_enemy_to(side, ha_at)
-	if float(near_ha[1]) > 400.0:
+	if float(near_ha[1]) > sim.u(400.0):
 		_waited += 0.5
 	# horse archers
 	_fire(sim, side, "missile_cavalry", true)
@@ -52,9 +52,9 @@ func decide(sim: RTSim, side: int) -> void:
 	var mine: Vector2 = inf["centre"] if int(inf["men"]) > 0 else ha_at
 	var near: Array = sim.nearest_enemy_to(side, mine)
 	var free_riders := int(their_cav["men"]) > 0 and int(their_cav["men"]) - int(their_cav["engaged"]) > int(their_cav["men"]) / 2
-	if all_in or float(near[1]) < 130.0:
+	if all_in or float(near[1]) < sim.u(130.0):
 		_committed = true
-	if free_riders and not wavering and Vector2(their_cav["centre"]).distance_to(inf["centre"]) < 160.0:
+	if free_riders and not wavering and Vector2(their_cav["centre"]).distance_to(inf["centre"]) < sim.u(160.0):
 		_form(sim, side, "infantry", "square")
 		_order(sim, side, "infantry", "hold")
 	elif _committed:
@@ -79,7 +79,7 @@ func decide(sim: RTSim, side: int) -> void:
 			_order(sim, side, "cavalry", "engage", Vector2(RTSim.GROUPS.find("cavalry"), 0))
 		else:
 			var toward: Vector2 = (Vector2(their_cav["centre"]) - ha_at).normalized()
-			_order(sim, side, "cavalry", "move", _inside(sim, ha_at + toward * 90.0))
+			_order(sim, side, "cavalry", "move", _inside(sim, ha_at + toward * sim.u(90.0)))
 		return
 	if int(their_arch["men"]) > 0 and float(their_arch["ammo"]) > 0.05:
 		_order(sim, side, "cavalry", "engage", Vector2(RTSim.GROUPS.find("missile"), 0))

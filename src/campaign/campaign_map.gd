@@ -1018,6 +1018,9 @@ func _run_cli() -> void:
 				_attack(near)
 				if args.has("rt"): # the real-time battle's first clash, run --rt=SECONDS with the hero fighting on his own
 					_fight(true)
+					if args.has("field"): # --field=KIND [--rough]: that kind of ground
+						rt_battle.field_kind = args["field"]
+						rt_battle.field_rough = args.has("rough")
 					if not args.has("pick"): # --pick: leave the screen where the men are picked
 						clash_panel.visible = false
 						_clash({})

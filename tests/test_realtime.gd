@@ -65,17 +65,17 @@ func _init() -> void:
 	check(on0 <= most and not grew, "the cap holds and nobody comes in mid-clash")
 
 	# a whole battle, clash after clash: it ends, and the numbers add up
-	var ba := _band(units, rng, "warband", 200, "Few")
-	var bb := _band(units, rng, "levy", 900, "Many")
+	var ba := _band(units, rng, "warband", 60, "Few")
+	var bb := _band(units, rng, "levy", 200, "Many")
 	ba.pos = Vector2(1000, 1000)
 	bb.pos = ba.pos
 	var a1 := ba.fit_count()
 	var b1 := bb.fit_count()
 	var rb := RTBattle.new()
 	rb.setup(ba, bb, units, w, rng, null)
-	rb.run_out(true, 300.0)
+	rb.run_out(true, 500.0, 3)
 	var rr := rb.report
-	print("200 against 900: %d clashes, winner %d; lost %s, wounded %s" % [rb.clashes, rr["winner"], rr["lost"], rr["wounded"]])
+	print("60 against 200: %d clashes, winner %d; lost %s, wounded %s" % [rb.clashes, rr["winner"], rr["lost"], rr["wounded"]])
 	check(rb.state == "done" and rb.clashes >= 1, "the battle ends")
 	check(ba.troop_count() + int(rr["lost"][0]) - int(rr["wounded"][0]) == a1 and bb.troop_count() + int(rr["lost"][1]) - int(rr["wounded"][1]) == b1, "every man fallen in any clash or the rout is counted")
 
@@ -92,20 +92,76 @@ func _init() -> void:
 	lord.traits = []
 	check(RTCommanders.for_army(units, {foot: 100}, lord) == int(gen["default"]), "no telling traits: the default")
 
+	# the ground
+	var fsz := Vector2(1800, 1100)
+	var g1 := BattleTerrain.make("forest", false, fsz, 99)
+	var g2 := BattleTerrain.make("forest", false, fsz, 99)
+	check(g1.height == g2.height and g1.trees == g2.trees, "the same place gives the same field")
+	for kd in ["plain", "forest", "dunes", "marsh"]:
+		var gk := BattleTerrain.make(kd, false, fsz, 7)
+		var sm := gk.summary()
+		var want := float(BattleTerrain.fields()["kinds"][kd].get("trees", 0.0))
+		print("%s: %.0f%% wooded, %.1f m of relief" % [kd, sm["woods"] * 100.0, sm["relief"]])
+		check(absf(float(sm["woods"]) - want) < 0.03, "%s is wooded as its kind says" % kd)
+	# a hill between two men hides them from each other; height lengthens a bow's reach
+	var hill := BattleTerrain.make("plain", false, fsz, 3)
+	hill.trees.fill(0)
+	hill.height.fill(0.0)
+	for y in hill.rows:
+		for x in hill.cols:
+			var d := Vector2(x, y).distance_to(Vector2(90, 55))
+			hill.height[y * hill.cols + x] = maxf(0.0, 20.0 - d * 0.8)
+	# the hill: 20 m high at (450, 275), 125 m around
+	check(not hill.sees(Vector2(300, 275), Vector2(600, 275), 1.8, 1.8), "a hill hides men behind it")
+	check(hill.sees(Vector2(450, 275), Vector2(600, 275), 1.8, 1.8), "from its top they are seen")
+	var sim5 := RTSim.new()
+	var ta := _band(units, rng, "militia", 40, "A")
+	var tb := _band(units, rng, "militia", 40, "B")
+	ta.pos = Vector2(1000, 1000)
+	tb.pos = ta.pos
+	sim5.field_kind = "steppe"
+	sim5.setup(ta, tb, units, w, rng, null)
+	sim5.ground = hill
+	var up := RTSoldier.new()
+	up.shot = 180.0
+	up.pos = Vector2(450, 275)
+	var down := RTSoldier.new()
+	down.pos = Vector2(600, 275)
+	check(sim5.range_of(up, down) > 180.0 and sim5.range_of(down, up) < 180.0, "higher ground, longer reach")
+	# trees stop most arrows
+	var hit_open := _volley(sim5, units, false)
+	var hit_woods := _volley(sim5, units, true)
+	print("arrows that reach their mark: %d in the open, %d through 75 m of woods" % [hit_open, hit_woods])
+	check(hit_woods < hit_open * 0.4, "trees stop most arrows")
+	# slopes and woods slow men
+	sim5.ground = hill
+	var walker := RTSoldier.new()
+	walker.pos = Vector2(350, 275)
+	var climbing := sim5.ground_speed(walker, Vector2.RIGHT)
+	var going_down := sim5.ground_speed(walker, Vector2.LEFT)
+	check(climbing < 1.0 and going_down >= 1.0, "up a slope slower, down it not")
+	hill.trees.fill(1)
+	walker.mounted = true
+	check(sim5.ground_speed(walker, Vector2.DOWN) < 0.5, "riders crawl through woods")
+
 	# orders and formations
 	var s4 := RTSim.new()
 	var oa := _band(units, rng, "warband", 30, "A")
 	var ob := _band(units, rng, "warband", 30, "B")
 	oa.pos = Vector2(1000, 1000)
 	ob.pos = oa.pos
+	s4.field_kind = "steppe"
+	s4.field_river = 0
 	s4.setup(oa, ob, units, w, rng, null)
-	s4.order(0, ["infantry"], "move", Vector2(600, 300))
+	var goal := s4._home(0, "infantry") + Vector2(40, -30)
+	s4.commanders = [null, null]
+	s4.order(0, ["infantry"], "move", goal)
 	s4.formation(0, ["infantry"], "square")
-	for i in 30 * 16:
+	for i in 30 * 30:
 		s4.step(1.0 / 30.0)
 	var c := s4._centre(0, "infantry", Vector2.ZERO)
-	print("after 16 s the infantry's centre is at %s" % c)
-	check(c.distance_to(Vector2(600, 300)) < 80.0, "a group moves where it is told")
+	print("after 30 s the infantry's centre is %.1f m from where it was sent" % c.distance_to(goal))
+	check(c.distance_to(goal) < 8.0, "a group moves where it is told")
 	var line := s4.shape("line", 10, Vector2.ZERO, Vector2.RIGHT)
 	var wedge := s4.shape("wedge", 10, Vector2.ZERO, Vector2.RIGHT)
 	check(line.size() == 10 and wedge.size() == 10 and line[0] != wedge[0], "formations place every man")
@@ -132,6 +188,43 @@ func _run(a: Group, b: Group, units: UnitDB, w: WorldData, rng: RandomNumberGene
 		if s.state == "done":
 			break
 	return s
+
+
+## Arrows shot across a flat field, through 150 px of woods or not: how many land.
+func _volley(sim: RTSim, units: UnitDB, woods: bool) -> int:
+	var g := BattleTerrain.make("steppe", false, sim.field, 1)
+	g.height.fill(0.0)
+	g.trees.fill(0)
+	if woods:
+		for y in g.rows:
+			for x in range(60, 75):
+				g.trees[y * g.cols + x] = 1
+	sim.ground = g
+	sim.arrows.clear()
+	var target := RTSoldier.new()
+	target.side = 1
+	target.pos = Vector2(420, 550)
+	target.hp = 1.0e9
+	target.facing = Vector2.RIGHT # his back to the shots: no shield
+	sim.soldiers = [target]
+	var hp0 := target.hp
+	var hits := 0
+	for i in 200:
+		var a := RTSoldier.new()
+		a.side = 0
+		a.shot = 180.0
+		a.ammo = 1
+		a.atk = 5.0
+		a.pos = Vector2(250, 550)
+		a.group = "missile"
+		sim._shoot(a, target)
+		var before := target.hp
+		for k in 120:
+			sim._rehash()
+			sim._arrows_step(1.0 / 30.0)
+		if target.hp < before:
+			hits += 1
+	return hits
 
 
 func check(ok: bool, what: String) -> void:

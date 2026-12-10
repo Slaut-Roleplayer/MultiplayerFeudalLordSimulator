@@ -28,9 +28,9 @@ func _init() -> void:
 			var wins := 0.0
 			for sd in seeds:
 				for a_side in 2:
-					var sim := Armies.make(units, w, 2000 + sd, false, [kind_a, kind_b], a_side == 1)
+					var sim := Armies.make(units, w, 2000 + sd, false, [kind_a, kind_b], a_side == 1, Armies.FIELDS[sd % Armies.FIELDS.size()])
 					sim.commanders = [RTCommanders.make(a), RTCommanders.make(b)] if a_side == 0 else [RTCommanders.make(b), RTCommanders.make(a)]
-					for i in 30 * 900:
+					for i in 30 * 1800:
 						sim.step(1.0 / 30.0)
 						if sim.state == "done":
 							break

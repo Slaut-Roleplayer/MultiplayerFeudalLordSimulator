@@ -29,6 +29,27 @@ otherwise he runs and is pursued, and you win. You choose: fight another clash (
 your men again) or withdraw (and be pursued). If you were struck down, you sit out the
 rest of the battle. The report counts every clash's fallen, and the rout.
 
+## The field
+
+Everything is in metres and seconds (realtime.json): the field is 3 x 2 km; a man is 0.7 m
+across, goes 3 m/s on foot, 8 m/s mounted; a bow carries 180 m (1.5 m further for each
+metre the shooter stands above his mark); the armies start 1 km apart, across the middle.
+
+The ground (`BattleTerrain`, realtime.json `fields`) comes from the battle's hex on the map:
+its biome gives the kind (plain, steppe, dunes, scrub, forest, marsh, tundra, snow: relief,
+hill size, woods, marsh), rough ground multiplies the relief by 5 (hills of 50-125 m,
+mountains of 300 m in snow), and a river class 2+ runs a river from the top edge to the
+bottom, between the armies, 14-60 m wide, with two fords: men can't cross deep water, and a
+man whose way crosses the river goes by the nearest ford, slowly. Heights, woods, marsh and
+the river are the rules' own; what is drawn is built from them.
+
+What is drawn (`FieldScene`): Terrain3D (addons/terrain_3d, MIT) with our heights, ground
+textures by kind (assets/battle/ground, CC0 ambientCG), trees, plants and rocks
+(assets/battle/nature, CC0 Quaternius) placed by Terrain3D's instancer, water over the
+river. The battle screen renders it live from straight above, following the view; the men
+are circles drawn over it (never smaller than a few pixels), and a minimap shows the whole
+field. `tests/field_views.gd` renders each kind of field from above and in 3D.
+
 ## Controls
 
 By key position, so W A S D on QWERTY are Z Q S D on AZERTY (the help line shows your own
@@ -41,6 +62,8 @@ keyboard's letters); every key can be changed in controls.json.
   F8 square, F9 wedge.
 - Fire: F10 fire at will / hold fire, F11 skirmish (archers keep their distance).
 - Space pauses, the mouse wheel zooms, Escape twice retreats.
+- = and - (by key position) run time 1, 2, 4 or 8 times as fast; drag with the right mouse
+  button to look elsewhere; C follows the hero again.
 
 ## Fighting
 

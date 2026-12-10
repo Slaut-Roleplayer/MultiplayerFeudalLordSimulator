@@ -24,4 +24,4 @@ func decide(sim: RTSim, side: int) -> void:
 		_order(sim, side, "cavalry", "engage", Vector2(RTSim.GROUPS.find(g), 0))
 	else:
 		var fwd: Vector2 = Vector2.RIGHT if side == 0 else Vector2.LEFT
-		_order(sim, side, "cavalry", "move", inf["centre"] + Vector2(0, 170.0 if inf["centre"].y < sim.field.y * 0.5 else -170.0) - fwd * 40.0)
+		_order(sim, side, "cavalry", "move", inf["centre"] + Vector2(0, sim.u(170.0) if inf["centre"].y < sim.field.y * 0.5 else -sim.u(170.0)) - fwd * sim.u(40.0))

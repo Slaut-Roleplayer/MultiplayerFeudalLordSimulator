@@ -25,7 +25,7 @@ func decide(sim: RTSim, side: int) -> void:
 	var foe := 1 - side
 	var inf: Dictionary = sim.group_info(side, "infantry")
 	var near: Array = sim.nearest_enemy_to(side, inf["centre"] if int(inf["men"]) > 0 else sim._enemy_centre(foe))
-	if float(near[1]) > 300.0:
+	if float(near[1]) > sim.u(300.0):
 		_quiet += 0.5
 	else:
 		_quiet = 0.0
@@ -41,7 +41,7 @@ func decide(sim: RTSim, side: int) -> void:
 	# infantry
 	if wavering or float(near[1]) < 130.0 or (outshot and sim.time > 4.0) or int(inf["men"]) == 0:
 		_committed = true
-	if free_riders and not wavering and Vector2(their_cav["centre"]).distance_to(inf["centre"]) < 160.0:
+	if free_riders and not wavering and Vector2(their_cav["centre"]).distance_to(inf["centre"]) < sim.u(160.0):
 		_form(sim, side, "infantry", "square")
 		_order(sim, side, "infantry", "hold")
 	elif _committed:
@@ -59,14 +59,14 @@ func decide(sim: RTSim, side: int) -> void:
 	if wavering:
 		_order(sim, side, "missile", "charge")
 	elif int(inf["men"]) > 0:
-		_order(sim, side, "missile", "move", _inside(sim, mine - fwd * 60.0))
+		_order(sim, side, "missile", "move", _inside(sim, mine - fwd * sim.u(60.0)))
 	# horse archers: on the far wing, by the infantry
 	_fire(sim, side, "missile_cavalry", true)
 	_skirmish(sim, side, "missile_cavalry", not wavering)
 	if wavering:
 		_order(sim, side, "missile_cavalry", "charge")
 	else:
-		_order(sim, side, "missile_cavalry", "move", _inside(sim, mine - wing * 260.0))
+		_order(sim, side, "missile_cavalry", "move", _inside(sim, mine - wing * sim.u(260.0)))
 	# riders
 	_guard(sim, side, wavering, mine, fwd, wing)
 
@@ -87,7 +87,7 @@ func _guard(sim: RTSim, side: int, wavering: bool, mine: Vector2, fwd: Vector2, 
 		_order(sim, side, "cavalry", "engage", Vector2(RTSim.GROUPS.find("cavalry"), 0))
 		return
 	if int(their_inf["men"]) > 0 and int(their_inf["engaged"]) >= maxi(3, int(their_inf["men"]) / 4) \
-			and Vector2(their_inf["centre"]).distance_to(c) < 300.0:
+			and Vector2(their_inf["centre"]).distance_to(c) < sim.u(300.0):
 		_order(sim, side, "cavalry", "engage", Vector2(RTSim.GROUPS.find("infantry"), 0))
 		return
-	_order(sim, side, "cavalry", "move", _inside(sim, mine + wing * 240.0 - fwd * 40.0))
+	_order(sim, side, "cavalry", "move", _inside(sim, mine + wing * sim.u(240.0) - fwd * sim.u(40.0)))
