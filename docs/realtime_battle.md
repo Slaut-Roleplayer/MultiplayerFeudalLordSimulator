@@ -55,10 +55,12 @@ field. `tests/field_views.gd` renders each kind of field from above and in 3D.
 ## What you see
 
 You see only the enemies your men see (`sight`): each enemy man is looked at, twice a
-second, from the few of your men nearest him and from your hero, up to 700 m, and hidden by
+second, from the few of your men nearest him and from your hero, up to 1.5 km, and hidden by
 the ground (a hill between) and by woods (more than 20 m of them). One seen stays marked
 for 3 seconds. Hide riders in a wood, or behind a hill, and the enemy won't know until
-they come out; his commanders, for now, see everything.
+they come out. The enemy's commanders are told only what their own men see the same way,
+and remember where they last saw a group they lost sight of (`commanders_see_all` turns
+this off).
 
 ## Deployment
 

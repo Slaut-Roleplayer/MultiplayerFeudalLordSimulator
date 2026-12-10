@@ -62,7 +62,11 @@ var _flip := false
 var _tree_stop := 0.15
 var _sw_speed := 0.5
 var _unit := 0.545
-var _deployed := false # the commanders have placed their men (first step)
+var _deployed := false
+var viewer := -1 # the side whose commander is thinking: what it is told is what its men see
+var _memory := 3.0
+var _see_all := false
+var _last_seen := {} # "viewer|side|group" -> where a group was last seen # the commanders have placed their men (first step)
 var _ford := 0.4
 
 
@@ -98,6 +102,8 @@ func setup(me: Group, foe: Group, p_units: UnitDB, world: WorldData, p_rng: Rand
 	_g = r["ground"]
 	_unit = float(r["dist_unit"])
 	_ford = float(r["fields"]["river"]["ford"])
+	_memory = float(r["sight"]["memory"])
+	_see_all = bool(r["sight"].get("commanders_see_all", false))
 	_tree_stop = float(_g["tree_stop"])
 	terrain = {"name": ("hilly " if field_rough else "") + field_kind + (" by a river" if field_river > 0 else ""), "kind": field_kind, "rough": field_rough, "river": field_river}
 	cap = field_caps(me.fit_count(), foe.fit_count())
@@ -363,7 +369,7 @@ func _enemy_centre(s: int) -> Vector2:
 	var c := Vector2.ZERO
 	var n := 0
 	for m in soldiers:
-		if m.side != s and m.active():
+		if m.side != s and m.active() and (viewer != s or knows(s, m)):
 			c += m.pos
 			n += 1
 	return c / n if n > 0 else _home(1 - s, "infantry")
@@ -384,7 +390,9 @@ func step(dt: float) -> void:
 				commanders[side].deploy(self, side)
 	for side in 2:
 		if commanders[side] != null:
+			viewer = -1 if _see_all else side
 			commanders[side].think(self, side, dt)
+	viewer = -1
 	_rehash()
 	_slots()
 	# every other step the other way round, so neither side always moves (and strikes) first
@@ -662,7 +670,7 @@ func _nearest_enemy_in(m: RTSoldier, gr: String) -> RTSoldier:
 ## {men, power, ranged (power of its bows), centre (where most of it stands), ammo (share
 ## left), engaged (men within reach of the enemy they fight)} for a side's group.
 func group_info(s: int, gr: String) -> Dictionary:
-	var ck := "%d|%s" % [s, gr]
+	var ck := "%d|%s|%d" % [s, gr, viewer]
 	if _info_at == time and _info.has(ck):
 		return _info[ck]
 	if _info_at != time:
@@ -685,8 +693,11 @@ func _group_info(s: int, gr: String) -> Dictionary:
 	var ammo := 0
 	var ammo_max := 0
 	var engaged := 0
+	var fog := viewer >= 0 and viewer != s
 	for m in soldiers:
 		if m.side == s and m.group == gr and m.active():
+			if fog and not knows(viewer, m):
+				continue
 			men += 1
 			var p := (m.atk + m.def) * m.hp / 60.0 * (1.4 if m.mounted else 1.0)
 			power += p
@@ -705,6 +716,10 @@ func _group_info(s: int, gr: String) -> Dictionary:
 		xs.sort()
 		ys.sort()
 		c = Vector2(xs[men / 2], ys[men / 2])
+		if fog:
+			_last_seen["%d|%d|%s" % [viewer, s, gr]] = c
+	elif fog:
+		c = _last_seen.get("%d|%d|%s" % [viewer, s, gr], _home(s, gr))
 	return {"men": men, "power": power, "ranged": ranged, "centre": c, "engaged": engaged,
 		"ammo": float(ammo) / ammo_max if ammo_max > 0 else 0.0}
 
@@ -716,7 +731,7 @@ func nearest_enemy_to(s: int, p: Vector2) -> Array:
 		var b: RTSoldier = null
 		var d2 := INF
 		for e in _near(p, radius):
-			if e.side != s and e.active():
+			if e.side != s and e.active() and (viewer != s or knows(s, e)):
 				var d: float = e.pos.distance_to(p)
 				if d < d2:
 					d2 = d
@@ -727,7 +742,7 @@ func nearest_enemy_to(s: int, p: Vector2) -> Array:
 	var best: RTSoldier = null
 	var bd := INF
 	for e in soldiers:
-		if e.side != s and e.active():
+		if e.side != s and e.active() and (viewer != s or knows(s, e)):
 			var d := e.pos.distance_to(p)
 			if d < bd:
 				bd = d
@@ -989,8 +1004,8 @@ func _morale_step(dt: float) -> void:
 
 # --- sight ---------------------------------------------------------------------------
 
-## Twice a second: which enemy men the player's men see (RTSoldier.seen_at). Each enemy is
-## looked at from the few of the player's men nearest him, and from the hero.
+## Twice a second: which enemy men each side's men see (RTSoldier.seen_by). Each enemy is
+## looked at from the few of that side's men nearest him (and, for the player, his hero).
 var _look_tick := 0.0
 
 
@@ -1002,42 +1017,48 @@ func _look(dt: float) -> void:
 	var sr: Dictionary = r["sight"]
 	var reach := float(sr["range"])
 	var k := int(sr["observers"])
-	var mine: Array[RTSoldier] = []
-	for m in soldiers:
-		if m.side == 0 and m.active():
-			mine.append(m)
 	var eye_foot := float(_g["eye_foot"])
 	var eye_riders := float(_g["eye_riders"])
-	for e in soldiers:
-		if e.side != 1 or not e.active():
-			continue
-		if e.target != null and e.target.side == 0 and e.pos.distance_to(e.target.pos) < 5.0:
-			e.seen_at = time # fighting one of ours: seen
-			continue
-		# the few nearest of the player's men
-		var best: Array = []
-		for m in mine:
-			var d := m.pos.distance_squared_to(e.pos)
-			if d > reach * reach:
+	for v in 2: # the side looking
+		var mine: Array[RTSoldier] = []
+		for m in soldiers:
+			if m.side == v and m.active():
+				mine.append(m)
+		for e in soldiers:
+			if e.side == v or not e.active():
 				continue
-			if best.size() < k:
-				best.append([d, m])
-				best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-			elif d < float(best[-1][0]):
-				best[-1] = [d, m]
-				best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-		if hero != null and hero.active() and hero.pos.distance_to(e.pos) < reach:
-			best.append([0.0, hero])
-		for b in best:
-			var m: RTSoldier = b[1]
-			if ground.sees(m.pos, e.pos, eye_riders if m.mounted else eye_foot, eye_riders if e.mounted else eye_foot):
-				e.seen_at = time
-				break
+			if e.target != null and e.target.side == v and e.pos.distance_to(e.target.pos) < 5.0:
+				e.seen_by[v] = time # fighting one of ours: seen
+				continue
+			# the few nearest of the side's men
+			var best: Array = []
+			for m in mine:
+				var d := m.pos.distance_squared_to(e.pos)
+				if d > reach * reach:
+					continue
+				if best.size() < k:
+					best.append([d, m])
+					best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+				elif d < float(best[-1][0]):
+					best[-1] = [d, m]
+					best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+			if v == 0 and hero != null and hero.active() and hero.pos.distance_to(e.pos) < reach:
+				best.append([0.0, hero])
+			for b in best:
+				var m: RTSoldier = b[1]
+				if ground.sees(m.pos, e.pos, eye_riders if m.mounted else eye_foot, eye_riders if e.mounted else eye_foot):
+					e.seen_by[v] = time
+					break
+
+
+## Whether side v knows where a man is: one of its own, or seen by its men a moment ago.
+func knows(v: int, e: RTSoldier) -> bool:
+	return e.side == v or time - float(e.seen_by[v]) <= _memory
 
 
 ## Whether the player sees an enemy man now (or saw him a moment ago).
 func seen(e: RTSoldier) -> bool:
-	return e.side == 0 or time - e.seen_at <= float(r["sight"]["memory"])
+	return knows(0, e)
 
 
 # --- news ----------------------------------------------------------------------------

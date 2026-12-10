@@ -435,9 +435,10 @@
   "fallen": 15.0
  },
  "sight": {
-  "_doc": "What the player sees of the enemy (RTSim._look): every half second each enemy man is seen if one of the player's men among the few nearest him (and the hero) sees him (BattleTerrain.sees: the ground and the woods between) within range metres; one seen stays marked for memory seconds. The screen and the minimap show only those.",
-  "range": 700.0,
+  "_doc": "What the player sees of the enemy (RTSim._look): every half second each enemy man is seen if one of the player's men among the few nearest him (and the hero) sees him (BattleTerrain.sees: the ground and the woods between) within range metres; one seen stays marked for memory seconds. The screen and the minimap show only those. The enemy's commanders know only what their own men see the same way (unless commanders_see_all), and remember where a group they lost sight of was last seen.",
+  "range": 1500.0,
   "observers": 4,
-  "memory": 3.0
+  "memory": 3.0,
+  "commanders_see_all": false
  }
 }
