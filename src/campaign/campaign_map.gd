@@ -9,7 +9,7 @@ extends Node2D
 ##   --xp=N (give the player experience)  --sheet (open the character sheet)  --party (the party screen)  --spares (put some spare gear in the player's inventory)
 ##   --meet (meet the nearest caravan)  --fight (and attack it)  --market=SETTLEMENT_ID
 ##   --strong=N (add N warriors before fighting)  --rounds=N (play N steps of the battle)
-##   --event=ID (open an event)
+##   --event=ID (open an event)  --besiege=SETTLEMENT_ID [--days=N] (lay siege, N days on)
 ##   --tavern=ID (open the tavern of a settlement)
 ##   --fight --rt=SECONDS (the real-time battle, after that many seconds)  [--combat (in the combat view)]
 
@@ -52,6 +52,8 @@ var _pending_event := {}
 var _foe: Group # who the player is fighting
 var encounter: EncounterPanel
 var loot_panel: LootPanel
+var siege_panel: SiegePanel
+var _siege_assault := -1 # the settlement whose defences the battle being fought is an assault on
 var battle_screen: BattleScreen
 var market_panel: MarketPanel
 var here := {} # the settlement we are in, if any
@@ -179,6 +181,7 @@ func _process(delta: float) -> void:
 		sim.advance(dh)
 		player_group.pos = party.position
 		quests.advance()
+		_siege_news()
 		_follow(dh)
 		group_layer.queue_redraw()
 		if group_layer.hovered != null:
@@ -263,6 +266,20 @@ func _attack_village() -> void:
 	var g: Group = sim.garrisons.get(here.get("id", -1))
 	if g == null:
 		return
+	var m := sim.market_of(here["id"])
+	if Sieges.walled(m):
+		# behind defences: a siege (camp, works, hunger), and the assault when you choose
+		var s := Sieges.of(sim, m.id)
+		if s.is_empty():
+			player_group.pos = party.position
+			Sieges.start(sim, m, player_group)
+			status_label.text = "You lay siege to %s." % m.settlement["name"]
+			_set_here(here)
+		elif int(s["by"]) != player_group.id:
+			status_label.text = "%s is already besieged by others." % m.settlement["name"]
+			return
+		siege_panel.open(sim, player_group, m.id)
+		return
 	Population.call_levy(sim, sim.market_of(here["id"])) # they go home at midnight
 	if g.fit_count() == 0:
 		loot_panel.open(sim, player_group, g, sim.loot_of(g, true))
@@ -280,7 +297,9 @@ func _set_here(s: Dictionary) -> void:
 	if open:
 		tavern_button.text = QuestLib.tavern_name(sim.market_of(s["id"]).culture).capitalize()
 	if attack_button.visible:
-		attack_button.text = "Attack %s" % s["name"]
+		var walled := Sieges.walled(sim.market_of(s["id"]))
+		var mine := int(Sieges.of(sim, s["id"]).get("by", -1)) == player_group.id
+		attack_button.text = ("Siege of %s" if mine else ("Besiege %s" if walled else "Attack %s")) % s["name"]
 
 
 func _travel_to(point: Vector2) -> void:
@@ -492,6 +511,14 @@ func _build_hud() -> void:
 	loot_panel.changed.connect(_on_player_changed)
 	loot_panel.closed.connect(_show_pending_event)
 	hud.add_child(loot_panel)
+	siege_panel = SiegePanel.new()
+	siege_panel.assault.connect(_assault_siege)
+	siege_panel.lift.connect(func(id: int) -> void:
+		Sieges.end(sim, id)
+		siege_panel.visible = false
+		status_label.text = "You lift the siege of %s." % world.by_id[id]["name"]
+		_set_here(here))
+	hud.add_child(siege_panel)
 	market_panel = MarketPanel.new()
 	market_panel.changed.connect(_on_player_changed)
 	hud.add_child(market_panel)
@@ -783,6 +810,55 @@ func _follow(dh: float) -> void:
 		party.go_to(pursuit.pos)
 
 
+## The player assaults the settlement he besieges.
+func _assault_siege(id: int) -> void:
+	siege_panel.visible = false
+	var g: Group = sim.garrisons.get(id)
+	if g == null or g.fit_count() == 0:
+		Sieges.yield_to(sim, id)
+		loot_panel.open(sim, player_group, g, sim.loot_of(g, true))
+		return
+	_siege_assault = id
+	_attack(g)
+
+
+## What the siege battle needs to know: the settlement, its defences and the works built.
+func _siege_spec(id: int) -> Dictionary:
+	var m := sim.market_of(id)
+	var s := Sieges.of(sim, id)
+	return {"id": id, "kind": String(m.settlement.get("defences", "none")), "people": m.people, "culture": m.culture,
+		"ladders": int(s.get("ladders", 0.0)), "ram": float(s.get("ram", 0.0)) >= 1.0, "seed": id}
+
+
+## What the world's sieges did this hour that concerns the player: a settlement starved into
+## yielding to him; a lord come to relieve the place he besieges.
+func _siege_news() -> void:
+	while not sim.yielded_to_player.is_empty():
+		var id: int = sim.yielded_to_player.pop_front()
+		var g: Group = sim.garrisons.get(id)
+		Sieges.yield_to(sim, id)
+		_set_speed(0)
+		status_label.text = "%s, starving, opens its gates to you." % world.by_id[id]["name"]
+		journal.append("%s: %s" % [_date(), status_label.text])
+		siege_panel.visible = false
+		if g != null:
+			loot_panel.open(sim, player_group, g, sim.loot_of(g, true))
+		_set_here(here)
+	if sim.player_attacked_by != 0:
+		var lord := sim.group_by_id(sim.player_attacked_by)
+		sim.player_attacked_by = 0
+		if lord != null and sim.groups.has(lord):
+			_set_speed(0)
+			var sg := Sieges.by(sim, player_group)
+			var what := "to break your siege of %s" % world.by_id[sg[0]]["name"] if not sg.is_empty() else "for you"
+			encounter.relief(player_group, lord, sim.units, what, func() -> void:
+				if not sg.is_empty():
+					Sieges.end(sim, sg[0])
+				encounter.visible = false
+				status_label.text = "You give way to %s." % lord.name
+				_set_here(here))
+
+
 ## The player attacks: he chooses to fight it himself (RTView) or to command from the rear
 ## (the round-by-round battle screen, TacticalBattle).
 func _attack(other: Group) -> void:
@@ -798,10 +874,15 @@ func _fight(real_time: bool) -> void:
 	if real_time:
 		rt_battle = RTBattle.new()
 		rt_battle.setup(player_group, _foe, sim.units, world, sim.rng, player)
+		if _siege_assault >= 0:
+			rt_battle.siege = _siege_spec(_siege_assault)
 		clash_panel.ask(rt_battle)
 		return
 	var tb := TacticalBattle.new()
 	tb.setup(player_group, _foe, sim.units, world, sim.rng)
+	if _siege_assault >= 0:
+		# fought from the rear: the defences count as a lasting edge for the defenders
+		tb.mods.append({"side": 1, "what": "all", "mult": Sieges.hold(sim, _siege_assault, player_group), "rounds": 9999})
 	tb.start()
 	battle_screen.open(tb)
 
@@ -831,6 +912,16 @@ func _rt_over() -> void:
 func _battle_over(rep: Dictionary) -> void:
 	sim.finish_battle(player_group, _foe, rep, true)
 	quests.battle(_foe, rep)
+	if _siege_assault >= 0:
+		if rep["winner"] == 0:
+			Sieges.end(sim, _siege_assault) # taken: the spoils screen opens it
+		else:
+			var s := Sieges.of(sim, _siege_assault)
+			if not s.is_empty(): # thrown back: the works are spent
+				s["ladders"] = 0.0
+				s["ram"] = 0.0
+		_siege_assault = -1
+		_set_here(here)
 	encounter.report(rep, player_group, _foe)
 	_update_context()
 	var next := {}
@@ -1052,6 +1143,15 @@ func _run_cli() -> void:
 	if args.has("market"):
 		_set_here(world.by_id[int(args["market"])])
 		_open_market()
+	if args.has("besiege"): # --besiege=SETTLEMENT_ID [--days=N]: lay siege there, N days on
+		var bs: Dictionary = world.by_id[int(args["besiege"])]
+		party.position = bs["pos"]
+		party.go_to(party.position)
+		player_group.pos = party.position
+		_set_here(bs)
+		_attack_village()
+		sim.advance(24.0 * float(args.get("days", "0")))
+		siege_panel.refresh()
 	if args.has("tavern"):
 		_set_here(world.by_id[int(args["tavern"])])
 		tavern_panel.open(quests, int(args["tavern"]))

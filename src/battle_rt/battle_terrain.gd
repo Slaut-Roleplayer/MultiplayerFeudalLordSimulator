@@ -15,6 +15,7 @@ var size := Vector2.ZERO
 var height := PackedFloat32Array() # metres, per cell
 var trees := PackedByteArray() # 1 where a cell is wooded
 var marsh := PackedByteArray() # 1 where a cell is marsh
+var siege: SiegeField # a besieged settlement on this field, if any
 var lone: Array[int] = [] # cells of lone trees on open ground (wooded cells, with a tree drawn)
 var spec := {} # the kind's parameters
 var m_per_px := 0.5

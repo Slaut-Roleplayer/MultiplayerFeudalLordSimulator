@@ -26,6 +26,7 @@ var hero_down := false # struck down in a clash: he sits out the rest
 var field_kind := "" # force a kind of ground (tests, --field); else the map's
 var field_rough := false
 var ground: BattleTerrain # the field, the same for every clash
+var siege := {} # an assault on a besieged settlement (the campaign map's _siege_spec): its defences on the field
 var commander := 0 # the enemy's version; 0: as his army and his leader make it (RTCommanders.for_army)
 
 
@@ -50,6 +51,8 @@ func field() -> BattleTerrain:
 		var kind: String = field_kind if field_kind != "" else kr[0]
 		var rough: bool = field_rough if field_kind != "" else kr[1]
 		ground = BattleTerrain.make(kind, rough, size, int(at.x) * 7919 + int(at.y) * 104729, kr[2])
+		if not siege.is_empty():
+			SiegeField.build(ground, siege, size, float(probe.r["start_apart"]))
 	return ground
 
 
@@ -73,6 +76,12 @@ func clash(picks: Dictionary) -> RTSim:
 	sim.setup(me, foe, units, world, rng, null if hero_down else player, [mine, {}])
 	if commander > 0:
 		sim.commanders[1] = RTCommanders.make(commander)
+	if sim.siege != null:
+		# the defenders hold their walls; the sight of them weighs on the attackers
+		sim.commanders[1] = SiegeDefence.new()
+		sim.commanders[1].deploy(sim, 1)
+		sim.morale[0] -= sim.siege.fear
+		sim.log.append("They hold %s behind %s." % [world.by_id[int(siege["id"])]["name"] if world.by_id.has(int(siege.get("id", -1))) else "their settlement", siege.get("kind", "their defences")])
 	clashes += 1
 	state = "fighting"
 	return sim

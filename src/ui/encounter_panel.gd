@@ -45,6 +45,14 @@ func meet(me: Group, other: Group, units: UnitDB) -> void:
 	visible = true
 
 
+## A lord's army comes for the player (to break his siege): fight, or give way.
+func relief(me: Group, other: Group, units: UnitDB, why: String, give_way: Callable) -> void:
+	_text.text = "[b]%s[/b] comes %s.\n%d men: %s\nTheir strength %d, yours %d." % [other.name, why, other.fit_count(),
+		other.describe_troops(units), other.strength(units), me.strength(units)]
+	_set_buttons([["Fight", func() -> void: attack.emit(other)], ["Give way", give_way]])
+	visible = true
+
+
 func report(rep: Dictionary, me: Group, other: Group) -> void:
 	var lines := PackedStringArray(["[b]Battle[/b]"])
 	var shown: Array = rep["log"]

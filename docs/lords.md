@@ -39,11 +39,17 @@ paid daily like everyone's. An army beaten to the last man is raised again at ho
 
 ## On the map
 
+Lords and outlaws think every hour; each day lords hire, settlements grow and the world's
+sieges go on (WorldSim._hourly).
+
 A lord's army (a banner in his people's colour):
 - **War**: once his army is at 80% of what he can lead, he marches on the nearest settlement
   within 30 hexes that is not his and whose defenders (garrison and levy) are weaker (his strength > theirs ×
-  1.3). He fights them; if they are beaten (or there are none), he does one of the four
-  hostile things to it, by weight: conquer 4, ransack 3, enslave 2, exterminate 1.
+  1.3). Behind defences he lays siege (docs/sieges.md); otherwise he fights them; if they
+  are beaten (or there are none), he does one of the four hostile things to it, by weight:
+  conquer 4, ransack 3, enslave 2, exterminate 1.
+- **Relief**: first of all, a holding of his under siege, within 40 hexes, whose besieger is
+  weaker: he marches to break the siege.
 - **Hunting**: otherwise he goes after weaker bandits within 12 hexes of any of his
   settlements (a chase is given up after 48 hours).
 - Otherwise he goes home, where he sells his captives.

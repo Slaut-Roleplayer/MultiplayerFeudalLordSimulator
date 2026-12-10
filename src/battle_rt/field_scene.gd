@@ -53,6 +53,8 @@ func _ready() -> void:
 	_flora()
 	if field.river > 0:
 		_water()
+	if field.siege != null:
+		SiegeScene.add(self, field, exag)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35.0, -140.0, 0.0)
 	sun.light_energy = 0.85
@@ -241,6 +243,9 @@ func _flora() -> void:
 		for x in field.cols:
 			var p := (Vector2(x, y) + Vector2(rng.randf(), rng.randf())) * cell
 			if p.x >= field.size.x or p.y >= field.size.y:
+				continue
+			# nothing growing in a besieged settlement's streets or on its defences
+			if field.siege != null and (field.siege.depth(p) > 0 or field.siege.blocked(p) or field.siege.up_at(p) > 0.0):
 				continue
 			if field.trees[y * field.cols + x] == 1:
 				if not trees.is_empty() and (lone.has(y * field.cols + x) or rng.randf() < float(f["tree_chance"])):

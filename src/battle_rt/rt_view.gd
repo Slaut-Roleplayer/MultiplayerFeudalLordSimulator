@@ -277,6 +277,8 @@ func _draw() -> void:
 			draw_texture_rect(_tiles[key], rect, false)
 	if _close != null and zoom >= float(sim.r["photo"]["close_from"]):
 		draw_texture_rect(_close, Rect2(to_screen(_close_rect.position), _close_rect.size * zoom), false)
+	if sim.siege != null:
+		_draw_siege()
 	var rad := maxf(float(sim.r["radius"]) * zoom, 2.5) # men stay visible when zoomed out
 	for f in _fallen:
 		# the fallen lie where they fell, darkened, a stain under them
@@ -458,6 +460,43 @@ func _draw_marks() -> void:
 			continue
 		var p := to_screen(mk["pos"])
 		draw_arc(p, 10.0 + age * 14.0, 0, TAU, 24, Color(1, 0.9, 0.5, 1.0 - age), 2.0)
+
+
+## What the assault has done to the defences since the field was photographed: gates broken,
+## gaps cut, ladders raised.
+func _draw_siege() -> void:
+	var sf := sim.siege
+	for g in sf.gates:
+		if not g["open"]:
+			continue
+		var n: Vector2 = g["n"]
+		var along := Vector2(-n.y, n.x) * float(g["width"]) * 0.5
+		var depth := n * (float(sf.rings[int(g["ring"])]["thick"]) * 0.5 + 0.6)
+		var c: Vector2 = g["pos"]
+		var q := PackedVector2Array([to_screen(c - along - depth), to_screen(c + along - depth), to_screen(c + along + depth), to_screen(c - along + depth)])
+		draw_colored_polygon(q, Color(0.16, 0.12, 0.08, 0.9))
+		# the broken leaves
+		draw_line(to_screen(c - along + depth), to_screen(c - along * 0.2 + depth * 2.2), Color(0.35, 0.24, 0.14), maxf(1.5, 0.4 * zoom))
+		draw_line(to_screen(c + along + depth), to_screen(c + along * 0.3 + depth * 2.0), Color(0.35, 0.24, 0.14), maxf(1.5, 0.4 * zoom))
+	for gp in sf.gaps:
+		var hit := false
+		for g in sf.gates:
+			if (g["pos"] as Vector2) == gp["pos"]:
+				hit = true
+		if hit:
+			continue
+		draw_circle(to_screen(gp["pos"]), maxf(3.0, 2.0 * zoom), Color(0.2, 0.15, 0.1, 0.85))
+	for l in sf.ladders:
+		var a: Vector2 = l["out"]
+		var b: Vector2 = l["in"]
+		var side := (b - a).normalized().orthogonal() * 0.3
+		var col := Color(0.55, 0.4, 0.2)
+		var w := maxf(1.0, 0.12 * zoom)
+		draw_line(to_screen(a + side), to_screen(b + side), col, w)
+		draw_line(to_screen(a - side), to_screen(b - side), col, w)
+		for k in 4:
+			var t := (k + 0.5) / 4.0
+			draw_line(to_screen(a.lerp(b, t) + side), to_screen(a.lerp(b, t) - side), col, w)
 
 
 ## Each group's name and strength over it, for both sides (readable zoomed out).

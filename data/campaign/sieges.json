@@ -1,0 +1,600 @@
+{
+ "_doc": "Sieges (src/sim/world/sieges.gd, src/battle_rt/siege_layout.gd, docs/sieges.md). On the campaign map: the besieger camps at the settlement; the defenders eat their stores (stores_days, by role, times the kind's stores); when the stores are gone they go hungry, and after hunger_days more they yield. Meanwhile the besieger builds siege works (works: man-hours each, faster with Siegecraft: + siegecraft_per_level a level, of the besieging party's best); he assaults when he chooses. In the battle, the settlement's defences stand on the defender's side of the field (pieces, below), with its buildings behind them.",
+ "stores_days": {
+  "village": 20,
+  "town": 45,
+  "castle": 60
+ },
+ "hunger_days": 10,
+ "hunger_morale_per_day": -4,
+ "hunger_desert_per_day": 0.03,
+ "siegecraft_per_level": 0.1,
+ "works": {
+  "_doc": "Man-hours to build each, and how many can be used: ladders up to one per ladder_per_men of the besiegers; one ram. A work only appears if the defences have something it serves (ladders: a wall to climb; ram: a gate). A man takes climb_seconds to go up a ladder, one at a time on each.",
+  "ladder": {
+   "man_hours": 6,
+   "ladder_per_men": 8,
+   "max": 24,
+   "climb_seconds": 4.0
+  },
+  "ram": {
+   "man_hours": 240
+  }
+ },
+ "work_share": 0.5,
+ "_doc_work_share": "Share of the besiegers' men at work on the siege works at any hour (the rest keep watch).",
+ "lords": {
+  "_doc": "A lord besieging: he assaults once he has ladders for one in ladder_per_men of his men or a ram (where they serve), if his strength is over the defence's times assault_margin; else he waits for them to starve. Owners come to relieve their besieged holdings within relieve_hexes.",
+  "assault_margin": 1.6,
+  "relieve_hexes": 40
+ },
+ "abstract": {
+  "_doc": "Assaults not fought on the field (lords against each other, the battle screen): the defenders' strength times the kind's hold, divided by with_works when the besieger has the works the defences call for.",
+  "with_works": 1.6
+ },
+ "radius": {
+  "_doc": "How big a settlement is on the field: sqrt(people) x per_sqrt_people metres across its middle, within min-max (the largest towns are bigger in truth, but must fit the field); a kind's size overrides it (compounds, forts, wagon rings).",
+  "per_sqrt_people": 5.0,
+  "min": 60,
+  "max": 900
+ },
+ "pieces": {
+  "_doc": "What a ring of defences can be made of. height: metres above the ground (what stops arrows and men below); thick: metres; walk: men can stand on it, up at walk_height (defenders, and attackers who climb up a ladder); climb: men can clamber over it slowly (speed factor), else they need the gate, a ladder (ladders: true) or a gap; cut: seconds of one man's work to open a metre of it (0: it can't be cut); cover: share of arrows stopped for a man on or right behind it.",
+  "palisade": {
+   "height": 3.5,
+   "thick": 0.5,
+   "walk": true,
+   "walk_height": 2.0,
+   "ladders": true,
+   "cut": 90,
+   "cover": 0.5
+  },
+  "stockade": {
+   "height": 3.0,
+   "thick": 0.6,
+   "walk": true,
+   "walk_height": 1.8,
+   "ladders": true,
+   "cut": 110,
+   "cover": 0.5
+  },
+  "stone_wall": {
+   "height": 6.5,
+   "thick": 2.5,
+   "walk": true,
+   "walk_height": 5.5,
+   "ladders": true,
+   "cut": 0,
+   "cover": 0.7
+  },
+  "brick_wall": {
+   "height": 5.5,
+   "thick": 2.0,
+   "walk": true,
+   "walk_height": 4.5,
+   "ladders": true,
+   "cut": 0,
+   "cover": 0.7
+  },
+  "mud_wall": {
+   "height": 4.0,
+   "thick": 1.5,
+   "walk": true,
+   "walk_height": 3.2,
+   "ladders": true,
+   "cut": 400,
+   "cover": 0.6
+  },
+  "compound_wall": {
+   "height": 3.5,
+   "thick": 1.0,
+   "walk": false,
+   "ladders": true,
+   "cut": 300,
+   "cover": 0.6
+  },
+  "hedge": {
+   "height": 1.8,
+   "thick": 2.5,
+   "walk": false,
+   "ladders": false,
+   "cut": 25,
+   "cover": 0.3
+  },
+  "wagons": {
+   "height": 1.6,
+   "thick": 3.0,
+   "walk": true,
+   "walk_height": 1.2,
+   "ladders": false,
+   "climb": 0.25,
+   "cut": 0,
+   "cover": 0.4
+  }
+ },
+ "gate": {
+  "_doc": "A gate in a ring: width metres; hp: what it takes to break; a ram does ram_per_second while ram_crew of the attackers' men are at it, men hacking with no ram hack_per_man each.",
+  "width": 4.0,
+  "hp": {
+   "palisade": 600,
+   "stockade": 600,
+   "stone_wall": 3000,
+   "brick_wall": 2500,
+   "mud_wall": 1500,
+   "compound_wall": 1200,
+   "hedge": 150,
+   "wagons": 0
+  },
+  "ram_per_second": 30,
+  "ram_crew": 8,
+  "hack_per_man": 1.0
+ },
+ "buildings": {
+  "_doc": "Behind the defences, random buildings by the people's style: density is the share of the ground inside built on, in plots of plot metres with lanes between; each a house (or a hall, now and then) of size metres, roof style by the people. At most most of them. They stop men, arrows and sight.",
+  "plot": 14,
+  "most": 600,
+  "styles": {
+   "torc": {
+    "shape": "round",
+    "size": [
+     6,
+     10
+    ],
+    "roof": "thatch"
+   },
+   "reindeer": {
+    "shape": "round",
+    "size": [
+     5,
+     7
+    ],
+    "roof": "hide"
+   },
+   "thalassoi": {
+    "shape": "square",
+    "size": [
+     7,
+     12
+    ],
+    "roof": "tile"
+   },
+   "irami": {
+    "shape": "square",
+    "size": [
+     6,
+     11
+    ],
+    "roof": "flat"
+   },
+   "varangar": {
+    "shape": "long",
+    "size": [
+     8,
+     22
+    ],
+    "roof": "thatch"
+   },
+   "ulus": {
+    "shape": "round",
+    "size": [
+     5,
+     7
+    ],
+    "roof": "felt"
+   },
+   "vagari": {
+    "shape": "long",
+    "size": [
+     7,
+     14
+    ],
+    "roof": "thatch"
+   },
+   "tianxia": {
+    "shape": "square",
+    "size": [
+     8,
+     14
+    ],
+    "roof": "tile"
+   },
+   "varnai": {
+    "shape": "square",
+    "size": [
+     6,
+     12
+    ],
+    "roof": "flat"
+   },
+   "ndari": {
+    "shape": "round",
+    "size": [
+     5,
+     9
+    ],
+    "roof": "thatch"
+   },
+   "_default": {
+    "shape": "square",
+    "size": [
+     6,
+     10
+    ],
+    "roof": "thatch"
+   }
+  }
+ },
+ "kinds": {
+  "_doc": "Each kind of defences on the map, its own: shape (ring: round and uneven; square: a walled compound; line: a wall across a pass, with steep ground at both ends), size (metres across, instead of by people), rings from the outside in (each: piece, at (metres outside the settlement's edge; negative: inside it, for an inner fort), gates (how many), ditch (metres wide, deep, dug just outside it)), rise (metres the settlement stands above the ground about it), water (a ring of deep water so many metres wide: only the gate's causeway crosses), sea_behind (open water at its back), towers (raised stands for archers, around the ring), density (of buildings), stores (x the role's stores_days), hold (x defenders' strength when the assault isn't fought on the field), fear (attackers' morale lost at the sight).",
+  "none": {
+   "shape": "ring",
+   "rings": [],
+   "density": 0.35,
+   "stores": 0.5,
+   "hold": 1.0
+  },
+  "thorn hedge": {
+   "shape": "ring",
+   "rings": [
+    {
+     "piece": "hedge",
+     "at": 4,
+     "gates": 1
+    }
+   ],
+   "density": 0.3,
+   "stores": 0.6,
+   "hold": 1.1
+  },
+  "thorn hedges": {
+   "shape": "ring",
+   "rings": [
+    {
+     "piece": "hedge",
+     "at": 14,
+     "gates": 1
+    },
+    {
+     "piece": "hedge",
+     "at": 4,
+     "gates": 2
+    }
+   ],
+   "density": 0.3,
+   "stores": 0.6,
+   "hold": 1.15
+  },
+  "thorn hedge and a ditch": {
+   "shape": "ring",
+   "rings": [
+    {
+     "piece": "hedge",
+     "at": 4,
+     "gates": 1,
+     "ditch": [
+      4,
+      1.8
+     ]
+    }
+   ],
+   "density": 0.3,
+   "stores": 0.7,
+   "hold": 1.2
+  },
+  "ditch and hedge": {
+   "shape": "ring",
+   "rings": [
+    {
+     "piece": "hedge",
+     "at": 5,
+     "gates": 2,
+     "ditch": [
+      5,
+      2.0
+     ]
+    }
+   ],
+   "density": 0.3,
+   "stores": 0.7,
+   "hold": 1.2
+  },
+  "wagon ring": {
+   "shape": "ring",
+   "size": 120,
+   "rings": [
+    {
+     "piece": "wagons",
+     "at": 3,
+     "gates": 2
+    }
+   ],
+   "density": 0.15,
+   "stores": 0.5,
+   "hold": 1.2
+  },
+  "ditch and palisade": {
+   "shape": "ring",
+   "rings": [
+    {
+     "piece": "palisade",
+     "at": 4,
+     "gates": 2,
+     "ditch": [
+      5,
+      2.5
+     ]
+    }
+   ],
+   "density": 0.35,
+   "stores": 1.0,
+   "hold": 1.5
+  },
+  "palisade and a guard house": {
+   "shape": "ring",
+   "rings": [
+    {
+     "piece": "palisade",
+     "at": 4,
+     "gates": 1
+    }
+   ],
+   "towers": 1,
+   "density": 0.35,
+   "stores": 1.0,
+   "hold": 1.4
+  },
+  "guard tower and a palisade": {
+   "shape": "ring",
+   "rings": [
+    {
+     "piece": "palisade",
+     "at": 4,
+     "gates": 1
+    }
+   ],
+   "towers": 2,
+   "density": 0.3,
+   "stores": 1.0,
+   "hold": 1.45
+  },
+  "palisaded compound": {
+   "shape": "square",
+   "size": 90,
+   "rings": [
+    {
+     "piece": "palisade",
+     "at": 0,
+     "gates": 1
+    }
+   ],
+   "density": 0.25,
+   "stores": 1.1,
+   "hold": 1.5
+  },
+  "palisade on a defensible rise": {
+   "shape": "ring",
+   "rise": 15,
+   "rings": [
+    {
+     "piece": "palisade",
+     "at": 3,
+     "gates": 1
+    }
+   ],
+   "density": 0.35,
+   "stores": 1.0,
+   "hold": 1.7
+  },
+  "stockade, ditch and skull poles": {
+   "shape": "ring",
+   "rings": [
+    {
+     "piece": "stockade",
+     "at": 4,
+     "gates": 1,
+     "ditch": [
+      6,
+      2.5
+     ]
+    }
+   ],
+   "density": 0.3,
+   "stores": 1.0,
+   "hold": 1.6,
+   "fear": 5
+  },
+  "stilts over the water": {
+   "shape": "ring",
+   "water": 45,
+   "rings": [
+    {
+     "piece": "palisade",
+     "at": 1,
+     "gates": 1
+    }
+   ],
+   "density": 0.4,
+   "stores": 0.8,
+   "hold": 1.8
+  },
+  "mud-brick wall": {
+   "shape": "ring",
+   "rings": [
+    {
+     "piece": "mud_wall",
+     "at": 3,
+     "gates": 1
+    }
+   ],
+   "density": 0.45,
+   "stores": 1.1,
+   "hold": 1.7
+  },
+  "walled compound": {
+   "shape": "square",
+   "size": 70,
+   "rings": [
+    {
+     "piece": "compound_wall",
+     "at": 0,
+     "gates": 1
+    }
+   ],
+   "density": 0.3,
+   "stores": 1.2,
+   "hold": 1.6
+  },
+  "walled compound and a fort over the shafts": {
+   "shape": "square",
+   "size": 110,
+   "rings": [
+    {
+     "piece": "compound_wall",
+     "at": 0,
+     "gates": 1
+    },
+    {
+     "piece": "brick_wall",
+     "at": -35,
+     "gates": 1
+    }
+   ],
+   "density": 0.25,
+   "stores": 1.2,
+   "hold": 1.9
+  },
+  "walls of stone or brick": {
+   "shape": "ring",
+   "rings": [
+    {
+     "piece": "stone_wall",
+     "at": 3,
+     "gates": 2
+    }
+   ],
+   "towers": 4,
+   "density": 0.45,
+   "stores": 1.2,
+   "hold": 2.2
+  },
+  "stone walls and a citadel": {
+   "shape": "ring",
+   "rings": [
+    {
+     "piece": "stone_wall",
+     "at": 3,
+     "gates": 3,
+     "ditch": [
+      8,
+      3.0
+     ]
+    },
+    {
+     "piece": "stone_wall",
+     "at": -0.7,
+     "gates": 1
+    }
+   ],
+   "towers": 8,
+   "density": 0.5,
+   "stores": 1.5,
+   "hold": 2.6
+  },
+  "harbour walls": {
+   "shape": "ring",
+   "sea_behind": true,
+   "rings": [
+    {
+     "piece": "stone_wall",
+     "at": 3,
+     "gates": 2
+    }
+   ],
+   "towers": 4,
+   "density": 0.5,
+   "stores": 1.3,
+   "hold": 2.2
+  },
+  "fortress on high ground": {
+   "shape": "ring",
+   "size": 160,
+   "rise": 35,
+   "rings": [
+    {
+     "piece": "stone_wall",
+     "at": 2,
+     "gates": 1,
+     "ditch": [
+      6,
+      3.0
+     ]
+    }
+   ],
+   "towers": 4,
+   "density": 0.3,
+   "stores": 1.3,
+   "hold": 2.8
+  },
+  "walled caravanserai": {
+   "shape": "square",
+   "size": 80,
+   "rings": [
+    {
+     "piece": "brick_wall",
+     "at": 0,
+     "gates": 1
+    }
+   ],
+   "towers": 4,
+   "density": 0.2,
+   "stores": 1.0,
+   "hold": 2.0
+  },
+  "walled caravanserai and a toll gate": {
+   "shape": "square",
+   "size": 90,
+   "rings": [
+    {
+     "piece": "brick_wall",
+     "at": 0,
+     "gates": 2
+    }
+   ],
+   "towers": 4,
+   "density": 0.2,
+   "stores": 1.0,
+   "hold": 2.0
+  },
+  "walled station with a well": {
+   "shape": "square",
+   "size": 70,
+   "rings": [
+    {
+     "piece": "brick_wall",
+     "at": 0,
+     "gates": 1
+    }
+   ],
+   "towers": 2,
+   "density": 0.2,
+   "stores": 2.0,
+   "hold": 2.0
+  },
+  "stone gate fort across the pass": {
+   "shape": "line",
+   "size": 120,
+   "rise": 0,
+   "rings": [
+    {
+     "piece": "stone_wall",
+     "at": 0,
+     "gates": 1
+    }
+   ],
+   "towers": 2,
+   "density": 0.15,
+   "stores": 1.5,
+   "hold": 2.6
+  }
+ }
+}

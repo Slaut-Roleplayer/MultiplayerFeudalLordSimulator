@@ -229,6 +229,9 @@ func _spawn_ships() -> void:
 var garrisons := {} # settlement id -> Group
 var armies := {} # lord id -> his army (Lords)
 var news: Array[String] = [] # what happened in the world, latest last
+var sieges := {} # settlement id -> siege (Sieges)
+var player_attacked_by := 0 # a lord's army that has come for the player's band (relieving a siege), for the campaign map
+var yielded_to_player: Array[int] = [] # settlements that yielded to the player's siege, for the campaign map
 var player_pos := Vector2.INF # where the player is: battles near him are fought round by round
 var ref_people := {} # people -> starting population: the references (Population)
 var ref_world := 0.0
@@ -278,6 +281,12 @@ func fight(a: Group, b: Group, player_pos: Vector2, with_player := false) -> Dic
 	else:
 		report = Battle.distant(a, b, units, rng)
 	return finish_battle(a, b, report, with_player)
+
+
+## An assault on defenders behind their defences, not fought on the field: their strength
+## times `hold` (Sieges.hold).
+func fight_assault(a: Group, b: Group, hold: float) -> Dictionary:
+	return finish_battle(a, b, Battle.distant(a, b, units, rng, hold), false)
 
 
 ## After any battle: groups left without soldiers leave the map, and the winner gets the
@@ -556,8 +565,26 @@ func _hourly(hour: int) -> void:
 	for g in range(hour, db.count(), 24):
 		index.refresh_good(g)
 	index.rebuild_routes()
+	# lords and outlaws think every hour; sieges go on
+	for g in groups.duplicate():
+		if WarbandAI.is_warband(g) and groups.has(g):
+			WarbandAI.think(self, g, hour)
+	Sieges.hour(self)
 	if hour == 0:
 		_wages()
+		Population.day(self)
+		Lords.day(self)
+		WarbandAI.spawn_bandits(self)
+		for id in Sieges.day(self):
+			var by := group_by_id(int(sieges[id]["by"]))
+			if by == player_group:
+				yielded_to_player.append(id) # the campaign map opens the spoils
+			else:
+				Sieges.yield_to(self, id)
+				if by != null and by.leader() != null:
+					news.append(Hostile.act(self, Hostile.choose(rng), market_of(id), by, by.leader(), false))
+				if by != null:
+					by.plan = {}
 	if hour == 12 and day > 0 and day % ROAD_SEASON_DAYS == 0:
 		build_roads()
 	_slice_ms += (Time.get_ticks_usec() - t0) / 1000.0

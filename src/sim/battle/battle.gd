@@ -29,10 +29,11 @@ static func is_close(world: WorldData, a: Group, b: Group, player_pos: Vector2) 
 
 # --- A: far away -------------------------------------------------------------------------
 
-static func distant(a: Group, b: Group, units: UnitDB, rng: RandomNumberGenerator) -> Dictionary:
+## b_factor: b's strength multiplied (defenders behind walls, Sieges.hold).
+static func distant(a: Group, b: Group, units: UnitDB, rng: RandomNumberGenerator, b_factor := 1.0) -> Dictionary:
 	var r: Dictionary = rules()["distant"]
 	var sa := a.strength(units) * (1.0 + rng.randf_range(-1.0, 1.0) * float(r["luck"]))
-	var sb := b.strength(units) * (1.0 + rng.randf_range(-1.0, 1.0) * float(r["luck"]))
+	var sb := b.strength(units) * b_factor * (1.0 + rng.randf_range(-1.0, 1.0) * float(r["luck"]))
 	var w := 0 if sa >= sb else 1
 	var groups := [a, b]
 	var ratio := minf(sa, sb) / maxf(maxf(sa, sb), 0.001)

@@ -71,6 +71,8 @@ var _memory := 3.0
 var _see_all := false
 var _last_seen := {} # "viewer|side|group" -> where a group was last seen # the commanders have placed their men (first step)
 var _ford := 0.4
+var _reach_up := 1.3 # men further apart in height than this can't strike each other (one on a wall, one below)
+var siege: SiegeField # the besieged settlement, when this is an assault (ground.siege)
 
 
 static func rules() -> Dictionary:
@@ -101,6 +103,7 @@ func setup(me: Group, foe: Group, p_units: UnitDB, world: WorldData, p_rng: Rand
 		ground = BattleTerrain.make(field_kind, field_rough, field, field_seed, field_river)
 	field_kind = ground.kind
 	field_rough = ground.rough
+	siege = ground.siege
 	field_river = ground.river
 	_g = r["ground"]
 	_unit = float(r["dist_unit"])
@@ -423,7 +426,19 @@ func step(dt: float) -> void:
 			_soldier_step(m, dt)
 	_prof("men", t0)
 	t0 = Time.get_ticks_usec()
+	if siege != null:
+		siege.step(self, dt)
 	_separate()
+	if siege != null:
+		# no one pushed into a wall; every man at the height he stands
+		for m in soldiers:
+			if m.gone:
+				continue
+			if siege.blocked(m.pos) and m.free != Vector2.INF:
+				m.pos = m.free
+			else:
+				m.free = m.pos
+			m.up = siege.up_at(m.pos)
 	_prof("separate", t0)
 	t0 = Time.get_ticks_usec()
 	_arrows_step(dt)
@@ -483,6 +498,12 @@ func _slots() -> void:
 				if m.side == s and m.group == gr and m.active():
 					men.append(m)
 			if men.is_empty():
+				continue
+			if o.has("places") and o["order"] == "hold":
+				# places given one by one (defenders along a wall: SiegeDefence)
+				var pl: Array = o["places"]
+				for i in men.size():
+					men[i].slot = pl[i] if i < pl.size() else (pl[-1] if not pl.is_empty() else men[i].pos)
 				continue
 			var anchor: Vector2 = o["anchor"]
 			if o["order"] == "follow" and hero != null and hero.active() and s == 0:
@@ -585,7 +606,7 @@ func _soldier_step(m: RTSoldier, dt: float) -> void:
 		_shoot(m, t)
 	elif t != null and (attacking or dist <= m.reach + 3.0 or (not shooter and m.shot > 0.0 and dist < 20.0)):
 		want = t.pos
-		if dist <= m.reach:
+		if dist <= m.reach and absf(m.up - t.up) <= _reach_up:
 			want = m.pos
 			_strike(m, t)
 	_move_toward(m, _route(m, want), dt, o["formation"] == "shieldwall")
@@ -603,6 +624,8 @@ func _hero_step(m: RTSoldier, dt: float) -> void:
 		sp *= ground_speed(m, hero_move.normalized())
 	m.vel = hero_move.normalized() * sp if hero_move != Vector2.ZERO else Vector2.ZERO
 	var hp := (m.pos + m.vel * dt).clamp(Vector2.ZERO, field)
+	if siege != null:
+		hp = siege.move(m.pos, hp)
 	if not (ground.deep(hp) and not ground.deep(m.pos)):
 		m.pos = hp
 	if hero_aim != m.pos:
@@ -617,7 +640,7 @@ func _hero_step(m: RTSoldier, dt: float) -> void:
 			var reach := float(r["weapons"][m.weapon]["reach"]) + 2.0 * float(r["radius"]) + 0.6
 			var best: RTSoldier = null
 			for e in _near(m.pos, reach):
-				if e.side != m.side and e.alive and not e.gone and m.facing.dot((e.pos - m.pos).normalized()) > 0.5:
+				if e.side != m.side and e.alive and not e.gone and m.facing.dot((e.pos - m.pos).normalized()) > 0.5 and absf(e.up - m.up) <= _reach_up:
 					if best == null or e.pos.distance_squared_to(m.pos) < best.pos.distance_squared_to(m.pos):
 						best = e
 			m.cooldown = float(r["weapons"][m.weapon]["cooldown"])
@@ -666,6 +689,8 @@ func _move_toward(m: RTSoldier, p: Vector2, dt: float, wall := false) -> void:
 		m.vel *= 0.5
 		return
 	var sp := m.speed * (_sw_speed if wall and not m.fleeing else 1.0) * ground_speed(m, d / l)
+	if siege != null:
+		sp *= siege.speed_at(m.pos)
 	m.vel = m.vel.lerp(d / l * minf(sp, l / maxf(dt, 0.001)), minf(1.0, dt * 6.0))
 	var np := m.pos + m.vel * dt
 	if ground.river > 0 and ground.deep(np) and not ground.deep(m.pos):
@@ -674,6 +699,8 @@ func _move_toward(m: RTSoldier, p: Vector2, dt: float, wall := false) -> void:
 		var ny := Vector2(m.pos.x, np.y)
 		np = ny if not ground.deep(ny) else (nx if not ground.deep(nx) else m.pos)
 		m.vel = (np - m.pos) / maxf(dt, 0.001)
+	if siege != null:
+		np = siege.move(m.pos, np)
 	m.pos = np
 	m.pos.y = clampf(m.pos.y, 0.0, field.y)
 	if not m.fleeing:
@@ -837,6 +864,8 @@ func ground_speed(m: RTSoldier, dir: Vector2) -> float:
 
 ## Where a man heading for `want` goes now: across the river, by a ford.
 func _route(m: RTSoldier, want: Vector2) -> Vector2:
+	if siege != null:
+		want = siege.route(self, m, want)
 	if ground.river > 0 and ground.crosses(m.pos, want):
 		if ground.at_ford(m.pos):
 			# in the ford: straight across to the far bank, then on
@@ -848,13 +877,18 @@ func _route(m: RTSoldier, want: Vector2) -> Vector2:
 
 ## How far a man's bow carries against a man: further from higher ground.
 func range_of(m: RTSoldier, t: RTSoldier) -> float:
-	var dh := ground.height_at(m.pos) - ground.height_at(t.pos)
+	var dh := ground.height_at(m.pos) + m.up - ground.height_at(t.pos) - t.up
 	return maxf(m.shot * float(_g["min_range"]), m.shot + float(_g["range_per_metre"]) * dh)
 
 
 ## Whether a man sees another: the ground and the woods between them (BattleTerrain.sees).
 func can_see(m: RTSoldier, t: RTSoldier) -> bool:
-	return ground.sees(m.pos, t.pos, float(_g["eye_riders" if m.mounted else "eye_foot"]), float(_g["eye_riders" if t.mounted else "eye_foot"]))
+	var ea := float(_g["eye_riders" if m.mounted else "eye_foot"]) + m.up
+	var eb := float(_g["eye_riders" if t.mounted else "eye_foot"]) + t.up
+	if not ground.sees(m.pos, t.pos, ea, eb):
+		return false
+	# walls and buildings between them, if this is an assault
+	return siege == null or not siege.cuts_line(m.pos, ea, t.pos, eb)
 
 
 ## A shooter's mark: the nearest enemy (of group `only`, if it has any men) he can see and
@@ -976,14 +1010,14 @@ func _shoot(m: RTSoldier, t: RTSoldier) -> void:
 	events.append({"kind": "shot", "pos": m.pos})
 	var v0 := float(wr["arrow_speed"])
 	var g := float(wr["gravity"])
-	var z0 := ground.height_at(m.pos) + float(wr["release"]["mounted" if m.mounted else "foot"])
+	var z0 := ground.height_at(m.pos) + m.up + float(wr["release"]["mounted" if m.mounted else "foot"])
 	# where he will be when it comes down (flight time from the straight distance, once refined)
 	var mark := t.pos
 	for i in 2:
 		var tof := m.pos.distance_to(mark) / (v0 * 0.95)
 		mark = t.pos + t.vel * tof
 	var d := maxf(1.0, m.pos.distance_to(mark))
-	var dz := ground.height_at(mark) + 1.0 - z0 # at his chest
+	var dz := ground.height_at(mark) + t.up + 1.0 - z0 # at his chest
 	var under := v0 * v0 * v0 * v0 - g * (g * d * d + 2.0 * dz * v0 * v0)
 	var angle := atan((v0 * v0 - sqrt(under)) / (g * d)) if under >= 0.0 else PI / 4.0
 	# the archer's hand: worse for a poor one, better for a good one
@@ -1037,14 +1071,22 @@ func _arrows_step(dt: float) -> void:
 				continue
 			var k := q.distance_to(f0) / maxf(step, 0.001)
 			var z := lerpf(p0.z, p.z, k)
-			var foot := ground.height_at(e.pos)
+			var foot: float = ground.height_at(e.pos) + e.up
 			if z < foot or z > foot + float(bd["height"]):
 				continue
 			if k < first:
 				first = k
 				struck = e
+		# a wall or a building in its way
+		if siege != null and siege.stops_arrow(f1, p.z - ground.height_at(f1)):
+			arrows.erase(a)
+			continue
 		if struck != null:
 			var e := struck
+			# a man up on a wall: the parapet takes some
+			if siege != null and e.up > 0.0 and rng.randf() < siege.cover_at(e.pos) and p0.z < ground.height_at(e.pos) + e.up + 1.6:
+				arrows.erase(a)
+				continue
 			var from := _quarter(e, f0 - Vector2(v.x, v.y))
 			var block := 0.0
 			if e.shield and from != "rear":
@@ -1161,7 +1203,7 @@ func _look(dt: float) -> void:
 				best.append([0.0, hero])
 			for b in best:
 				var m: RTSoldier = b[1]
-				if ground.sees(m.pos, e.pos, eye_riders if m.mounted else eye_foot, eye_riders if e.mounted else eye_foot):
+				if (siege == null and ground.sees(m.pos, e.pos, eye_riders if m.mounted else eye_foot, eye_riders if e.mounted else eye_foot)) or (siege != null and can_see(m, e)):
 					e.seen_by[v] = time
 					break
 

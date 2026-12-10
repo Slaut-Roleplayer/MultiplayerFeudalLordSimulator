@@ -38,7 +38,8 @@ about ten times as often as an ordinary one.
 
 ## Violence
 
-At any settlement, "Attack …" fights its levy and garrison. Once it is beaten, the spoils
+At any settlement without defences, "Attack …" fights its levy and garrison; behind defences
+it is a siege (docs/sieges.md), and the levy stays called up for as long as it lasts. Once it is beaten, the spoils
 screen offers the four hostile actions: ransack, exterminate, enslave, conquer
 (docs/lords.md). Villages, castles and towns alike.
 

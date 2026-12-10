@@ -2,6 +2,7 @@ extends SceneTree
 ## A screenshot of a battle between two commanders on the tournament's armies, at a moment
 ## (needs a screen: xvfb-run):
 ##   godot --rendering-driver opengl3 --script res://tests/rt_shot.gd -- --seed=1000 --v0=20 --v1=14 --field=plain --at=200 --zoom=4 --out=/tmp/x.png [--focus=fight]
+##   ... --siege="ditch and palisade" [--ladders=8] [--ram] [--men=200] [--def=80] [--culture=torc]: an assault
 
 const Armies := preload("res://tests/rt_armies.gd")
 
@@ -17,8 +18,28 @@ func _run() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	var units := UnitDB.load_default()
 	var w := WorldData.load_default()
-	var sim := Armies.make(units, w, int(args.get("seed", "1000")), true, ["random", "random"], false, args.get("field", "plain"))
-	sim.commanders = [RTCommanders.make(int(args.get("v0", "20"))), RTCommanders.make(int(args.get("v1", "14")))]
+	var sim: RTSim
+	if args.has("siege"): # --siege=KIND: an assault on those defences (--ladders=N, --ram)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		var me := Group.new()
+		me.morale = 65.0
+		units.raise_into(me, rng, "torc", "warband", int(args.get("men", "200")))
+		var foe := Group.new()
+		foe.kind = "garrison"
+		foe.morale = 55.0
+		units.raise_into(foe, rng, args.get("culture", "torc"), "garrison", int(args.get("def", "80")))
+		me.pos = Vector2(1000, 1000)
+		foe.pos = me.pos
+		var b := RTBattle.new()
+		b.setup(me, foe, units, w, rng)
+		b.field_kind = args.get("field", "plain")
+		b.siege = {"id": -1, "kind": args["siege"], "people": int(args.get("people", "4000")), "culture": args.get("culture", "torc"), "ladders": int(args.get("ladders", "8")), "ram": args.has("ram"), "seed": 3}
+		sim = b.clash({})
+		sim.commanders[0] = RTCommanders.make(int(args.get("v0", "1")))
+	else:
+		sim = Armies.make(units, w, int(args.get("seed", "1000")), true, ["random", "random"], false, args.get("field", "plain"))
+		sim.commanders = [RTCommanders.make(int(args.get("v0", "20"))), RTCommanders.make(int(args.get("v1", "14")))]
 	var at := float(args.get("at", "200"))
 	while sim.time < at and sim.state != "done":
 		sim.step(1.0 / 30.0)

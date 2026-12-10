@@ -30,6 +30,11 @@ var hit_at := -10.0 # when he was last struck (battle time), for the flash on sc
 var sees := false # a shooter sees his target (RTSim._seen_target)
 var threat: RTSoldier # a skirmisher's nearest enemy, whom he keeps away from
 var slot := Vector2.ZERO # where his formation wants him
+var up := 0.0 # metres he stands above the ground: on a wall's walk, a tower, a wagon (SiegeField)
+var free := Vector2.INF # where he last stood clear of walls and buildings (SiegeField)
+var work := "" # what he works at in a siege this step: "gate:i", "cut:ring:bin" (SiegeField.route)
+var climbing := 0.0 # seconds left on a ladder
+var ladder_to := Vector2.ZERO # where the ladder lands him
 var think_in := 0.0 # seconds until he looks for a new target
 # worked out once when he comes onto the field
 var reach := 27.0 # how close he must be to strike (centre to centre)

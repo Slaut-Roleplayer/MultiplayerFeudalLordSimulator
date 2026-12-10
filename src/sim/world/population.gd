@@ -117,8 +117,8 @@ static func day(sim: WorldSim) -> void:
 		if m.ruined:
 			continue
 		var g: Group = sim.garrisons.get(m.id)
-		if g != null:
-			disband_levy(sim, m) # whoever fought today has gone home
+		if g != null and not sim.sieges.has(m.id):
+			disband_levy(sim, m) # whoever fought today has gone home (unless the place is besieged)
 		m.set_people(m.people * (1.0 + float(rate[m.culture])))
 		if g != null:
 			_refill(sim, m, g)

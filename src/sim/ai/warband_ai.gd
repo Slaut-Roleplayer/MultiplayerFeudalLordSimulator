@@ -35,15 +35,22 @@ static func _hex_px(sim: WorldSim) -> float:
 static func think(sim: WorldSim, g: Group, hour: int) -> void:
 	var plan := g.plan
 	var chasing: String = plan.get("do", "")
-	if chasing in ["hunt", "prey"]:
-		var prey := _group(sim, int(plan["target"]))
+	if chasing in ["hunt", "prey", "relieve"]:
+		var prey := _group(sim, int(plan["target"])) if int(plan["target"]) != (sim.player_group.id if sim.player_group != null else -1) else sim.player_group
 		if prey == null or sim.hours > float(plan.get("until", INF)):
 			g.plan = {} # gone, or got away
 		elif g.pos.distance_to(prey.pos) <= _meet(sim):
-			_clash(sim, g, prey)
+			if prey == sim.player_group:
+				sim.player_attacked_by = g.id # the player chooses how to meet him (campaign map)
+			else:
+				_clash(sim, g, prey)
 			g.plan = {}
 		elif hour % REROUTE_HOURS == 0 or not g.is_moving():
 			g.set_route(sim.world.find_route(g.pos, prey.pos))
+		return
+	if chasing == "siege":
+		if hour == 12:
+			_siege_day(sim, g, int(plan["target"]))
 		return
 	if g.is_moving():
 		return
@@ -57,8 +64,13 @@ static func think(sim: WorldSim, g: Group, hour: int) -> void:
 static func on_arrival(sim: WorldSim, g: Group) -> void:
 	match g.plan.get("do", ""):
 		"war":
-			_assault(sim, g, int(g.plan["target"]))
+			var id := int(g.plan["target"])
 			g.plan = {}
+			if sim.slot_of.has(id) and Sieges.walled(sim.market_of(id)) and not sim.sieges.has(id):
+				Sieges.start(sim, sim.market_of(id), g)
+				g.plan = {"do": "siege", "target": id}
+			else:
+				_assault(sim, g, id)
 		"home":
 			g.plan = {}
 			if not g.prisoners.is_empty() and sim.slot_of.has(g.home):
@@ -94,6 +106,15 @@ static func _lord_plan(sim: WorldSim, g: Group) -> void:
 	var r := Lords.rules()
 	var step := _hex_px(sim)
 	var mine := g.strength(sim.units)
+	# first his own: a holding of his under siege, if he is strong enough to break it
+	var sr: Dictionary = Sieges.rules()["lords"]
+	for hid in lord.holdings:
+		if not sim.sieges.has(hid):
+			continue
+		var b := sim.group_by_id(int(sim.sieges[hid]["by"]))
+		if b != null and b != g and b.pos.distance_to(g.pos) <= float(sr["relieve_hexes"]) * step and mine > b.strength(sim.units) * 1.1:
+			if _go(sim, g, b.pos, {"do": "relieve", "target": b.id, "until": sim.hours + CHASE_HOURS * 2}):
+				return
 	# a civil war comes first: the nearest holding of a rival he is strong enough to take
 	var rival_target: Market = null
 	for rid in lord.rivals.duplicate():
@@ -128,6 +149,30 @@ static func _lord_plan(sim: WorldSim, g: Group) -> void:
 					return
 	if sim.world.by_id.has(g.home) and g.pos.distance_to(sim.world.by_id[g.home]["pos"]) > step:
 		_go(sim, g, sim.world.by_id[g.home]["pos"], {"do": "home"})
+
+
+## A day of his siege: assault once he has the works and the strength, else wait for hunger.
+static func _siege_day(sim: WorldSim, g: Group, id: int) -> void:
+	var s := Sieges.of(sim, id)
+	if s.is_empty() or int(s["by"]) != g.id:
+		g.plan = {} # lifted, or over
+		return
+	var m := sim.market_of(id)
+	var def: Group = sim.garrisons.get(id)
+	var theirs := def.strength(sim.units) if def != null else 0.0
+	var hold := Sieges.hold(sim, id, g)
+	if not Sieges.ready(sim, id, g) or g.strength(sim.units) < theirs * hold * float(Sieges.rules()["lords"]["assault_margin"]):
+		return
+	var won := true
+	if def != null and def.fit_count() > 0:
+		won = int(sim.fight_assault(g, def, hold)["winner"]) == 0
+	Sieges.end(sim, id)
+	g.plan = {}
+	if won and sim.groups.has(g):
+		sim.news.append("%s storms %s." % [g.name, m.settlement["name"]])
+		sim.news.append(Hostile.act(sim, Hostile.choose(sim.rng), m, g, g.leader(), false))
+	else:
+		sim.news.append("The assault on %s is thrown back." % m.settlement["name"])
 
 
 ## At the gates: fight the defenders; if they are beaten (or there are none), do one of the
