@@ -223,15 +223,30 @@ func _draw() -> void:
 		var p := to_screen(f["pos"])
 		draw_circle(p + Vector2(rad * 0.3, rad * 0.2), rad * 1.1, Color(0.3, 0.05, 0.03, 0.35))
 		draw_circle(p, rad * 0.8, (colours[f["side"]] as Color).darkened(0.6))
+	# spent arrows, stuck in the ground
+	if zoom > 2.0:
+		var view := Rect2(cam - size * 0.5 / zoom, size / zoom)
+		for l in sim.landed:
+			var q := Vector2(l.x, l.y)
+			if view.has_point(q):
+				var sp := to_screen(q)
+				draw_line(sp, sp - Vector2.from_angle(l.z) * 0.5 * zoom, Color(0.25, 0.18, 0.1, 0.8), 1.0)
 	_draw_marks()
 	for m in sim.soldiers:
 		if m.gone or not sim.seen(m):
 			continue
 		_draw_man(m, rad)
 	for a in sim.arrows:
-		var p := to_screen(a["pos"])
-		var v: Vector2 = a["vel"]
-		draw_line(p, p - v.normalized() * maxf(0.8 * zoom, 3.0), Color(0.15, 0.1, 0.05), 1.0)
+		# in flight: its shadow on the ground, the arrow raised by its height (as if seen a
+		# little from the south)
+		var p3: Vector3 = a["pos"]
+		var v3: Vector3 = a["vel"]
+		var g := to_screen(Vector2(p3.x, p3.y))
+		var up := (p3.z - sim.ground.height_at(Vector2(p3.x, p3.y))) * zoom * 0.5
+		var dir := Vector2(v3.x, v3.y - v3.z * 0.5).normalized()
+		draw_circle(g, maxf(0.4 * zoom, 1.0), Color(0, 0, 0, 0.25))
+		var p := g - Vector2(0, up)
+		draw_line(p, p - dir * maxf(0.8 * zoom, 3.0), Color(0.15, 0.1, 0.05), 1.0)
 	_draw_banners()
 	_draw_hud()
 	_draw_minimap()

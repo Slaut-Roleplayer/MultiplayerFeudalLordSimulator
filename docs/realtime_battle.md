@@ -62,6 +62,22 @@ they come out. The enemy's commanders are told only what their own men see the s
 and remember where they last saw a group they lost sight of (`commanders_see_all` turns
 this off).
 
+## Arrows
+
+Arrows fly. Each is loosed at 50 m/s from 1.5 m up (2.4 m from a horse), at the low angle
+that would bring it down on its mark's chest where he will be when it arrives, and gravity
+pulls it down. Every archer's aim is a little off (`aim_error`: about 0.7 degrees up or
+down, 0.8 sideways, 2% in the draw; worse for a poor archer, better for a good one), so
+arrows fall short or long. Men are cylinders (`body`: 0.35 m wide and 1.8 m tall on foot,
+0.6 m and 2.6 m mounted): an arrow strikes the first one its path crosses, friend or foe,
+never its own archer. Arrows go up over the archers' own front ranks and come down on
+whoever stands where they fall; one that strikes nobody sticks in the ground (and stays
+there to see). In woods, below the 12 m canopy, each wooded cell may stop it: lobbed over a
+wood, arrows clear it; shot into one, most are stopped. Archers hold their shot at a man
+with one of their own within 3 m of him: they don't shoot into a press, but stray arrows
+can still find their own side. So a dense block catches the arrows aimed at its neighbours,
+and men in loose order let most of them fall between.
+
 ## Deployment
 
 A clash opens paused, the men in their formations. Pick groups and point anywhere in your

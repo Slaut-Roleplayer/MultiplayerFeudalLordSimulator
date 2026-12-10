@@ -39,8 +39,20 @@
    "range": 180.0,
    "reload": 2.2,
    "ammo": 20,
-   "arrow_speed": 55.0,
-   "arrow_damage": 0.9
+   "arrow_speed": 50.0,
+   "arrow_damage": 0.9,
+   "_doc_flight": "Arrows fly (RTSim._arrows_step): loosed at arrow_speed m/s from release metres up, at the angle that would bring them down on the mark (the low one), pulled down by gravity; each archer's aim is off by up to aim_error (degrees up/down and sideways, share of the draw), more for a poor archer, less for a good one: so arrows fall short or long. An arrow strikes the first man whose body (a cylinder: body) its path crosses, on either side, but never its archer; one that strikes nobody sticks in the ground; in woods, below canopy metres, each wooded cell it enters may stop it (fields tree_stop). Archers hold their shot at a man with one of their own within hold_near metres of him (they don't shoot into a press).",
+   "gravity": 9.81,
+   "release": {
+    "foot": 1.5,
+    "mounted": 2.4
+   },
+   "aim_error": {
+    "elevation": 0.7,
+    "azimuth": 0.8,
+    "draw": 0.02
+   },
+   "hold_near": 3.0
   }
  },
  "hit": {
@@ -391,7 +403,8 @@
    "ford": 0.4,
    "wander": 250.0
   },
-  "vertex_spacing": 4.0
+  "vertex_spacing": 4.0,
+  "canopy": 12.0
  },
  "ground": {
   "_doc": "What the ground does. Range: a bow carries range_per_metre metres further for each metre the shooter stands above his mark (less below), never under min_range of its reach. Blows: a man striking from higher ground hits and wounds (1 + blow_per_metre x metres above), within blow_max either way. Slopes: going up a slope (metres per metre) slows a man by up_foot (riders up_riders) times it, going down speeds him by down times it (at most down_max). In woods men on foot go at woods_foot of their speed and riders at woods_riders (too slow to charge); in marsh at marsh. An arrow crossing a wooded cell is stopped with tree_stop. Shooters only shoot at men they see (eye heights eye_foot, eye_riders metres).",
@@ -440,5 +453,16 @@
   "observers": 4,
   "memory": 3.0,
   "commanders_see_all": false
+ },
+ "body": {
+  "_doc": "A man's body, for arrows: a cylinder radius metres wide and height metres tall, standing on the ground (a rider with his horse: mounted).",
+  "foot": {
+   "radius": 0.35,
+   "height": 1.8
+  },
+  "mounted": {
+   "radius": 0.6,
+   "height": 2.6
+  }
  }
 }

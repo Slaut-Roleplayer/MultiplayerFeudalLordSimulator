@@ -147,8 +147,69 @@ func _init() -> void:
 	# trees stop most arrows
 	var hit_open := _volley(sim5, units, false)
 	var hit_woods := _volley(sim5, units, true)
-	print("arrows that reach their mark: %d in the open, %d through 75 m of woods" % [hit_open, hit_woods])
+	print("arrows that reach their mark: %d in the open, %d through 65 m of woods before it" % [hit_open, hit_woods])
 	check(hit_woods < hit_open * 0.4, "trees stop most arrows")
+	# arrows fly: they fall short and long of the mark, over the archers' own front rank
+	var fl := BattleTerrain.make("steppe", false, sim5.field, 1)
+	fl.height.fill(0.0)
+	fl.trees.fill(0)
+	sim5.ground = fl
+	sim5.arrows.clear()
+	sim5.landed.clear()
+	var front := RTSoldier.new()
+	front.side = 0
+	front.pos = Vector2(255, 550) # 5 m in front of the archer, in the way
+	front.hp = 1.0e9
+	sim5.soldiers = [front]
+	var mark := RTSoldier.new()
+	mark.side = 1
+	mark.pos = Vector2(400, 550)
+	for i in 200:
+		var bow := RTSoldier.new()
+		bow.side = 0
+		bow.shot = 180.0
+		bow.ammo = 1
+		bow.atk = 5.0
+		bow.pos = Vector2(250, 550)
+		sim5._shoot(bow, mark)
+	for st in 30 * 8:
+		sim5._rehash()
+		sim5._arrows_step(1.0 / 30.0)
+	var short := 0
+	var long := 0
+	for l in sim5.landed:
+		if l.x < 400.0:
+			short += 1
+		else:
+			long += 1
+	print("200 arrows at a mark 150 m off: %d fall short of it, %d past it; the man 5 m ahead of the archer hit %d times" % [short, long, 0 if front.hit_at < 0.0 else 1])
+	check(short > 30 and long > 30, "arrows fall short and long")
+	check(front.hit_at < 0.0, "arrows go over the archers' own front rank")
+	# but a friend by the mark is hit now and then
+	sim5.arrows.clear()
+	var friend := RTSoldier.new()
+	friend.side = 0
+	friend.pos = Vector2(401, 550.6)
+	friend.hp = 1.0e9
+	sim5.soldiers = [friend]
+	var friend_hits := 0
+	for i in 300:
+		var bow := RTSoldier.new()
+		bow.side = 0
+		bow.shot = 180.0
+		bow.ammo = 1
+		bow.atk = 5.0
+		bow.pos = Vector2(250, 550)
+		sim5._shoot(bow, mark)
+		var before := friend.hp
+		for st in 30 * 5:
+			sim5._rehash()
+			sim5._arrows_step(1.0 / 30.0)
+		if friend.hp < before:
+			friend_hits += 1
+	print("300 arrows at a man with a friend beside him: the friend hit %d times" % friend_hits)
+	check(friend_hits > 0, "arrows strike whoever stands where they fall, friends too")
+
 	# slopes and woods slow men
 	sim5.ground = hill
 	var walker := RTSoldier.new()
@@ -212,8 +273,9 @@ func _volley(sim: RTSim, units: UnitDB, woods: bool) -> int:
 	g.height.fill(0.0)
 	g.trees.fill(0)
 	if woods:
+		# a wood in front of the rank, where the arrows come down
 		for y in g.rows:
-			for x in range(60, 75):
+			for x in range(70, 83):
 				g.trees[y * g.cols + x] = 1
 	sim.ground = g
 	sim.arrows.clear()

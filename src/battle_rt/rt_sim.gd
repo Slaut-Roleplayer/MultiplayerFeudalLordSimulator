@@ -41,6 +41,7 @@ var time := 0.0
 var state := "fighting" # fighting, done
 var report := {}
 var log: Array[String] = []
+var landed: Array[Vector3] = [] # arrows stuck in the ground: x, y and the way they flew (angle)
 var events: Array[Dictionary] = [] # {kind, pos} since the screen last took them: hit, block, shot, charge, run_in
 var kills := {} # "side group>enemy group blade|arrow front|flank|rear" -> men felled; for tests/rt_trace.gd
 
@@ -847,11 +848,20 @@ func _seen_target(m: RTSoldier, only := "") -> RTSoldier:
 				near.pop_back()
 	if near.is_empty() and only != "":
 		return _seen_target(m, "")
+	var hold := float(r["weapons"]["ranged"]["hold_near"])
 	for i in near.size():
 		var e: RTSoldier = near[i][1]
-		if sqrt(float(near[i][0])) <= range_of(m, e) and can_see(m, e):
+		if sqrt(float(near[i][0])) <= range_of(m, e) and can_see(m, e) and not _in_press(e, m.side, hold):
 			return e
 	return null
+
+
+## Whether one of side s's men stands within `within` metres of a man (archers hold their shot).
+func _in_press(e: RTSoldier, s: int, within: float) -> bool:
+	for o in _near(e.pos, within):
+		if o.side == s and o.active() and o.pos.distance_to(e.pos) <= within:
+			return true
+	return false
 
 
 # --- blows and arrows --------------------------------------------------------------
@@ -926,6 +936,8 @@ func _armour(def: float) -> float:
 	return ak / (ak + def)
 
 
+## An archer looses at a man (or, the hero, at a point on the ground: a bare RTSoldier there):
+## the angle that would bring the arrow down on him where he will be, the aim a little off.
 func _shoot(m: RTSoldier, t: RTSoldier) -> void:
 	var wr: Dictionary = r["weapons"]["ranged"]
 	if m.cooldown > 0.0 or m.ammo <= 0:
@@ -933,58 +945,95 @@ func _shoot(m: RTSoldier, t: RTSoldier) -> void:
 	m.cooldown = float(wr["reload"]) * rng.randf_range(0.85, 1.15)
 	m.ammo -= 1
 	events.append({"kind": "shot", "pos": m.pos})
-	var lead := t.vel * (m.pos.distance_to(t.pos) / float(wr["arrow_speed"]))
-	var aim := (t.pos + lead - m.pos).normalized().rotated(rng.randf_range(-0.06, 0.06))
-	var reach := maxf(float(wr["range"]), range_of(m, t)) if t.side != m.side else float(wr["range"])
-	arrows.append({"pos": m.pos, "vel": aim * float(wr["arrow_speed"]), "side": m.side, "from": m.pos, "cell": ground._idx(m.pos),
-		"dmg": m.atk * float(r["damage"]["per_atk"]) * float(wr["arrow_damage"]), "left": reach * 1.2, "by": m.group})
+	var v0 := float(wr["arrow_speed"])
+	var g := float(wr["gravity"])
+	var z0 := ground.height_at(m.pos) + float(wr["release"]["mounted" if m.mounted else "foot"])
+	# where he will be when it comes down (flight time from the straight distance, once refined)
+	var mark := t.pos
+	for i in 2:
+		var tof := m.pos.distance_to(mark) / (v0 * 0.95)
+		mark = t.pos + t.vel * tof
+	var d := maxf(1.0, m.pos.distance_to(mark))
+	var dz := ground.height_at(mark) + 1.0 - z0 # at his chest
+	var under := v0 * v0 * v0 * v0 - g * (g * d * d + 2.0 * dz * v0 * v0)
+	var angle := atan((v0 * v0 - sqrt(under)) / (g * d)) if under >= 0.0 else PI / 4.0
+	# the archer's hand: worse for a poor one, better for a good one
+	var err: Dictionary = wr["aim_error"]
+	var skill := clampf(1.3 - 0.06 * m.atk, 0.6, 1.3)
+	angle += deg_to_rad(rng.randfn(0.0, float(err["elevation"]) * skill))
+	var dir := (mark - m.pos).normalized().rotated(deg_to_rad(rng.randfn(0.0, float(err["azimuth"]) * skill)))
+	var sp := v0 * (1.0 + rng.randfn(0.0, float(err["draw"]) * skill))
+	var vel := Vector3(dir.x * cos(angle) * sp, dir.y * cos(angle) * sp, sin(angle) * sp)
+	arrows.append({"pos": Vector3(m.pos.x, m.pos.y, z0), "vel": vel, "side": m.side, "shooter": m, "cell": ground._idx(m.pos),
+		"dmg": m.atk * float(r["damage"]["per_atk"]) * float(wr["arrow_damage"]), "by": m.group})
 
 
+## Arrows in flight: gravity, then whom each strikes this step (the first body its path
+## crosses: a cylinder on the ground), the trees, the ground.
 func _arrows_step(dt: float) -> void:
-	var rad := float(r["radius"])
+	var g := float(r["weapons"]["ranged"]["gravity"])
+	var body: Dictionary = r["body"]
+	var canopy := float(r["fields"]["canopy"])
 	for side in 2:
 		under_fire[side] *= pow(0.7, dt) # fades over a few seconds
 	for a in arrows.duplicate():
-		var v: Vector2 = a["vel"]
-		var p0: Vector2 = a["pos"]
-		var p: Vector2 = p0 + v * dt
+		var v: Vector3 = a["vel"]
+		var p0: Vector3 = a["pos"]
+		v.z -= g * dt
+		var p := p0 + v * dt
+		a["vel"] = v
 		a["pos"] = p
-		a["left"] = float(a["left"]) - v.length() * dt
-		var hit := false
-		# trees: each wooded cell an arrow enters may stop it (not the shooter's own)
-		var ci := ground._idx(p)
+		var f0 := Vector2(p0.x, p0.y)
+		var f1 := Vector2(p.x, p.y)
+		if f1.x < 0.0 or f1.y < 0.0 or f1.x > field.x or f1.y > field.y:
+			arrows.erase(a)
+			continue
+		# trees: below the canopy, each wooded cell it enters may stop it
+		var ci := ground._idx(f1)
 		if ci != int(a["cell"]):
 			a["cell"] = ci
-			if ground.trees[ci] == 1 and p.distance_to(a["from"]) > 5.0 and rng.randf() < _tree_stop:
+			if ground.trees[ci] == 1 and p.z < ground.height_at(f1) + canopy and rng.randf() < _tree_stop:
 				arrows.erase(a)
 				continue
-		# the first man on the arrow's path this step (it flies further in a step than a man
-		# is wide)
+		# the first body on its path this step
 		var struck: RTSoldier = null
 		var first := INF
-		var step := v.length() * dt
-		for e in _near((p0 + p) * 0.5, step * 0.5 + rad + 0.5):
-			if e.side != int(a["side"]) and e.alive and not e.gone:
-				var q := Geometry2D.get_closest_point_to_segment(e.pos, p0, p)
-				if q.distance_to(e.pos) <= rad:
-					var along := q.distance_squared_to(p0)
-					if along < first:
-						first = along
-						struck = e
+		var step := f0.distance_to(f1)
+		for e in _near((f0 + f1) * 0.5, step * 0.5 + 0.8):
+			if not e.alive or e.gone or e == a["shooter"]:
+				continue
+			var bd: Dictionary = body["mounted" if e.mounted else "foot"]
+			var q := Geometry2D.get_closest_point_to_segment(e.pos, f0, f1)
+			if q.distance_to(e.pos) > float(bd["radius"]):
+				continue
+			var k := q.distance_to(f0) / maxf(step, 0.001)
+			var z := lerpf(p0.z, p.z, k)
+			var foot := ground.height_at(e.pos)
+			if z < foot or z > foot + float(bd["height"]):
+				continue
+			if k < first:
+				first = k
+				struck = e
 		if struck != null:
 			var e := struck
-			if true:
-				var from := _quarter(e, p - v)
-				var block := 0.0
-				if e.shield and from != "rear":
-					block = float(r["shield_block"]["wall" if from == "front" and _form_of(e) == "shieldwall" and e.vel.length() < 1.0 else "front"])
-					if from == "flank":
-						block *= 0.5
-				under_fire[e.side] += 1.0
-				if rng.randf() >= block:
-					_hurt(e, float(a["dmg"]) * _armour(_def_of(e, false, from)) * rng.randf_range(0.7, 1.3), a["by"], "arrow", from)
-				hit = true
-		if hit or float(a["left"]) <= 0.0:
+			var from := _quarter(e, f0 - Vector2(v.x, v.y))
+			var block := 0.0
+			if e.shield and from != "rear":
+				block = float(r["shield_block"]["wall" if from == "front" and _form_of(e) == "shieldwall" and e.vel.length() < 1.0 else "front"])
+				if from == "flank":
+					block *= 0.5
+			under_fire[e.side] += 1.0
+			if rng.randf() >= block:
+				var own := e.side == int(a["side"])
+				_hurt(e, float(a["dmg"]) * _armour(_def_of(e, false, from)) * rng.randf_range(0.7, 1.3), a["by"], "arrow, own side" if own else "arrow", from)
+			arrows.erase(a)
+			continue
+		# into the ground
+		var floor := ground.height_at(f1)
+		if p.z <= floor:
+			landed.append(Vector3(f1.x, f1.y, atan2(v.y, v.x)))
+			if landed.size() > 3000:
+				landed.pop_front()
 			arrows.erase(a)
 
 
@@ -994,7 +1043,7 @@ func _hurt(t: RTSoldier, dmg: float, by := "", how := "", from := "front") -> vo
 	if t.hp <= 0.0 and t.alive:
 		_fall(t, from)
 		if by != "":
-			var k := "%d %s>%s %s %s" % [1 - t.side, by, t.group, how, from]
+			var k := "%d %s>%s %s %s" % [t.side if how.ends_with("own side") else 1 - t.side, by, t.group, how, from]
 			kills[k] = int(kills.get(k, 0)) + 1
 
 
