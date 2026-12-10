@@ -498,8 +498,7 @@
         30
        ],
        "morale": 1,
-       "prestige": 1,
-       "honor": 2
+       "prestige": 1
       }
      }
     },
@@ -522,7 +521,7 @@
         ]
        },
        "prestige": -3,
-       "honor": -5
+       "trustworthiness": -5
       },
       "flag": "robbed_merchant",
       "next": "robbed_asking",
@@ -595,9 +594,7 @@
        "on_win": "riders_beaten"
       },
       "unflag": "robbed_merchant",
-      "effects": {
-       "honor": -3
-      }
+      "effects": {}
      }
     }
    ]

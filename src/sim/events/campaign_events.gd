@@ -124,10 +124,10 @@ func holds(c: Dictionary) -> bool:
 				if player.renown < int(v): return false
 			"prestige_at_least":
 				if int(Reputation.prestige(player, _culture())["total"]) < int(v): return false
-			"honor_at_least":
-				if Reputation.honor(player, _culture()) < int(v): return false
-			"honor_below":
-				if Reputation.honor(player, _culture()) >= int(v): return false
+			"trustworthiness_at_least":
+				if Reputation.trustworthiness(player, _culture()) < int(v): return false
+			"trustworthiness_below":
+				if Reputation.trustworthiness(player, _culture()) >= int(v): return false
 			"pay_below":
 				if g.pay_rate >= float(v): return false
 			"in":
@@ -148,7 +148,7 @@ func holds(c: Dictionary) -> bool:
 	return true
 
 
-## The people around: whose prestige and honor an event weighs and changes.
+## The people around: whose prestige and trustworthiness an event weighs and changes.
 func _culture() -> String:
 	return context.get("culture", "torc")
 
@@ -328,7 +328,7 @@ func apply(fx: Dictionary) -> String:
 			"renown":
 				player.renown = maxi(0, player.renown + int(_amount(v)))
 				out.append("renown %+d" % int(_amount(v)))
-			"prestige", "honor":
+			"prestige", "trustworthiness":
 				# a number for the local people, or {culture: number}
 				var by: Dictionary = v if v is Dictionary else {_culture(): v}
 				for c in by:
@@ -336,7 +336,7 @@ func apply(fx: Dictionary) -> String:
 					if k == "prestige":
 						Reputation.add_prestige(player, c, x)
 					else:
-						Reputation.add_honor(player, c, x)
+						Reputation.add_trustworthiness(player, c, x)
 					out.append("%s %+d with the %s" % [k, x, sim.units.rules["cultures"].get(c, {}).get("adjective", c)])
 			"relation":
 				# {"companions": n}: with every other character in the band

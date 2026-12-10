@@ -1,15 +1,19 @@
 class_name Slaves
 extends RefCounted
 ## The band's unnamed slaves (rules: "slaves" in data/units/upkeep.json). Each is a record:
-## {"female": bool, "age": int, "culture": String}. Named people are characters (Hero).
+## {"female": bool, "age": int, "culture": String}, and "from" (a settlement id) for people
+## carried off from a settlement. Named people are characters (Hero).
 
 
 static func rules() -> Dictionary:
 	return Upkeep.rules()["slaves"]
 
 
-static func make(female: bool, age: int, culture: String) -> Dictionary:
-	return {"female": female, "age": age, "culture": culture}
+static func make(female: bool, age: int, culture: String, from := -1) -> Dictionary:
+	var s := {"female": female, "age": age, "culture": culture}
+	if from >= 0:
+		s["from"] = from
+	return s
 
 
 ## A slave as markets sell them: young, of the market's people.

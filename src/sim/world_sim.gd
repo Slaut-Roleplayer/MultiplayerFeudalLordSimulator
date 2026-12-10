@@ -336,7 +336,8 @@ func battle_xp(a: Group, b: Group, report: Dictionary) -> void:
 			g.train(per * float(lost[1 - s]) / start, units)
 
 
-## What can be taken from a beaten group: {"items": {id: n}, "silver": x, "cargo": {good: units}}.
+## What can be taken from a beaten group: {"items": {id: n}, "silver": x, "cargo": {good: units},
+## "prisoners": {unit key: n}, "slaves": n (the captives it held: all of them if it is wiped out)}.
 func loot_of(loser: Group, wiped: bool, wounded_now := 0) -> Dictionary:
 	var r: Dictionary = Battle.rules()["loot"]
 	var items := {}
@@ -350,7 +351,8 @@ func loot_of(loser: Group, wiped: bool, wounded_now := 0) -> Dictionary:
 		if q >= 1.0:
 			cargo[gi] = floorf(q)
 	return {"items": items, "silver": floorf(loser.gold * (1.0 if wiped else float(r["silver"]))), "cargo": cargo,
-		"prisoners": _captives(loser, wounded_now)}
+		"prisoners": _captives(loser, wounded_now),
+		"slaves": int(round(loser.slaves.size() * (1.0 if wiped else float(r["slaves"]))))}
 
 
 ## Of the beaten side's wounded, those wounded in this battle can't get away: unit key -> count.
@@ -367,7 +369,7 @@ func _captives(loser: Group, n: int) -> Dictionary:
 ## Moves loot from the beaten to the winner: all of `take` that the winner has room for.
 ## `take` has the shape of loot_of(); returns what was actually taken.
 func take_loot(winner: Group, loser: Group, take: Dictionary) -> Dictionary:
-	var got := {"items": {}, "silver": 0.0, "cargo": {}, "prisoners": {}}
+	var got := {"items": {}, "silver": 0.0, "cargo": {}, "prisoners": {}, "slaves": 0}
 	# prisoners first: their equipment stays behind in the beaten side's inventory
 	var cells := winner.captive_room()
 	for k in take.get("prisoners", {}):
@@ -381,6 +383,11 @@ func take_loot(winner: Group, loser: Group, take: Dictionary) -> Dictionary:
 		winner.prisoners[k] = int(winner.prisoners.get(k, 0)) + n
 		got["prisoners"][k] = n
 		cells -= n
+	# then the captives they held
+	var ns := mini(mini(int(take.get("slaves", 0)), loser.slaves.size()), cells)
+	for i in ns:
+		winner.slaves.append(loser.slaves.pop_front())
+	got["slaves"] = ns
 	for id in take.get("items", {}):
 		var n := mini(int(take["items"][id]), int(loser.items.get(id, 0)))
 		if n > 0:

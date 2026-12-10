@@ -1,5 +1,5 @@
 extends SceneTree
-## Reputation: prestige and honor per culture, relations per character; clothes and slaves
+## Reputation: prestige and trustworthiness per culture, relations per character; clothes and slaves
 ## count toward prestige; events change them.
 ##   godot --headless --script res://tests/test_reputation.gd
 
@@ -30,13 +30,13 @@ func _init() -> void:
 	check(int(Reputation.prestige(h, "torc")["clothes"]) == 15 and int(Reputation.prestige(h, "torc")["total"]) == p1, "clothes count; the band's slaves don't")
 	Reputation.add_prestige(h, "torc", 10)
 	check(Reputation.prestige(h, "torc")["total"] == p1 + 10 and Reputation.prestige(h, "ulus")["name"] == 0, "a name is made with one people, not all")
-	Reputation.add_honor(h, "irami", -500)
-	check(Reputation.honor(h, "irami") == -100 and Reputation.honor(h, "torc") == 0, "honor per people, within its range")
+	Reputation.add_trustworthiness(h, "irami", -500)
+	check(Reputation.trustworthiness(h, "irami") == -100 and Reputation.trustworthiness(h, "torc") == 0, "trustworthiness per people, within its range")
 	var boss: Hero = sim.caravans()[0].heroes[0]
 	Reputation.add_relation(h, boss.id, 12)
 	check(Reputation.relation(h, boss.id) == 12 and sim.character(boss.id) == boss, "relations by character id")
 	var back := Hero.from_dict(h.to_dict())
-	check(back.prestige.get("torc", 0) == 10 and back.honor.get("irami", 0) == -100 and back.relations.get(boss.id, 0) == 12 and back.equipment["clothes"] == UnitDB.clothes(3), "saved and loaded")
+	check(back.prestige.get("torc", 0) == 10 and back.trustworthiness.get("irami", 0) == -100 and back.relations.get(boss.id, 0) == 12 and back.equipment["clothes"] == UnitDB.clothes(3), "saved and loaded")
 
 	# clothes are priced and sold by clothiers
 	check(sim.units.item_info(UnitDB.clothes(3))["price"] > sim.units.item_info(UnitDB.clothes(0))["price"], "finer clothes cost more")
@@ -50,13 +50,13 @@ func _init() -> void:
 	print("%d settlements with a clothier" % clothiers)
 	check(clothiers > 0, "some settlements have a clothier")
 
-	# events change honor and prestige with the local people
+	# events change trustworthiness and prestige with the local people
 	var ev := CampaignEvents.new()
 	ev.setup(sim, g, h, rng)
 	ev.context = {"role": "village", "culture": "ulus", "settlement": ""}
 	ev.choose(ev.cards["feud"], 1)
-	check(Reputation.honor(h, "ulus") < 0, "siding with the rich costs honor with the locals")
-	check(not ev.holds({"honor_at_least": 0}) and ev.holds({"honor_below": 0}), "honor conditions")
+	check(Reputation.trustworthiness(h, "ulus") < 0, "taking the rich family's silver as judge costs trustworthiness with the locals")
+	check(not ev.holds({"trustworthiness_at_least": 0}) and ev.holds({"trustworthiness_below": 0}), "trustworthiness conditions")
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)
 

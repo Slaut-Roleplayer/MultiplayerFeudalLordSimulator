@@ -830,6 +830,7 @@ func _rt_over() -> void:
 
 func _battle_over(rep: Dictionary) -> void:
 	sim.finish_battle(player_group, _foe, rep, true)
+	quests.battle(_foe, rep)
 	encounter.report(rep, player_group, _foe)
 	_update_context()
 	var next := {}

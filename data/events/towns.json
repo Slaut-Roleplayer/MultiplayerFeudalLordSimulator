@@ -68,7 +68,7 @@
         ]
        },
        "prestige": 2,
-       "honor": 3
+       "trustworthiness": 3
       }
      },
      "failure": {
@@ -87,7 +87,7 @@
         30,
         60
        ],
-       "honor": -3
+       "trustworthiness": -3
       }
      }
     },
@@ -120,7 +120,7 @@
      "outcome": {
       "text": "The watch leaves satisfied.",
       "effects": {
-       "honor": 1
+       "trustworthiness": 1
       }
      }
     },
@@ -131,7 +131,7 @@
       "effects": {
        "morale": 5,
        "prestige": -2,
-       "honor": -2
+       "trustworthiness": -2
       }
      }
     },

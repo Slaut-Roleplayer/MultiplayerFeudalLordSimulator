@@ -28,7 +28,7 @@ static func act(sim: WorldSim, action: String, m: Market, g: Group, by: Hero, pl
 			m.set_people(m.people - n)
 			var a: Array = Slaves.rules()["enslaved_age"]
 			for i in n:
-				g.slaves.append(Slaves.make(sim.rng.randf() < 0.5, sim.rng.randi_range(int(a[0]), int(a[1])), m.culture))
+				g.slaves.append(Slaves.make(sim.rng.randf() < 0.5, sim.rng.randi_range(int(a[0]), int(a[1])), m.culture, m.id))
 			return "%d people of %s are carried off." % [n, m.settlement["name"]]
 		"conquer":
 			Lords.give(sim, m.id, by)

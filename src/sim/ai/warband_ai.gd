@@ -157,7 +157,7 @@ static func _bandit_plan(sim: WorldSim, g: Group) -> void:
 	var mine := g.strength(sim.units)
 	var reach := float(b["prey_hexes"]) * step
 	for c in sim.groups:
-		if c.kind == "caravan" and not c.naval and c.pos.distance_to(g.pos) <= reach and c.strength(sim.units) < mine:
+		if (c.kind == "caravan" or c.kind == "settlers") and not c.naval and c.pos.distance_to(g.pos) <= reach and c.strength(sim.units) < mine:
 			if _go(sim, g, c.pos, {"do": "prey", "target": c.id, "until": sim.hours + CHASE_HOURS}):
 				return
 	var lair := g.lair if g.lair != Vector2.INF else g.pos

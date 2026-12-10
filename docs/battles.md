@@ -76,8 +76,11 @@ screen `src/ui/battle_screen.gd`.
 
 When a battle is won, the beaten leave behind the equipment in their inventory (which
 includes their dead men's), half their silver and half their cargo; everything if they are
-wiped out (`battle.json` "loot"). AI winners take what they can carry; the player gets the
-**spoils** screen and takes piece by piece or everything, cargo up to what the band can carry.
+wiped out (`battle.json` "loot"). Half the captives they held (people carried off, kept as
+slaves) can be taken too, all of them if they are wiped out; a captive carried off from a
+settlement remembers where from, so they can be brought home (the rescue quest). AI winners
+take what they can carry; the player gets the **spoils** screen and takes piece by piece or
+everything, cargo up to what the band can carry, captives up to the room for captives.
 
 ## Prisoners
 

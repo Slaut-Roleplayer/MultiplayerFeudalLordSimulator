@@ -1,6 +1,8 @@
 extends SceneTree
 ## Quests: the board finds the quest scripts; a merchant's son taken to another town; a
-## caravan guarded to its destination; rewards by distance; failure when late or away.
+## caravan guarded to its destination; rewards by distance; failure when late or away; a
+## slaver's order; a bandit bounty; goods fetched; a message to a lord; the taken brought
+## back (captives, a child, a ransom); men for a garrison; settlers escorted.
 ##   godot --headless --script res://tests/test_quests.gd
 
 var failures := 0
@@ -111,6 +113,158 @@ func _init() -> void:
 		board.tidy()
 		check(sq.state == "done" and band.gold == gold + sq.reward and band.slaves.size() == 2, "paid; the others stay yours")
 
+	# --- a bounty on a bandit band
+	var bq := _find(board, ctx, "bounty")
+	check(bq != null, "a bounty somewhere")
+	if bq != null:
+		print(bq.text)
+		board.accept(bq)
+		var bandits := QuestLib.group(ctx, int(bq.data["band"]))
+		sim.groups.erase(bandits) # beaten to the last man
+		board.battle(bandits, {"winner": 0, "destroyed": [bandits]})
+		check(bq.state == "active" and bq.data["broken"], "broken: the bounty waits")
+		var g1 := band.gold
+		board.arrived(bq.to_id)
+		check(bq.state == "done" and band.gold == g1 + bq.reward, "the bounty paid back in his settlement")
+	var bq2 := _find(board, ctx, "bounty")
+	if bq2 != null:
+		board.accept(bq2)
+		sim.groups.erase(QuestLib.group(ctx, int(bq2.data["band"])))
+		board.advance_now()
+		check(bq2.state == "failed", "someone else broke the band: no bounty")
+
+	# --- goods fetched
+	var fq := _find(board, ctx, "fetch_goods")
+	check(fq != null, "a merchant wants goods somewhere")
+	if fq != null:
+		print(fq.text)
+		board.accept(fq)
+		band.pos = sim.market_of(fq.to_id).pos
+		check(not fq.actions(ctx)[0]["ok"], "not without the goods")
+		band.cargo[int(fq.data["good"])] = float(fq.data["qty"]) + 2.0
+		check(fq.actions(ctx)[0]["ok"], "with them, in his town")
+		var g2 := band.gold
+		fq.actions(ctx)[0]["do"].call()
+		board.tidy()
+		check(fq.state == "done" and band.gold == g2 + fq.reward and band.cargo[int(fq.data["good"])] == 2.0, "handed over and paid")
+
+	# --- a message to a lord
+	var mq := _find(board, ctx, "message")
+	check(mq != null, "a message for a lord somewhere")
+	if mq != null:
+		print(mq.text)
+		var g3 := band.gold
+		band.pos = sim.market_of(mq.from_id).pos
+		board.accept(mq)
+		check(band.gold == g3 + floorf(mq.reward * 0.5), "half paid on taking it")
+		var army: Group = sim.armies[int(mq.data["lord"])]
+		band.pos = army.pos
+		board.advance_now()
+		check(mq.state == "done" and is_equal_approx(band.gold, g3 + mq.reward), "the rest when the lord has it")
+	var mq2 := _find(board, ctx, "message")
+	if mq2 != null:
+		board.accept(mq2)
+		var t0 := Reputation.trustworthiness(me, mq2.giver.culture)
+		board.abandon(mq2)
+		check(Reputation.trustworthiness(me, mq2.giver.culture) < t0, "a message given up: trusted less")
+
+	# --- the taken brought back
+	var rq := _find(board, ctx, "rescue", "bandit_captives")
+	check(rq != null, "bandits have carried off someone's people")
+	if rq != null:
+		print(rq.text)
+		var home := sim.market_of(rq.to_id)
+		var p0 := home.people
+		board.accept(rq)
+		var holder := QuestLib.group(ctx, int(rq.data["holder"]))
+		var n := int(rq.data["n"])
+		check(home.people == p0 - n and holder.slaves.size() >= n, "the band holds them")
+		var loot := sim.loot_of(holder, true)
+		check(int(loot["slaves"]) == holder.slaves.size(), "beaten, their captives can be taken")
+		band.slaves.clear()
+		sim.take_loot(band, holder, {"slaves": loot["slaves"]})
+		band.pos = home.pos
+		var g4 := band.gold
+		rq.actions(ctx)[0]["do"].call()
+		board.tidy()
+		check(rq.state == "done" and home.people == p0 and band.gold == g4 + rq.reward, "brought home: paid per head, the village whole again")
+	var kq := _find(board, ctx, "rescue", "kin_taken")
+	check(kq != null, "bandits hold someone's child")
+	if kq != null:
+		print(kq.text)
+		board.accept(kq)
+		var kin := sim.character(int(kq.data["kin"]))
+		var holder2 := QuestLib.group(ctx, int(kq.data["holder"]))
+		check(kin.group_id == holder2.id, "held by the band")
+		board.battle(holder2, {"winner": 0, "destroyed": []})
+		check(kin.group_id == band.id, "freed by beating them")
+		board.arrived(kq.to_id)
+		check(kq.state == "done" and kin.group_id == QuestLib.home(ctx, sim.market_of(kq.to_id)).id, "home, and paid")
+	var xq := _find(board, ctx, "rescue", "ransom")
+	check(xq != null, "a family pays a ransom")
+	if xq != null:
+		print(xq.text)
+		var g5 := band.gold
+		board.accept(xq)
+		check(band.gold == g5 + float(xq.data["ransom"]), "you carry their silver")
+		var holder3 := QuestLib.group(ctx, int(xq.data["holder"]))
+		band.pos = holder3.pos
+		var pay: Dictionary = xq.actions(ctx)[0]
+		check(pay["ok"], "at the band, you can pay")
+		pay["do"].call()
+		check(sim.character(int(xq.data["kin"])).group_id == band.id, "ransomed")
+		board.arrived(xq.to_id)
+		check(xq.state == "done" and band.gold == g5 + xq.reward, "home: the fee, the ransom spent")
+	var xq2 := _find(board, ctx, "rescue", "ransom")
+	if xq2 != null:
+		board.accept(xq2)
+		var t1 := Reputation.trustworthiness(me, xq2.giver.culture)
+		board.abandon(xq2)
+		check(Reputation.trustworthiness(me, xq2.giver.culture) <= t1 - 10, "keeping a family's ransom costs dear in trust")
+
+	# --- men for a garrison
+	var gq := _find(board, ctx, "garrison_men")
+	check(gq != null, "a lord wants men for his garrison")
+	if gq != null:
+		print(gq.text)
+		board.accept(gq)
+		var key := UnitDB.make_key("torc", gq.data["type"], gq.data["mounted"], true, sim.units.rules["ranks"][int(gq.data["rank"]) + 1]["name"])
+		band.add_men(sim.units, key, int(gq.data["n"]) + 1)
+		band.pos = sim.market_of(gq.to_id).pos
+		var gar: Group = sim.garrisons[gq.to_id]
+		var before := gar.troop_count()
+		check(gq.actions(ctx)[0]["ok"], "with enough men of that kind or better")
+		gq.actions(ctx)[0]["do"].call()
+		board.tidy()
+		check(gq.state == "done" and gar.troop_count() == before + int(gq.data["n"]) and band.fit(key) == 1, "they join the garrison")
+
+	# --- settlers escorted
+	var sq2 := _find(board, ctx, "settlers")
+	check(sq2 != null, "settlers wait for an escort")
+	if sq2 != null:
+		print(sq2.text)
+		var count0 := sim.markets.size()
+		board.accept(sq2)
+		var col := QuestLib.group(ctx, int(sq2.data["group"]))
+		var at0 := col.pos
+		band.pos = col.pos + Vector2(5000, 0)
+		board.advance_now()
+		for h in 12:
+			sim.advance(1.0)
+			board.advance()
+		check(col.pos == at0, "without you they wait")
+		for h in 24 * 80:
+			var c := QuestLib.group(ctx, int(sq2.data["group"]))
+			if c != null:
+				band.pos = c.pos
+			board.advance()
+			sim.advance(1.0)
+			board.advance()
+			if sq2.state != "active":
+				break
+		print("settlers: %s (%s)" % [sq2.state, said[-1]])
+		check(sq2.state == "done" and sim.markets.size() == count0 + 1 and sim.markets[-1].settlement["name"].begins_with(sq2.giver.name), "with you, they found a village named for their leader")
+
 	# slave prices follow the market's clan law
 	var dear := {}
 	for m in sim.markets:
@@ -124,6 +278,20 @@ func _init() -> void:
 	check(dear.get("supramisogynistic", 0.0) > dear.get("amazonian", 99.0), "women dearer where women are property, men where men are")
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)
+
+
+## An offer of a kind from somewhere (of a variant, for quests that have them).
+func _find(board: QuestBoard, ctx: QuestContext, kind: String, variant := "") -> Quest:
+	var ms := ctx.sim.markets.duplicate()
+	for tries in 6:
+		for m in ms:
+			if m.ruined:
+				continue
+			var q: Quest = board.kinds[kind].offer(ctx, m)
+			if q != null and (variant == "" or q.data.get("variant", "") == variant):
+				q.kind = kind
+				return q
+	return null
 
 
 func check(ok: bool, what: String) -> void:

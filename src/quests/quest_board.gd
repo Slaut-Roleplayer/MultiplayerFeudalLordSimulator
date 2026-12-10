@@ -34,8 +34,10 @@ func offers_at(settlement_id: int) -> Array[Quest]:
 		var names := kinds.keys()
 		Gender.shuffle(names, ctx.rng)
 		var want := ctx.rng.randi_range(int(r["offers_per_tavern"][0]), int(r["offers_per_tavern"][1]))
-		for i in want:
-			var kind: String = names[i % names.size()]
+		# kinds in a random order, until there are enough offers (most kinds fit only some places)
+		for kind: String in names:
+			if list.size() >= want:
+				break
 			var q: Quest = kinds[kind].offer(ctx, m)
 			if q != null:
 				q.kind = kind
@@ -76,10 +78,24 @@ func advance() -> void:
 	_tidy()
 
 
+## Runs every active quest's hour now (tests).
+func advance_now() -> void:
+	_last_hour = -1
+	advance()
+
+
 func arrived(settlement_id: int) -> void:
 	for q in active.duplicate():
 		if q.state == "active":
 			q.on_arrive(ctx, settlement_id)
+	_tidy()
+
+
+## The player fought a battle.
+func battle(foe: Group, report: Dictionary) -> void:
+	for q in active.duplicate():
+		if q.state == "active":
+			q.on_battle(ctx, foe, report)
 	_tidy()
 
 

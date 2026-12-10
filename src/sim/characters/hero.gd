@@ -43,7 +43,7 @@ var skill_points := 0
 var proficiency_points := 0
 var renown := 0
 var prestige := {} # culture -> what your name is worth to them, earned (see Reputation)
-var honor := {} # culture -> how trustworthy they know you to be
+var trustworthiness := {} # culture -> how far that people knows you keep your word
 var relations := {} # character id -> how they stand with you
 var hp := 0 # current hit points; max_hp() when unhurt
 
@@ -265,7 +265,7 @@ func to_dict() -> Dictionary:
 		"clan": clan, "equipment": equipment, "alive": alive, "level": level, "xp": xp, "attributes": attributes,
 		"skills": skills, "proficiencies": proficiencies, "attribute_points": attribute_points,
 		"skill_points": skill_points, "proficiency_points": proficiency_points,
-		"renown": renown, "hp": hp, "prestige": prestige, "honor": honor, "relations": relations,
+		"renown": renown, "hp": hp, "prestige": prestige, "trustworthiness": trustworthiness, "relations": relations,
 		"noble": noble, "holdings": holdings, "father": father, "mother": mother, "spouse": spouse, "children": children,
 		"owned": owned, "owner": owner, "bred": bred, "gender_opinion": gender_opinion, "religion": religion, "slave": slave, "rivals": rivals, "traits": traits, "partner": partner, "group_id": group_id}
 
@@ -285,8 +285,9 @@ static func from_dict(d: Dictionary) -> Hero:
 		var dst: Dictionary = h.get(k)
 		for kk in src:
 			dst[kk] = int(src[kk]) if k != "equipment" else src[kk]
-	for k in ["prestige", "honor"]:
-		var src: Dictionary = d.get(k, {})
+	for k in ["prestige", "trustworthiness"]:
+		# saves from before the rename kept trustworthiness as "honor"
+		var src: Dictionary = d.get(k, d.get("honor", {}) if k == "trustworthiness" else {})
 		for c in src:
 			h.get(k)[c] = int(src[c])
 	h.noble = bool(d.get("noble", false))

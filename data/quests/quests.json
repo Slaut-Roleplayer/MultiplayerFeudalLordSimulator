@@ -28,9 +28,9 @@
    40
   ],
   "relation": 10,
-  "honor": 2,
+  "trustworthiness": 2,
   "fail_relation": -15,
-  "fail_honor": -3
+  "fail_trustworthiness": -3
  },
  "join_caravan": {
   "guard_hexes": 2.0,
@@ -47,5 +47,100 @@
   "premium": 1.6,
   "relation": 8,
   "peoples_within_hexes": 60
+ },
+ "bounty": {
+  "_doc": "A headman's bounty on the nearest bandit band whose lair is within within_hexes: base + per_man x its men, for breaking it (a won battle leaving it under broken_share of its men, or wiping it out), collected back in his settlement within days.",
+  "within_hexes": 15,
+  "base": 40,
+  "per_man": 12,
+  "broken_share": 0.25,
+  "days": 20,
+  "relation": 8,
+  "trustworthiness": 1
+ },
+ "fetch_goods": {
+  "_doc": "A merchant wants a good that is dear in his market (price at least scarce x its base price; never the goods in not): worth (silver, at his price) between the two numbers, at least least units, within days; he pays premium x his price.",
+  "scarce": 1.4,
+  "not": [
+   "slaves",
+   "slave_women",
+   "elephants"
+  ],
+  "worth": [
+   150,
+   600
+  ],
+  "least": 3,
+  "premium": 1.25,
+  "days": 20,
+  "relation": 5,
+  "trustworthiness": 1
+ },
+ "message": {
+  "_doc": "A sealed message for a lord whose army is on the map between the two numbers of hexes away (not the town's own lord). reward_for(distance) x reward_factor, half on taking it, half from the lord when you come within reach_hexes of his army. Deadline: as a journey of that distance, plus extra_days. Late or given up: the sender's relation and his people's trustworthiness fall.",
+  "hexes": [
+   8,
+   45
+  ],
+  "reward_factor": 1.3,
+  "reach_hexes": 1.0,
+  "extra_days": 6,
+  "relation": 6,
+  "trustworthiness": 2,
+  "lord_relation": 3,
+  "fail_relation": -12,
+  "fail_trustworthiness": -4
+ },
+ "rescue": {
+  "_doc": "Bringing back the taken (src/quests/scripts/rescue.gd): people carried off by bandits (count of them, the band's lair within bandits_within_hexes) or held by a lord's army (all he holds from here, if at least count[0]): per_head silver each (x army_factor from an army), paid as they come home; a child held by bandits (kin_reward), or ransomed (ransom silver, carried for the family). days to do it. Keeping the family's ransom: ransom_kept_relation and ransom_kept_trustworthiness.",
+  "bandits_within_hexes": 15,
+  "count": [
+   3,
+   8
+  ],
+  "per_head": 25,
+  "army_factor": 2.0,
+  "kin_reward": 120,
+  "ransom": [
+   100,
+   300
+  ],
+  "days": 25,
+  "relation": 12,
+  "relation_per_head": 2,
+  "trustworthiness": 2,
+  "ransom_kept_relation": -40,
+  "ransom_kept_trustworthiness": -15
+ },
+ "garrison_men": {
+  "_doc": "The lord of a town or fort wants count men of a type (fighters, spearmen, archers), mounted with mounted_chance, of at least a rank between the two numbers (0 novice ... 4 elite), any people, within days: per_man_by_rank silver a man (x mounted_factor for riders).",
+  "count": [
+   5,
+   15
+  ],
+  "rank": [
+   1,
+   2
+  ],
+  "mounted_chance": 0.25,
+  "per_man_by_rank": [
+   25,
+   45,
+   70,
+   110,
+   170
+  ],
+  "mounted_factor": 2.0,
+  "days": 30,
+  "relation": 10,
+  "trustworthiness": 1
+ },
+ "settlers": {
+  "_doc": "Settlers from a town (population.json settlers) want an escort to the site they chose (Population.site_for). They march only while you are within guard_hexes. reward_for(road distance) x reward_factor when the village is founded; deadline as the journey plus extra_days.",
+  "guard_hexes": 2.0,
+  "reward_factor": 1.6,
+  "extra_days": 10,
+  "relation": 15,
+  "trustworthiness": 2
  }
 }

@@ -60,4 +60,4 @@ After beating a settlement's defenders (the player on the spoils screen, a lord 
 
 About 4 bands per 100 settlements, kept up by new bands appearing. A band (a dark spearhead)
 has 6-18 men and a lair in the wilds at least 5 hexes from any settlement, roams within 10
-hexes of it, and falls on weaker caravans within 6 hexes. Bandits draw no wages.
+hexes of it, and falls on weaker caravans and columns of settlers within 6 hexes. Bandits draw no wages.

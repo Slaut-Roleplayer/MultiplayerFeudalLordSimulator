@@ -1,5 +1,5 @@
 {
- "_doc": "Reputation (src/sim/characters/reputation.gd, docs/reputation.md). Prestige and honor are kept per culture, relations per character id. All run from -100 to 100.",
+ "_doc": "Reputation (src/sim/characters/reputation.gd, docs/reputation.md). Prestige and trustworthiness are kept per culture, relations per character id. All run from -100 to 100.",
  "range": [
   -100,
   100

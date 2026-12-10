@@ -44,6 +44,16 @@ func refresh() -> void:
 		h.add_child(l)
 		h.add_child(button("Take them prisoner", func() -> void: _take({"prisoners": caps}), room > 0))
 		_body.add_child(h)
+	var held := int(offer.get("slaves", 0))
+	if held > 0:
+		_body.add_child(label("Captives: the people they held", TEXT, 17))
+		var room2 := me.captive_room()
+		var h2 := HBoxContainer.new()
+		var l2 := label("%d people (you can keep %d more)" % [held, room2], TEXT, 14)
+		l2.custom_minimum_size.x = 260
+		h2.add_child(l2)
+		h2.add_child(button("Take them with you", func() -> void: _take({"slaves": held}), room2 > 0))
+		_body.add_child(h2)
 	if offer["silver"] > 0.0:
 		_body.add_child(_line("%d silver" % offer["silver"], func() -> void: _take({"silver": offer["silver"]})))
 	if not offer["items"].is_empty():
@@ -59,7 +69,7 @@ func refresh() -> void:
 		for gi in offer["cargo"]:
 			var q: float = offer["cargo"][gi]
 			_body.add_child(_line("%d %s" % [q, sim.db.goods[gi]["name"]], func() -> void: _take({"cargo": {gi: q}})))
-	if offer["silver"] <= 0.0 and offer["items"].is_empty() and offer["cargo"].is_empty() and caps.is_empty():
+	if offer["silver"] <= 0.0 and offer["items"].is_empty() and offer["cargo"].is_empty() and caps.is_empty() and held <= 0:
 		_body.add_child(label("Nothing left worth taking.", MUTED, 14))
 
 
@@ -111,6 +121,7 @@ func _take(part: Dictionary) -> void:
 		offer["prisoners"][k] = int(offer["prisoners"][k]) - int(got["prisoners"][k])
 		if int(offer["prisoners"][k]) <= 0:
 			offer["prisoners"].erase(k)
+	offer["slaves"] = maxi(0, int(offer.get("slaves", 0)) - int(got.get("slaves", 0)))
 	for gi in got["cargo"]:
 		offer["cargo"][gi] = float(offer["cargo"][gi]) - float(got["cargo"][gi])
 		if offer["cargo"][gi] < 1.0:

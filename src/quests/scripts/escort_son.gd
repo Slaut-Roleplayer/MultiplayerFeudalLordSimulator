@@ -44,7 +44,7 @@ func on_arrive(ctx: QuestContext, settlement_id: int) -> void:
 	var there := QuestLib.home(ctx, ctx.sim.market_of(to_id))
 	if there != null:
 		ctx.sim.place(ctx.sim.character(int(data["son"])), there)
-	QuestLib.pay(ctx, self, int(r["relation"]), int(r["honor"]))
+	QuestLib.pay(ctx, self, int(r["relation"]), int(r["trustworthiness"]))
 	succeed(ctx, "%s is safe in %s: %d silver from his father." % [ctx.sim.character(int(data["son"])).name,
 		QuestLib.place_name(ctx, to_id), roundi(reward)])
 
@@ -59,7 +59,7 @@ func _send_home(ctx: QuestContext) -> void:
 func on_late(ctx: QuestContext) -> void:
 	_send_home(ctx)
 	var r := QuestLib.of(KIND)
-	QuestLib.blame(ctx, self, int(r["fail_relation"]), int(r["fail_honor"]))
+	QuestLib.blame(ctx, self, int(r["fail_relation"]), int(r["fail_trustworthiness"]))
 	fail(ctx, "You did not bring %s to %s in time. His father will not forget it." % [
 		ctx.sim.character(int(data["son"])).name, QuestLib.place_name(ctx, to_id)])
 
@@ -67,5 +67,5 @@ func on_late(ctx: QuestContext) -> void:
 func on_abandon(ctx: QuestContext) -> void:
 	_send_home(ctx)
 	var r := QuestLib.of(KIND)
-	QuestLib.blame(ctx, self, int(r["fail_relation"]), int(r["fail_honor"]))
+	QuestLib.blame(ctx, self, int(r["fail_relation"]), int(r["fail_trustworthiness"]))
 	fail(ctx, "You left %s to find his own way." % ctx.sim.character(int(data["son"])).name)

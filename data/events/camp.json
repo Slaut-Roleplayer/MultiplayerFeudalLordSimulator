@@ -78,7 +78,7 @@
       "text": "Your word is good.",
       "effects": {
        "morale": 8,
-       "honor": 3
+       "trustworthiness": 3
       },
       "unflag": "promised_pay"
      }
@@ -89,7 +89,7 @@
       "text": "They will remember.",
       "effects": {
        "morale": -15,
-       "honor": -5
+       "trustworthiness": -5
       },
       "unflag": "promised_pay"
      }

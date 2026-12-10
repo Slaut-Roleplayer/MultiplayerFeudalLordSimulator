@@ -87,10 +87,11 @@
   "rough_cost": 5.0
  },
  "loot": {
-  "_doc": "What the winner can take from the beaten: the equipment in their inventory (which includes their dead's), a share of their silver and of their cargo; everything if they are wiped out.",
+  "_doc": "What the winner can take from the beaten: the equipment in their inventory (which includes their dead's), a share of their silver, of their cargo and of the captives they held (slaves); everything if they are wiped out.",
   "items": 1.0,
   "silver": 0.5,
-  "cargo": 0.5
+  "cargo": 0.5,
+  "slaves": 0.5
  },
  "wounds": {
   "_doc": "Of the men who fall, this share is only wounded (plus 4% per level of the side's Surgery); the rest are dead. Wounded men stay in their group with their equipment but don't fight; each day a share of them heals (+20% per level of Wound Care). A rider who heals has a 20% chance of coming back without his horse (it died) and a 20% chance that his horse is a quality worse.",

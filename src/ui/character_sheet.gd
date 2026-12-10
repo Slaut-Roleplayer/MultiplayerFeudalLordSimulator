@@ -123,7 +123,7 @@ func refresh() -> void:
 		_reputation()
 
 
-## Clothes, prestige and honor with each people, relations with characters.
+## Clothes, prestige and trustworthiness with each people, relations with characters.
 func _reputation() -> void:
 	_body.add_child(_gap())
 	_body.add_child(_label("Reputation", TEXT, 17))
@@ -150,7 +150,7 @@ func _reputation() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 6
 	grid.add_theme_constant_override("h_separation", 22)
-	for t in ["People", "Prestige", "name", "clothes", "gender", "Honor"]:
+	for t in ["People", "Prestige", "name", "clothes", "gender", "Trustworthiness"]:
 		grid.add_child(_label(t, MUTED, 13))
 	for c in sim.units.cultures():
 		var p := Reputation.prestige(hero, c)
@@ -158,7 +158,7 @@ func _reputation() -> void:
 		grid.add_child(_label("%d" % p["total"], GOOD, 14))
 		for part in ["name", "clothes", "gender"]:
 			grid.add_child(_label("%d" % p[part], MUTED, 14))
-		grid.add_child(_label("%d" % Reputation.honor(hero, c), TEXT, 14))
+		grid.add_child(_label("%d" % Reputation.trustworthiness(hero, c), TEXT, 14))
 	_body.add_child(grid)
 	_body.add_child(_label("Relations", TEXT, 15))
 	if hero.relations.is_empty():

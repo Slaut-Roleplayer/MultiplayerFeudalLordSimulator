@@ -32,6 +32,12 @@ func on_arrive(_ctx: QuestContext, _settlement_id: int) -> void:
 	pass
 
 
+## The player fought `foe` (RTSim or tactical report: winner 0 is the player; "destroyed"
+## lists the groups wiped out).
+func on_battle(_ctx: QuestContext, _foe: Group, _report: Dictionary) -> void:
+	pass
+
+
 ## The deadline passed.
 func on_late(ctx: QuestContext) -> void:
 	fail(ctx, "Too late: %s." % title)

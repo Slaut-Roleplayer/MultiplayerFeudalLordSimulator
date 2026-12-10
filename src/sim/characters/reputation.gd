@@ -1,6 +1,6 @@
 class_name Reputation
 extends RefCounted
-## Prestige and honor per culture, relations per character (data/characters/reputation.json,
+## Prestige and trustworthiness per culture, relations per character (data/characters/reputation.json,
 ## docs/reputation.md). The numbers live on the Hero; this reads and changes them.
 
 const PATH := "res://data/characters/reputation.json"
@@ -35,12 +35,12 @@ static func add_prestige(h: Hero, culture: String, d: int) -> void:
 	h.prestige[culture] = _clamp(int(h.prestige.get(culture, 0)) + d)
 
 
-static func honor(h: Hero, culture: String) -> int:
-	return int(h.honor.get(culture, 0))
+static func trustworthiness(h: Hero, culture: String) -> int:
+	return int(h.trustworthiness.get(culture, 0))
 
 
-static func add_honor(h: Hero, culture: String, d: int) -> void:
-	h.honor[culture] = _clamp(honor(h, culture) + d)
+static func add_trustworthiness(h: Hero, culture: String, d: int) -> void:
+	h.trustworthiness[culture] = _clamp(trustworthiness(h, culture) + d)
 
 
 static func relation(h: Hero, other_id: int) -> int:

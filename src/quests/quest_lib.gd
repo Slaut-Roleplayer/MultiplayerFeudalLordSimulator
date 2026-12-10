@@ -102,25 +102,78 @@ static func place_name(ctx: QuestContext, id: int) -> String:
 
 
 ## The player is paid, and the giver and his people think better of him.
-static func pay(ctx: QuestContext, q: Quest, relation: int, honor: int) -> void:
+static func pay(ctx: QuestContext, q: Quest, relation: int, trust: int) -> void:
 	ctx.band.gold += q.reward
-	_judge(ctx, q, relation, honor)
+	_judge(ctx, q, relation, trust)
 
 
 ## The giver and his people think worse of the player.
-static func blame(ctx: QuestContext, q: Quest, relation: int, honor: int) -> void:
-	_judge(ctx, q, relation, honor)
+static func blame(ctx: QuestContext, q: Quest, relation: int, trust: int) -> void:
+	_judge(ctx, q, relation, trust)
 
 
-static func _judge(ctx: QuestContext, q: Quest, relation: int, honor: int) -> void:
+static func _judge(ctx: QuestContext, q: Quest, relation: int, trust: int) -> void:
 	if q.giver != null:
 		Reputation.add_relation(ctx.player, q.giver.id, relation)
-		Reputation.add_honor(ctx.player, q.giver.culture, honor)
+		Reputation.add_trustworthiness(ctx.player, q.giver.culture, trust)
 
 
 ## The player's band is within `hex_count` hexes of a point.
 static func near(ctx: QuestContext, p: Vector2, hex_count: float) -> bool:
 	return ctx.band.pos.distance_to(p) <= hex_count * hex_px(ctx.sim)
+
+
+static func him(h: Hero) -> String:
+	return "her" if h != null and h.female else "him"
+
+
+static func his(h: Hero) -> String:
+	return "her" if h != null and h.female else "his"
+
+
+## A group on the map by id (null if it is no longer on the map).
+static func group(ctx: QuestContext, id: int) -> Group:
+	for g in ctx.sim.groups:
+		if g.id == id:
+			return g
+	return null
+
+
+## The settlement nearest a point (not ruined), for news of where someone is.
+static func nearest_place(ctx: QuestContext, p: Vector2) -> Market:
+	var best: Market = null
+	for m in ctx.sim.markets:
+		if not m.ruined and (best == null or m.pos.distance_squared_to(p) < best.pos.distance_squared_to(p)):
+			best = m
+	return best
+
+
+## Removes up to `n` of the band's troops that `fits(unit dict)` accepts, fit men first;
+## returns {unit key: count} of those removed.
+static func take_men(ctx: QuestContext, n: int, fits: Callable) -> Dictionary:
+	var out := {}
+	for k in ctx.band.troops.keys():
+		if n <= 0:
+			break
+		var u := ctx.sim.units.unit(k)
+		if u.is_empty() or not fits.call(u):
+			continue
+		var m := mini(n, ctx.band.fit(k))
+		if m > 0:
+			ctx.band.remove_men(ctx.sim.units, k, m)
+			out[k] = m
+			n -= m
+	return out
+
+
+## How many of the band's fit troops `fits(unit dict)` accepts.
+static func count_men(ctx: QuestContext, fits: Callable) -> int:
+	var n := 0
+	for k in ctx.band.troops:
+		var u := ctx.sim.units.unit(k)
+		if not u.is_empty() and fits.call(u):
+			n += ctx.band.fit(k)
+	return n
 
 
 ## What the place where quests are given is called among a people.

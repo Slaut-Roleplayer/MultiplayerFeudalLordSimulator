@@ -246,6 +246,13 @@ static func _send_settlers(sim: WorldSim, lost: Market, by_player: bool) -> void
 	var site := site_for(sim, origin)
 	if site == Vector2.INF:
 		return
+	send_settlers(sim, origin, site)
+
+
+## Settlers leave `origin` for `site` (settlers people, at most settlers_max_share of the
+## town; settlers × militia_share of them armed) and set off. The group on the map.
+static func send_settlers(sim: WorldSim, origin: Market, site: Vector2, founder := "") -> Group:
+	var r := rules()
 	var n := mini(sim.rng.randi_range(int(r["settlers"][0]), int(r["settlers"][1])), int(origin.people * float(r["settlers_max_share"])))
 	origin.set_people(origin.people - n)
 	var g := Group.new()
@@ -255,7 +262,10 @@ static func _send_settlers(sim: WorldSim, lost: Market, by_player: bool) -> void
 	g.clan = origin.settlement.get("clan", "")
 	sim.units.raise_into(g, sim.rng, origin.culture, "militia", int(round(n * float(r["militia_share"]))), Gender.troop_women(sim.world, g.clan))
 	g.journey = {"kind": "settlers", "at": site, "from": origin.id, "culture": origin.culture}
+	if founder != "":
+		g.journey["founder"] = founder
 	_set_off(sim, g, origin, site)
+	return g
 
 
 ## Where settlers from `origin` found their village: of `samples` random hexes near their
@@ -345,7 +355,7 @@ static func found_village(sim: WorldSim, g: Group) -> Market:
 	for s in w.settlements:
 		id = maxi(id, int(s["id"]))
 	id += 1
-	var founder := sim.units.random_name(sim.rng, culture, false)
+	var founder: String = g.journey.get("founder", sim.units.random_name(sim.rng, culture, false))
 	var s := {"id": id, "name": "%s's steading" % founder, "role": "village", "source_kind": "village",
 		"x": g.pos.x, "y": g.pos.y, "pos": g.pos, "hex": w.hex_at(g.pos), "clan": g.clan, "faction": culture,
 		"population": g.people, "defences": "none",
