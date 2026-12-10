@@ -73,7 +73,11 @@ func _build(ground: BattleTerrain, p_spec: Dictionary, field: Vector2, apart: fl
 	fear = float(kind.get("fear", 0.0))
 	sea_behind = bool(kind.get("sea_behind", false))
 	var rr: Dictionary = rules["radius"]
-	var across := clampf(sqrt(float(spec.get("people", 1000))) * float(rr["per_sqrt_people"]), float(rr["min"]), float(rr["max"]))
+	# as big as its houses need: people / per_house, each on its plot, at the kind's density
+	var houses := float(spec.get("people", 1000)) / float(rr["per_house"])
+	var plot := _plot()
+	var area := houses * plot * plot / maxf(0.05, float(kind.get("density", 0.5))) * float(rr["extra"])
+	var across := clampf(2.0 * sqrt(area / PI), float(rr["min"]), float(rr["max"]))
 	if kind.has("size"):
 		across = float(kind["size"])
 	radius = across * 0.5
@@ -94,6 +98,15 @@ func _build(ground: BattleTerrain, p_spec: Dictionary, field: Vector2, apart: fl
 
 
 # --- layout ------------------------------------------------------------------------
+
+func _style() -> Dictionary:
+	var styles: Dictionary = rules["buildings"]["styles"]
+	return styles.get(String(spec.get("culture", "")), styles["_default"])
+
+
+func _plot() -> float:
+	return float(_style().get("plot", rules["buildings"]["plot"]))
+
 
 func _ring_radius(at: float) -> float:
 	# negative and above -1: a share of the radius inside it (an inner fort); else metres
@@ -320,9 +333,10 @@ func _make_gates() -> void:
 			for gate in gates:
 				if int(gate["ring"]) != 0:
 					continue
-				for step in range(0, int(float(water[1]) + float(water[2]) + 6.0)):
-					for w in range(-3, 4):
-						var c: Vector2 = gate["pos"] + gate["n"] * float(step) + Vector2(-gate["n"].y, gate["n"].x) * float(w)
+				# every half metre, so no cell is skipped on a slant
+				for step in range(0, int((float(water[1]) + float(water[2]) + 6.0) * 2.0)):
+					for w in range(-6, 7):
+						var c: Vector2 = gate["pos"] + gate["n"] * (step * 0.5) + Vector2(-gate["n"].y, gate["n"].x) * (w * 0.5)
 						var i := idx(c)
 						if i >= 0 and cell[i] == WATER:
 							cell[i] = FREE
@@ -376,9 +390,8 @@ func _make_towers() -> void:
 ## density, leaving lanes from the gates to the middle and a square in the middle.
 func _make_buildings() -> void:
 	var b: Dictionary = rules["buildings"]
-	var styles: Dictionary = b["styles"]
-	var style: Dictionary = styles.get(String(spec.get("culture", "")), styles["_default"])
-	var plot := float(b["plot"])
+	var style := _style()
+	var plot := _plot()
 	var density := float(kind.get("density", 0.3))
 	var angle := _rng.randf_range(0.0, PI * 0.5)
 	var u := Vector2.from_angle(angle)
@@ -388,7 +401,8 @@ func _make_buildings() -> void:
 	var n := int(extent * 2.0 / plot) + 1
 	for j in n:
 		for i in n:
-			var c := centre + u * ((i - n * 0.5) * plot) + v * ((j - n * 0.5) * plot)
+			# a little off the grid, so no rows show
+			var c := centre + u * ((i - n * 0.5) * plot + _rng.randf_range(-1.0, 1.0)) + v * ((j - n * 0.5) * plot + _rng.randf_range(-1.0, 1.0))
 			var ci := idx(c)
 			if ci < 0 or cell[ci] != FREE:
 				continue
@@ -398,15 +412,15 @@ func _make_buildings() -> void:
 				continue
 			if line and (c.x < line_x + 15.0 or absf(c.y - centre.y) > radius * 1.5):
 				continue
-			if c.distance_to(centre) < 14.0:
+			if c.distance_to(centre) < 10.0:
 				continue # the square
 			var clear := true
 			for ri in rings.size():
-				if _dist_to_ring(ri, c) < 9.0:
+				if _dist_to_ring(ri, c) < 6.0:
 					clear = false
 					break
 			for gate in gates:
-				if Geometry2D.get_closest_point_to_segment(c, gate["in"], centre).distance_to(c) < 6.0:
+				if Geometry2D.get_closest_point_to_segment(c, gate["in"], centre).distance_to(c) < 4.0:
 					clear = false
 			if clear and _rng.randf() < density:
 				cands.append(c)
@@ -417,11 +431,12 @@ func _make_buildings() -> void:
 		var size := Vector2(s, s)
 		match style["shape"]:
 			"long":
-				size = Vector2(s, clampf(s * 0.4, 5.0, 8.0))
+				size = Vector2(s, clampf(s * 0.4, 3.5, 6.0))
 			"square":
 				size = Vector2(s, s * _rng.randf_range(0.7, 1.0))
-		size = size.min(Vector2.ONE * (plot - 3.0) if not hall else Vector2.ONE * (plot * 1.6))
-		var bd := {"pos": c, "size": size, "angle": angle + (PI * 0.5 if _rng.randf() < 0.5 else 0.0), "shape": style["shape"], "roof": style["roof"], "wall": 3.0, "hall": hall}
+		var room := plot - 1.5
+		size = size.min(Vector2(room * (1.25 if style["shape"] == "long" else 1.0), room) * (1.5 if hall else 1.0))
+		var bd := {"pos": c, "size": size, "angle": angle + (PI * 0.5 if style["shape"] != "long" and _rng.randf() < 0.5 else 0.0) + _rng.randf_range(-0.15, 0.15), "shape": style["shape"], "roof": style["roof"], "wall": float(b["wall"]), "hall": hall}
 		buildings.append(bd)
 		_raster_building(bd)
 
@@ -432,7 +447,7 @@ func _raster_building(bd: Dictionary) -> void:
 	var u := Vector2.from_angle(float(bd["angle"]))
 	var v := Vector2(-u.y, u.x)
 	var reach := size.length() * 0.5 + 1.0
-	var top := clampi(int((float(bd["wall"]) + 2.5) * 10.0), 0, 255)
+	var top := clampi(int((float(bd["wall"]) + minf(bd["size"].x, bd["size"].y) * 0.35) * 10.0), 0, 255)
 	for y in range(int(c.y - reach - origin.y), int(c.y + reach - origin.y) + 1):
 		for x in range(int(c.x - reach - origin.x), int(c.x + reach - origin.x) + 1):
 			if x < 0 or y < 0 or x >= gw or y >= gh:

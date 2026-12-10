@@ -5,10 +5,10 @@ extends RefCounted
 ## from boxes, cylinders and roofs (no outside models), all in one mesh coloured per vertex.
 
 const COLOURS := {
-	"palisade": Color(0.45, 0.33, 0.2), "stockade": Color(0.4, 0.3, 0.19), "stone_wall": Color(0.62, 0.6, 0.55),
+	"palisade": Color(0.45, 0.33, 0.2), "stockade": Color(0.4, 0.3, 0.19), "stone_wall": Color(0.47, 0.45, 0.41),
 	"brick_wall": Color(0.7, 0.55, 0.4), "mud_wall": Color(0.66, 0.53, 0.36), "compound_wall": Color(0.72, 0.62, 0.46),
 	"hedge": Color(0.22, 0.32, 0.14), "wagons": Color(0.5, 0.38, 0.24), "gate": Color(0.3, 0.2, 0.12),
-	"tower": Color(0.5, 0.44, 0.36), "water": Color(0.22, 0.34, 0.42, 0.9)}
+	"tower": Color(0.42, 0.38, 0.32), "water": Color(0.22, 0.34, 0.42, 0.9)}
 const WALLS := {"thatch": Color(0.62, 0.52, 0.38), "tile": Color(0.85, 0.82, 0.74), "flat": Color(0.72, 0.6, 0.44),
 	"hide": Color(0.68, 0.6, 0.48), "felt": Color(0.86, 0.82, 0.72)}
 const ROOFS := {"thatch": Color(0.6, 0.5, 0.28), "tile": Color(0.62, 0.3, 0.2), "flat": Color(0.68, 0.56, 0.4),
@@ -129,23 +129,25 @@ func _building(bd: Dictionary) -> void:
 	rc = rc * (1.9 - j)
 	wc.a = 1.0
 	rc.a = 1.0
-	var y0 := _y(c) - 0.6
-	var wall := float(bd["wall"]) * (1.3 if bd["hall"] else 1.0)
+	var y0 := _y(c) - 0.4
+	var wall := float(bd["wall"]) * (1.2 if bd["hall"] else 1.0)
+	var top := y0 + 0.4 + wall
+	var low := minf(size.x, size.y)
 	match bd["shape"]:
 		"round":
-			_cylinder(c, size.x * 0.5, y0, y0 + 0.6 + wall, wc)
-			_cone(c, size.x * 0.55, y0 + 0.6 + wall, y0 + 0.6 + wall + size.x * 0.45, rc)
+			_cylinder(c, size.x * 0.5, y0, top, wc, 10)
+			_cone(c, size.x * 0.56, top, top + size.x * 0.35, rc, 10)
 		"long":
-			_rect(c, size, ang, y0, y0 + 0.6 + wall, wc)
-			_gable(c, size * Vector2(1.04, 1.15), ang, y0 + 0.6 + wall, y0 + 0.6 + wall + size.y * 0.55, rc)
+			_rect(c, size, ang, y0, top, wc)
+			_gable(c, size * Vector2(1.04, 1.15), ang, top, top + low * 0.45, rc)
 		_:
-			_rect(c, size, ang, y0, y0 + 0.6 + wall, wc)
+			_rect(c, size, ang, y0, top, wc)
 			if roof == "flat":
-				_rect(c, size * 1.02, ang, y0 + 0.6 + wall, y0 + 0.9 + wall, rc)
+				_rect(c, size * 1.02, ang, top, top + 0.25, rc)
 			elif roof == "tile":
-				_pyramid(c, size * 1.08, ang, y0 + 0.6 + wall, y0 + 0.6 + wall + minf(size.x, size.y) * 0.3, rc)
+				_pyramid(c, size * 1.08, ang, top, top + low * 0.28, rc)
 			else:
-				_gable(c, size * 1.1, ang, y0 + 0.6 + wall, y0 + 0.6 + wall + minf(size.x, size.y) * 0.45, rc)
+				_gable(c, size * 1.1, ang, top, top + low * 0.4, rc)
 
 
 # --- shapes ----------------------------------------------------------------------
