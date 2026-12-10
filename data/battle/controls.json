@@ -34,5 +34,6 @@
  "faster": "Equal",
  "slower": "Minus",
  "centre": "C",
- "_doc_view": "faster / slower: time runs 1, 2, 4 or 8 times as fast; drag with the right mouse button to look elsewhere on the field; centre: follow the hero again."
+ "_doc_view": "faster / slower: time runs 1, 2, 4 or 8 times as fast; drag with the right mouse button to look elsewhere on the field; centre: follow the hero again.",
+ "rally": "R"
 }

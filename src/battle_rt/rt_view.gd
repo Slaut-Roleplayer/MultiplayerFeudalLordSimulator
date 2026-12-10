@@ -99,7 +99,7 @@ func _read_hero() -> void:
 		v.x += 1
 	sim.hero_move = v
 	sim.hero_aim = to_world(get_local_mouse_position())
-	sim.hero_attack = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	sim.hero_attack = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not _mini_rect().has_point(get_local_mouse_position())
 
 
 func _living() -> Dictionary:
@@ -142,6 +142,12 @@ func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and _drag:
 		cam -= e.relative / zoom
 		cam = cam.clamp(Vector2.ZERO, sim.field)
+		_free = true
+		accept_event()
+		return
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _mini_rect().has_point(e.position):
+		# a click on the minimap: look there
+		cam = (e.position - _mini_rect().position) / _mini_rect().size * sim.field
 		_free = true
 		accept_event()
 		return
@@ -198,6 +204,8 @@ func _key_order(e: InputEventKey) -> void:
 		speed = maxf(1.0, speed / 2.0)
 	elif k == _key(keys["centre"]):
 		_free = false
+	elif k == _key(keys["rally"]):
+		sim.rally()
 	elif k == _key(keys["retreat"]):
 		var now := Time.get_ticks_msec() / 1000.0
 		if now - _escape_at < 2.0:
@@ -305,11 +313,14 @@ func _draw_hud() -> void:
 		var left: int = sim.groups[s].fit_count() - sim._active_count(s) # not on the field
 		_text(Vector2(224, y - 2), "%s%s" % ["yours" if s == 0 else "theirs", "  (%d kept back)" % left if left > 0 else ""], Color(0.9, 0.9, 0.85), 12)
 		y += 18.0
+	if sim.hero != null and sim.hero.active():
+		var wait := float(sim.r["rally"]["cooldown"]) - (sim.time - sim.rally_at)
+		_text(Vector2(16, y + 4), ("%s: rally your men" % _label(keys["rally"])) if wait <= 0.0 else "rally again in %d s" % ceili(wait), Color(1, 0.85, 0.4) if wait <= 0.0 else Color(0.7, 0.68, 0.6), 12)
 	var lab := PackedStringArray()
 	for d in ["up", "left", "down", "right"]:
 		lab.append(OS.get_keycode_string(DisplayServer.keyboard_get_label_from_physical(_key(keys[d]))))
-	var help := "%s move · mouse aim · click strike · 1-4/0 groups · F1 move F2 follow F3 hold F4 charge · F5-F9 formations · F10 fire · F11 skirmish · Space pause · %s/%s speed · right-drag look · %s follow · Esc×2 retreat" % ["".join(lab),
-		_label(keys["faster"]), _label(keys["slower"]), _label(keys["centre"])]
+	var help := "%s move · mouse aim · click strike · 1-4/0 groups · F1 move F2 follow F3 hold F4 charge · F5-F9 formations · F10 fire · F11 skirmish · Space pause · %s/%s speed · right-drag look · %s follow · %s rally · Esc×2 retreat" % ["".join(lab),
+		_label(keys["faster"]), _label(keys["slower"]), _label(keys["centre"]), _label(keys["rally"])]
 	_text(Vector2(12, size.y - 12), help, Color(0.85, 0.82, 0.74), 12)
 	var lines: Array = sim.log.slice(maxi(0, sim.log.size() - 3))
 	for i in lines.size():
@@ -335,10 +346,17 @@ func _draw_hud() -> void:
 
 
 ## The whole field in a corner: the ground's colour, both sides' men as dots, the view.
-func _draw_minimap() -> void:
+func _mini_rect() -> Rect2:
 	var w := 240.0
 	var h := w * sim.field.y / sim.field.x
-	var at := Vector2(size.x - w - 10.0, size.y - h - 30.0)
+	return Rect2(Vector2(size.x - w - 10.0, size.y - h - 30.0), Vector2(w, h))
+
+
+func _draw_minimap() -> void:
+	var mr := _mini_rect()
+	var w := mr.size.x
+	var h := mr.size.y
+	var at := mr.position
 	var k := w / sim.field.x
 	draw_rect(Rect2(at - Vector2(2, 2), Vector2(w + 4, h + 4)), Color(0, 0, 0, 0.6))
 	if _mini == null:
@@ -405,7 +423,11 @@ func _draw_banners() -> void:
 			var p := to_screen(gi["centre"]) - Vector2(0, maxf(18.0, 8.0 * zoom))
 			if p.x < -50 or p.y < -20 or p.x > size.x + 50 or p.y > size.y + 20:
 				continue
-			var t := "%s %d" % [SHORT[gr], gi["men"]]
+			var running := 0
+			for m in sim.soldiers:
+				if m.side == s and m.group == gr and m.fleeing and not m.gone:
+					running += 1
+			var t := "%s %d%s" % [SHORT[gr], gi["men"], (" (%d running)" % running) if running > 0 else ""]
 			var w := _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 			var col: Color = colours[s]
 			draw_rect(Rect2(p - Vector2(w * 0.5 + 4, 12), Vector2(w + 8, 16)), Color(col.r * 0.4, col.g * 0.4, col.b * 0.4, 0.75))

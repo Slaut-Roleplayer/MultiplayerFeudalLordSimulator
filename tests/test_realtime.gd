@@ -88,7 +88,7 @@ func _init() -> void:
 	lord.traits = ["patient", "paranoid", "brave"]
 	check(RTCommanders.for_army(units, {foot: 100}, lord) == 14, "a patient, wary lord defends")
 	lord.traits = ["brave"]
-	check(RTCommanders.for_army(units, {foot: 100}, lord) == 1, "a brave lord attacks")
+	check(RTCommanders.for_army(units, {foot: 100}, lord) == 20, "a brave lord attacks")
 	lord.traits = []
 	check(RTCommanders.for_army(units, {foot: 100}, lord) == int(gen["default"]), "no telling traits: the default")
 
@@ -201,13 +201,16 @@ func _volley(sim: RTSim, units: UnitDB, woods: bool) -> int:
 				g.trees[y * g.cols + x] = 1
 	sim.ground = g
 	sim.arrows.clear()
-	var target := RTSoldier.new()
-	target.side = 1
-	target.pos = Vector2(420, 550)
-	target.hp = 1.0e9
-	target.facing = Vector2.RIGHT # his back to the shots: no shield
-	sim.soldiers = [target]
-	var hp0 := target.hp
+	# a rank of men, side on, their backs to the shots (no shields): count every hit
+	var rank: Array[RTSoldier] = []
+	for j in 15:
+		var t := RTSoldier.new()
+		t.side = 1
+		t.pos = Vector2(420, 544 + j * 0.8)
+		t.hp = 1.0e9
+		t.facing = Vector2.RIGHT
+		rank.append(t)
+	sim.soldiers = rank
 	var hits := 0
 	for i in 200:
 		var a := RTSoldier.new()
@@ -217,12 +220,17 @@ func _volley(sim: RTSim, units: UnitDB, woods: bool) -> int:
 		a.atk = 5.0
 		a.pos = Vector2(250, 550)
 		a.group = "missile"
-		sim._shoot(a, target)
-		var before := target.hp
+		sim._shoot(a, rank[7])
+		var before := 0.0
+		for t in rank:
+			before += t.hp
 		for k in 120:
 			sim._rehash()
 			sim._arrows_step(1.0 / 30.0)
-		if target.hp < before:
+		var after := 0.0
+		for t in rank:
+			after += t.hp
+		if after < before:
 			hits += 1
 	return hits
 

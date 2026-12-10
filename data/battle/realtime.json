@@ -135,7 +135,7 @@
   "personalities": [
    {
     "name": "aggressive",
-    "commander": 1,
+    "commander": 20,
     "traits": [
      "brave",
      "wrathful",
@@ -426,5 +426,12 @@
   "foot": 60.0,
   "mounted": 150.0,
   "_doc": "A group ordered to charge (or engage a group) advances in its formation until the enemy it goes for is this close (metres), then runs in."
+ },
+ "rally": {
+  "_doc": "The hero's rally (RTSim.rally): once every cooldown seconds, his side's spirits rise by morale, and his men running within radius metres of him turn back. Struck down, he costs his side fallen spirits.",
+  "cooldown": 60.0,
+  "morale": 10.0,
+  "radius": 40.0,
+  "fallen": 15.0
  }
 }

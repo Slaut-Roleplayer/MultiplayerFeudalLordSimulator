@@ -948,6 +948,7 @@ func _fall(t: RTSoldier, from := "front") -> void:
 	t.gone = true
 	if t == hero:
 		log.append("You are struck down! Your men fight on without you.")
+		morale[0] -= float(r["rally"]["fallen"])
 		return
 	var g: Group = groups[t.side]
 	if rng.randf() < _wound_p[t.side]:
@@ -1036,6 +1037,26 @@ func finish(winner: int, routed: int, retreat := false) -> void:
 		log.append("Both sides draw off.")
 	report = {"winner": winner, "lost": lost, "wounded": hurt, "routed": routed, "terrain": terrain.get("name", ""),
 		"log": log, "start": start_men, "retreat": retreat}
+
+
+## The hero rallies his men: spirits up, the runners near him turn back. False if he can't yet.
+var rally_at := -1000.0
+
+
+func rally() -> bool:
+	var rr: Dictionary = r["rally"]
+	if hero == null or not hero.active() or time - rally_at < float(rr["cooldown"]):
+		return false
+	rally_at = time
+	morale[0] = minf(100.0, morale[0] + float(rr["morale"]))
+	var back := 0
+	for m in soldiers:
+		if m.side == 0 and m.fleeing and not m.gone and m.alive and m.pos.distance_to(hero.pos) < float(rr["radius"]):
+			m.fleeing = false
+			back += 1
+	log.append("You rally your men!" + (" %d turn back." % back if back > 0 else ""))
+	events.append({"kind": "run_in", "pos": hero.pos, "mounted": false})
+	return true
 
 
 ## The player calls the retreat: his men leave the field, the enemy holds it.

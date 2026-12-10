@@ -86,6 +86,8 @@ keyboard's letters); every key can be changed in controls.json.
   F8 square, F9 wedge.
 - Fire: F10 fire at will / hold fire, F11 skirmish (archers keep their distance).
 - Space pauses, the mouse wheel zooms, Escape twice retreats.
+- R rallies your men (once a minute): your side's spirits rise by 10, and your men running
+  within 40 m of you turn back. Struck down, you cost your side 15.
 - = and - (by key position) run time 1, 2, 4 or 8 times as fast; drag with the right mouse
   button to look elsewhere; C follows the hero again.
 
@@ -135,7 +137,7 @@ personality, the one with most of his traits (the default, cunning, on a tie or 
 
 | personality | traits | general |
 |---|---|---|
-| aggressive | brave, wrathful, proud, ambitious | 1: everyone charges |
+| aggressive | brave, wrathful, proud, ambitious | 20: attacks as one army (since the 3 x 2 km field) |
 | defensive | craven, patient, paranoid, content | 14: lets the enemy come and breaks him on his line |
 | cunning (default) | deceitful, diligent | 13: hammer and anvil |
 
