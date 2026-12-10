@@ -28,7 +28,8 @@ var zoom := 1.0
 var cam := Vector2.ZERO
 var paused := false
 var _acc := 0.0
-var _fallen: Array[Dictionary] = [] # {pos, side}
+var _fallen: Array[Dictionary] = [] # {pos, side, man, at (battle time)}
+var _men: MenSprites # the men as figures, when zoomed in
 var _marks: Array[Dictionary] = [] # orders given: {pos, at (ms)}
 var _escape_at := -100.0
 var _over_at := -1.0
@@ -280,7 +281,11 @@ func _draw() -> void:
 	if sim.siege != null:
 		_draw_siege()
 	var rad := maxf(float(sim.r["radius"]) * zoom, 2.5) # men stay visible when zoomed out
+	var figures := _figures()
 	for f in _fallen:
+		if figures and f.get("man") != null:
+			_draw_fallen(f)
+			continue
 		# the fallen lie where they fell, darkened, a stain under them
 		var p := to_screen(f["pos"])
 		draw_circle(p + Vector2(rad * 0.3, rad * 0.2), rad * 1.1, Color(0.3, 0.05, 0.03, 0.35))
@@ -314,7 +319,57 @@ func _draw() -> void:
 	_draw_minimap()
 
 
+## Zoomed in far enough to draw men as figures, not circles.
+func _figures() -> bool:
+	var sr: Dictionary = sim.r["view"]["sprites"]
+	if zoom < float(sr["from"]):
+		return false
+	if _men == null:
+		_men = MenSprites.new(sr)
+	return true
+
+
+## A fallen man, as he fell: the death row played once, then its last frame.
+func _draw_fallen(f: Dictionary) -> void:
+	var m: RTSoldier = f["man"]
+	var p := to_screen(f["pos"])
+	var t := sim.time - float(f["at"])
+	var col: Color = colours[f["side"]]
+	var dim := Color(0.8, 0.8, 0.8)
+	if m.mounted:
+		_men.draw_horse(self, m, p, zoom, ["death", _men._once(t, 1.6)], dim)
+	_men.draw_man(self, m, p, zoom, ["death", _men._once(t, float(_men.meta["seconds"]["death"]))], col.darkened(0.4), dim)
+
+
+func _draw_figure(m: RTSoldier) -> void:
+	var p := to_screen(m.pos)
+	var sr: Dictionary = sim.r["view"]["sprites"]
+	var col: Color = colours[m.side]
+	var tint := Color.WHITE
+	if m.fleeing:
+		col = col.lerp(Color(0.6, 0.6, 0.6), 0.5)
+	if sim.time - m.hit_at < 0.25:
+		tint = Color(1.6, 1.4, 1.3)
+	var r := float(sr["disc"]) * zoom * (1.6 if m.mounted else 1.0)
+	if m.side == 0 and m.group in selected and m != sim.hero:
+		draw_arc(p, r + 2.0, 0, TAU, 20, Color(1, 1, 1, 0.5), 1.0)
+	draw_circle(p, r, Color(col, float(sr["disc_alpha"])))
+	if m == sim.hero:
+		draw_arc(p, r + 2.5, 0, TAU, 28, Color(1.0, 0.82, 0.3), 2.0)
+	if m.mounted:
+		_men.draw_horse(self, m, p, zoom, _men.horse_pose(m, sim.time), tint)
+	_men.draw_man(self, m, p, zoom, _men.pose_of(m, sim.time), col, tint)
+	if m == sim.hero:
+		var w := 26.0
+		var top := p + Vector2(-w * 0.5, -r - 0.9 * zoom - 6.0)
+		draw_rect(Rect2(top, Vector2(w, 4.0)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(top, Vector2(w * clampf(m.hp / m.max_hp, 0.0, 1.0), 4.0)), Color(0.85, 0.2, 0.15))
+
+
 func _draw_man(m: RTSoldier, rad: float) -> void:
+	if _men != null and zoom >= float(sim.r["view"]["sprites"]["from"]):
+		_draw_figure(m)
+		return
 	var p := to_screen(m.pos)
 	var col: Color = colours[m.side]
 	if m.fleeing:
@@ -653,7 +708,7 @@ func _sounds(delta: float) -> void:
 	var near := 0.0
 	for e in sim.events:
 		if e["kind"] == "fall":
-			_fallen.append({"pos": e["pos"], "side": e["side"]})
+			_fallen.append({"pos": e["pos"], "side": e["side"], "man": e.get("man"), "at": sim.time})
 			continue
 		if not view.has_point(e["pos"]):
 			continue

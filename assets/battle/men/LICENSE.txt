@@ -1,0 +1,8 @@
+Men and horses seen from straight above, rendered by tools/sprite_bake from Quaternius models,
+all CC0 1.0 Universal (https://quaternius.com, licence in each pack):
+- Universal Base Characters (Superhero_Male_FullBody, Superhero_Female_FullBody)
+- Modular Character Outfits - Fantasy (Peasant, Ranger)
+- Universal Animation Library 1 and 2 (the animations)
+- Ultimate RPG Items (Sword, Axe_small, Bow_Wooden)
+- Ultimate Animated Animals (Horse, Horse_White)
+The spear and the shield are made in the bake script. The renders are CC0 too.

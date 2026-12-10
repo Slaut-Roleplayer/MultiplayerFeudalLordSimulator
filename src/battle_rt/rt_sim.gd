@@ -238,6 +238,7 @@ func _make(s: int, k: String) -> RTSoldier:
 	var gear := _gear_for(s, g, k)
 	m.atk = (float(units.rules["base"]["atk"]) + float(t["atk"]) + units.item_power(gear[0])) * rank
 	m.def = float(units.rules["base"]["def"]) + float(t["def"]) + units.item_power(gear[1])
+	m.armour = units.item_kind(gear[1]) if gear[1] != "" else ""
 	if m.shield:
 		m.shield_def = units.item_power(units.shield()) * 0.6
 		m.def += m.shield_def
@@ -283,6 +284,7 @@ func _make_hero(h: Hero) -> RTSoldier:
 		m.weapon = "melee"
 	m.atk = float(hr["atk"]) + units.item_power(w) + float(hr["per_strength"]) * h.attribute("strength")
 	m.def = float(hr["def"]) + units.item_power(h.equipment.get("armour", "")) + float(hr["per_agility"]) * h.attribute("agility")
+	m.armour = units.item_kind(h.equipment.get("armour", "")) if h.equipment.get("armour", "") != "" else ""
 	m.mounted = h.equipment.get("mount", "") != ""
 	m.hp = float(hr["hp"])
 	m.max_hp = m.hp
@@ -951,12 +953,15 @@ func _strike(m: RTSoldier, t: RTSoldier) -> void:
 
 
 func _blow(m: RTSoldier, t: RTSoldier) -> void:
+	m.struck_at = time
 	var from := _quarter(t, m.pos)
 	var def := _def_of(t, m.mounted, from)
 	var bm := float(_g["blow_max"])
 	var up := clampf(1.0 + float(_g["blow_per_metre"]) * (ground.height_at(m.pos) - ground.height_at(t.pos)), 1.0 - bm, 1.0 + bm)
 	var hit := clampf(m.atk * up / (m.atk * up + def), float(r["hit"]["min"]), float(r["hit"]["max"]))
 	if rng.randf() > hit:
+		if t.shield:
+			t.blocked_at = time
 		events.append({"kind": "block" if t.shield else "hit", "pos": t.pos})
 		return
 	events.append({"kind": "hit", "pos": t.pos})
@@ -1021,6 +1026,7 @@ func _shoot(m: RTSoldier, t: RTSoldier) -> void:
 		return
 	m.cooldown = float(wr["reload"]) * rng.randf_range(0.85, 1.15)
 	m.ammo -= 1
+	m.shot_at = time
 	events.append({"kind": "shot", "pos": m.pos})
 	var v0 := float(wr["arrow_speed"])
 	var g := float(wr["gravity"])
@@ -1136,7 +1142,7 @@ func _hurt(t: RTSoldier, dmg: float, by := "", how := "", from := "front") -> vo
 func _fall(t: RTSoldier, from := "front") -> void:
 	t.alive = false
 	t.gone = true
-	events.append({"kind": "fall", "pos": t.pos, "side": t.side})
+	events.append({"kind": "fall", "pos": t.pos, "side": t.side, "man": t})
 	if t == hero:
 		log.append("You are struck down! Your men fight on without you.")
 		morale[0] -= float(r["rally"]["fallen"])

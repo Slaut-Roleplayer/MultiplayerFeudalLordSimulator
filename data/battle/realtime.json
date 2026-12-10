@@ -577,6 +577,23 @@
    "ranged": 2.2
   },
   "mounted": 0.6,
-  "pan": 900.0
+  "pan": 900.0,
+  "sprites": {
+   "_doc": "Men drawn as figures seen from above (MenSprites, assets/battle/men) from from pixels a metre up; circles below that. A blow plays the strike row over strike seconds, a shot holds the shoot row shoot seconds, a block the block row block seconds. Men walk from walk_from m/s and run from run_from, their steps timed for walk_speed and run_speed; horses walk from walk_from and gallop from gallop_from, timed for horse_walk_speed and gallop_speed. The disc under each man shows his side (disc: its radius in metres, disc_alpha); his shield takes his side's colour at team_alpha.",
+   "from": 6.0,
+   "strike": 0.7,
+   "shoot": 1.2,
+   "block": 0.6,
+   "walk_from": 0.3,
+   "run_from": 2.2,
+   "walk_speed": 1.4,
+   "run_speed": 3.0,
+   "gallop_from": 4.5,
+   "horse_walk_speed": 1.8,
+   "gallop_speed": 8.0,
+   "disc": 0.45,
+   "disc_alpha": 0.55,
+   "team_alpha": 0.8
+  }
  }
 }

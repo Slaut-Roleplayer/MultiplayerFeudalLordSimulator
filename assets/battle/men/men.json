@@ -1,0 +1,64 @@
+{
+	"facing": "down",
+	"frame_m": 2.8,
+	"frame_px": 96,
+	"frames": 8,
+	"horse": {
+		"frame_m": 3.36,
+		"frame_px": 144,
+		"rows": [
+			"idle",
+			"walk",
+			"run",
+			"death"
+		],
+		"sheets": [
+			"horse",
+			"horse_white"
+		]
+	},
+	"rows": [
+		"idle",
+		"walk",
+		"run",
+		"strike",
+		"block",
+		"hit",
+		"death",
+		"ride",
+		"shoot"
+	],
+	"seconds": {
+		"block": 1.23,
+		"death": 2.4,
+		"hit": 0.33,
+		"idle": 2.5,
+		"ride": 1.67,
+		"run": 0.93,
+		"shoot": 0.17,
+		"strike": 1.53,
+		"walk": 1.33
+	},
+	"sheets": [
+		"m_light_sword",
+		"m_light_sword_shield",
+		"m_light_spear",
+		"m_light_spear_shield",
+		"m_light_bow",
+		"m_medium_sword",
+		"m_medium_sword_shield",
+		"m_medium_spear",
+		"m_medium_spear_shield",
+		"m_medium_bow",
+		"f_light_sword",
+		"f_light_sword_shield",
+		"f_light_spear",
+		"f_light_spear_shield",
+		"f_light_bow",
+		"f_medium_sword",
+		"f_medium_sword_shield",
+		"f_medium_spear",
+		"f_medium_spear_shield",
+		"f_medium_bow"
+	]
+}

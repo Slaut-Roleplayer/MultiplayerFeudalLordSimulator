@@ -76,6 +76,31 @@ they come out. The enemy's commanders are told only what their own men see the s
 and remember where they last saw a group they lost sight of (`commanders_see_all` turns
 this off).
 
+### Men as figures
+
+From 6 pixels a metre up (`view.sprites.from`) the men are drawn as figures seen from straight
+above, not circles: sheets rendered from 3D models by `tools/sprite_bake` (Quaternius, CC0;
+see its README and `assets/battle/men/LICENSE.txt`), one row per action, 8 frames a row,
+turned to where each man faces.
+
+- **Who he looks like**: a man or a woman (the unit's `female`); no armour, a peasant's
+  clothes; any armour, a ranger's leathers. A sword (melee), a spear (polearm) or a bow, and
+  his shield if he has one, tinted his side's colour.
+- **What he is doing**: struck (0.33 s after a blow lands), reeling from a charge, swinging
+  or thrusting (0.7 s after his blow), aiming (1.2 s after a shot), blocking (0.6 s after his
+  shield stops a blow), riding, running (above 2.2 m/s), walking (above 0.3 m/s), or standing.
+  Steps keep time with his speed, and each man is a little out of step with his neighbours.
+- **Horses**: two coats, a horse 2.4 m long, standing, walking or galloping (above 4.5 m/s),
+  the rider sitting on it.
+- **The fallen**: the death fall plays once where he fell, then he lies there, darkened.
+- A disc of his side's colour under each man tells the sides apart; your hero has the gold
+  ring and his life bar, your selected groups a white ring.
+
+Choices made: the man faces down the sheet and is turned by his facing; one angle only
+(from above). Melee weapons are all drawn as swords, as the data has no other melee form.
+Riders are drawn at the spacing the battle gives them, so in a tight wedge the horses
+overlap nose to tail.
+
 ## Arrows
 
 Arrows fly. Each is loosed at 50 m/s from 1.5 m up (2.4 m from a horse), at the low angle

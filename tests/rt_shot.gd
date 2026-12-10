@@ -41,8 +41,19 @@ func _run() -> void:
 		sim = Armies.make(units, w, int(args.get("seed", "1000")), true, ["random", "random"], false, args.get("field", "plain"))
 		sim.commanders = [RTCommanders.make(int(args.get("v0", "20"))), RTCommanders.make(int(args.get("v1", "14")))]
 	var at := float(args.get("at", "200"))
+	var n_step := 0
 	while sim.time < at and sim.state != "done":
 		sim.step(1.0 / 30.0)
+		n_step += 1
+		if args.has("until_fight") and n_step % 30 == 0: # --until_fight=N: stop once N men trade blows
+			var close := 0
+			for m in sim.soldiers:
+				if m.active() and m.target != null and m.pos.distance_to(m.target.pos) < 3.0:
+					close += 1
+			if close >= int(args["until_fight"]):
+				for i in int(args.get("then", "0")) * 30:
+					sim.step(1.0 / 30.0)
+				break
 	root.size = Vector2i(1360, 840)
 	var view := RTView.new()
 	root.add_child(view)
@@ -63,6 +74,17 @@ func _run() -> void:
 			if n > most:
 				most = n
 				best = m.pos
+	if most < 0 or args.has("group"): # nobody at blows yet (or --group=infantry): the thickest crowd
+		most = -1
+		for m in sim.soldiers:
+			if m.active() and (not args.has("group") or m.group == args["group"]):
+				var n := 0
+				for o in sim.soldiers:
+					if o.active() and o.pos.distance_squared_to(m.pos) < 400.0:
+						n += 1
+				if n > most:
+					most = n
+					best = m.pos
 	view.cam = best
 	while not view._baked:
 		await process_frame
