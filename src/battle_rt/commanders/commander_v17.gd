@@ -31,3 +31,14 @@ func _take_ground(sim: RTSim, side: int) -> void:
 	var arch: Dictionary = sim.orders[side]["missile"]
 	if arch["order"] == "move" or arch["order"] == "hold":
 		_order(sim, side, "missile", "move", _arch_spot)
+
+
+## Deployed at once on the ground he chose (archers behind, riders on the wing in the open).
+func deploy(sim: RTSim, side: int) -> void:
+	_spot = _own_high_ground(sim, side, "infantry", sim.u(320.0))
+	_arch_spot = sim.ground.high_ground(_spot - _ahead(side) * sim.u(70.0), sim.u(110.0))
+	sim.deploy(side, ["infantry"], _spot)
+	sim.deploy(side, ["missile"], _arch_spot)
+	var wing := Vector2(0.0, sim.u(240.0))
+	sim.deploy(side, ["cavalry"], sim.ground.open_near(_spot - wing - _ahead(side) * sim.u(40.0)))
+	sim.deploy(side, ["missile_cavalry"], sim.ground.open_near(_spot + wing - _ahead(side) * sim.u(40.0)))

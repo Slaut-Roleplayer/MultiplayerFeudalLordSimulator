@@ -13,8 +13,8 @@ const HORDE := {"rank": "seasoned", "mix": {"archer/noshield/light/mounted": 55,
 
 ## `kinds`: per army, "random" (1-3 random templates) or "horde". `flip`: the second army on
 ## side 0 (the same two armies, sides swapped).
-## The kinds of field the tests go through, one per seed in turn ("+": hilly).
-const FIELDS := ["plain", "forest", "dunes", "scrub", "marsh", "plain+", "forest+", "snow+"]
+## The kinds of field the tests go through, one per seed in turn ("+": hilly, "~": a river).
+const FIELDS := ["plain", "forest+", "dunes", "scrub~", "marsh", "plain+~", "forest", "snow+"]
 
 
 ## `field`: a kind of ground ("+" for hilly); "" for the ground of a random spot on the map.
@@ -60,8 +60,9 @@ static func make(units: UnitDB, w: WorldData, seed: int, same: bool, kinds := ["
 	groups[0].pos = at
 	groups[1].pos = at
 	if field != "":
-		sim.field_kind = field.trim_suffix("+")
-		sim.field_rough = field.ends_with("+")
+		sim.field_kind = field.replace("+", "").replace("~", "")
+		sim.field_rough = field.contains("+")
+		sim.field_river = 2 if field.contains("~") else 0
 		sim.field_seed = seed
 	sim.setup(groups[0], groups[1], units, w, rng, null)
 	return sim

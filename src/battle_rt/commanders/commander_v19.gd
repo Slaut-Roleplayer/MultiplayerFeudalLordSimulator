@@ -19,3 +19,10 @@ func decide(sim: RTSim, side: int) -> void:
 	var ha: Dictionary = sim.orders[side]["missile_cavalry"]
 	if ha["order"] == "move":
 		_order(sim, side, "missile_cavalry", "move", _spot)
+
+
+## Horse archers deployed at once on their high ground, the rest by them.
+func deploy(sim: RTSim, side: int) -> void:
+	_spot = _own_high_ground(sim, side, "missile_cavalry", sim.u(380.0))
+	sim.deploy(side, ["missile_cavalry"], _spot)
+	sim.deploy(side, ["cavalry"], sim.ground.open_near(_spot - _ahead(side) * sim.u(60.0)))

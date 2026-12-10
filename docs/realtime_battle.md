@@ -50,6 +50,21 @@ river. The battle screen renders it live from straight above, following the view
 are circles drawn over it (never smaller than a few pixels), and a minimap shows the whole
 field. `tests/field_views.gd` renders each kind of field from above and in 3D.
 
+## Deployment
+
+A clash opens paused, the men in their formations. Pick groups and point anywhere in your
+half of the field (up to 150 m short of its middle: the line shows it) and press F1: they
+are placed there at once. Space begins the fight. The enemy's commanders that read the
+ground (17, 18, 19) deploy on the ground they chose.
+
+## In the fight
+
+Men flash when struck and stay where they fall. A rider at full charge throws a man on foot
+back 1.5 m and leaves him reeling for a second (no blows, no steps), unless the man holds a
+spear. Each group's name and strength stand over it, for both sides; the news of the fight
+(a group down to half, broken, out of arrows, a side wavering) shows at the top right; your
+hero's life shows over him, his swing as an arc.
+
 ## Controls
 
 By key position, so W A S D on QWERTY are Z Q S D on AZERTY (the help line shows your own

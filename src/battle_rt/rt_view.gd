@@ -24,11 +24,13 @@ var cam := Vector2.ZERO
 var paused := false
 var _acc := 0.0
 var _fallen: Array[Dictionary] = [] # {pos, side}
+var _marks: Array[Dictionary] = [] # orders given: {pos, at (ms)}
 var _escape_at := -100.0
 var _over_at := -1.0
 var _font: Font
 var _vp: SubViewport # the field in 3D (FieldScene), seen from above by _eye
 var _eye: Camera3D
+var deploying := true # before the first unpause: groups are placed, not marched
 var speed := 1.0 # time runs this many times faster (controls.json faster / slower)
 var _free := false # the player dragged the view away: it stops following the hero
 var _drag := false
@@ -43,6 +45,7 @@ func start(p_sim: RTSim, my_colour: Color, their_colour: Color) -> void:
 	focus_mode = Control.FOCUS_ALL
 	_font = ThemeDB.fallback_font
 	cam = sim._home(0, "infantry")
+	paused = true # the battle opens with the deployment
 	zoom = 6.0
 	_vp = SubViewport.new()
 	_vp.own_world_3d = true
@@ -115,6 +118,8 @@ func _note_fallen(before: Dictionary) -> void:
 
 
 func _label(name: String) -> String:
+	if name.length() <= 3 and name.begins_with("F") and name.substr(1).is_valid_int():
+		return name # function keys don't move with the layout
 	return OS.get_keycode_string(DisplayServer.keyboard_get_label_from_physical(_key(name)))
 
 
@@ -166,7 +171,13 @@ func _key_order(e: InputEventKey) -> void:
 			return
 	for name in keys["orders"]:
 		if k == _key(name):
+			if deploying and keys["orders"][name] == "move":
+				var at := sim.deploy(0, selected, to_world(get_local_mouse_position()))
+				_marks.append({"pos": at, "at": Time.get_ticks_msec()})
+				return
 			sim.order(0, selected, keys["orders"][name], to_world(get_local_mouse_position()))
+			if keys["orders"][name] == "move":
+				_marks.append({"pos": to_world(get_local_mouse_position()), "at": Time.get_ticks_msec()})
 			return
 	for name in keys["formations"]:
 		if k == _key(name):
@@ -181,6 +192,7 @@ func _key_order(e: InputEventKey) -> void:
 			return
 	if k == _key(keys["pause"]):
 		paused = not paused
+		deploying = false
 	elif k == _key(keys["faster"]):
 		speed = minf(8.0, speed * 2.0)
 	elif k == _key(keys["slower"]):
@@ -207,9 +219,11 @@ func _draw() -> void:
 	draw_texture(_vp.get_texture(), Vector2.ZERO)
 	var rad := maxf(float(sim.r["radius"]) * zoom, 2.5) # men stay visible when zoomed out
 	for f in _fallen:
+		# the fallen lie where they fell, darkened, a stain under them
 		var p := to_screen(f["pos"])
-		draw_line(p + Vector2(-rad, -rad) * 0.5, p + Vector2(rad, rad) * 0.5, Color(0.2, 0.12, 0.1, 0.6), 1.0)
-		draw_line(p + Vector2(-rad, rad) * 0.5, p + Vector2(rad, -rad) * 0.5, Color(0.2, 0.12, 0.1, 0.6), 1.0)
+		draw_circle(p + Vector2(rad * 0.3, rad * 0.2), rad * 1.1, Color(0.3, 0.05, 0.03, 0.35))
+		draw_circle(p, rad * 0.8, (colours[f["side"]] as Color).darkened(0.6))
+	_draw_marks()
 	for m in sim.soldiers:
 		if m.gone:
 			continue
@@ -218,6 +232,7 @@ func _draw() -> void:
 		var p := to_screen(a["pos"])
 		var v: Vector2 = a["vel"]
 		draw_line(p, p - v.normalized() * maxf(0.8 * zoom, 3.0), Color(0.15, 0.1, 0.05), 1.0)
+	_draw_banners()
 	_draw_hud()
 	_draw_minimap()
 
@@ -227,6 +242,10 @@ func _draw_man(m: RTSoldier, rad: float) -> void:
 	var col: Color = colours[m.side]
 	if m.fleeing:
 		col = col.lerp(Color(0.6, 0.6, 0.6), 0.5)
+	if m.stun > 0.0: # reeling from a charge
+		col = col.darkened(0.35)
+	if sim.time - m.hit_at < 0.25: # struck: a flash
+		col = col.lerp(Color(1, 0.95, 0.85), 0.75)
 	var r := rad * (1.35 if m.mounted else 1.0) * (1.25 if m == sim.hero else 1.0)
 	if m.side == 0 and m.group in selected and m != sim.hero:
 		draw_arc(p, r + 2.0, 0, TAU, 14, Color(1, 1, 1, 0.5), 1.0)
@@ -234,6 +253,13 @@ func _draw_man(m: RTSoldier, rad: float) -> void:
 	draw_arc(p, r, 0, TAU, 14, Color(0, 0, 0, 0.6), 1.0)
 	if m == sim.hero:
 		draw_arc(p, r + 2.5, 0, TAU, 20, Color(1.0, 0.82, 0.3), 2.0)
+		if sim.time - sim.swing_at < 0.15: # his swing
+			var reach := (float(sim.r["weapons"][m.weapon]["reach"]) + 0.7) * zoom + r
+			draw_arc(p, maxf(reach, r + 6.0), m.facing.angle() - 1.0, m.facing.angle() + 1.0, 12, Color(1, 1, 0.9, 0.8), 2.0)
+		# his life, over his head
+		var w := 26.0
+		draw_rect(Rect2(p + Vector2(-w * 0.5, -r - 10.0), Vector2(w, 4.0)), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(p + Vector2(-w * 0.5, -r - 10.0), Vector2(w * clampf(m.hp / m.max_hp, 0.0, 1.0), 4.0)), Color(0.85, 0.2, 0.15))
 	if m.mounted:
 		draw_arc(p, r * 0.55, 0, TAU, 10, Color(0, 0, 0, 0.35), 1.0)
 	var f := m.facing
@@ -284,7 +310,15 @@ func _draw_hud() -> void:
 	var lines: Array = sim.log.slice(maxi(0, sim.log.size() - 3))
 	for i in lines.size():
 		_text(Vector2(size.x - 520, 26 + i * 18), lines[i], Color(0.95, 0.92, 0.84), 13)
-	if paused:
+	if deploying:
+		var t := "Deploy: pick a group (1-4, 0 all), point anywhere in your half and press %s to place it there. %s to begin." % [_label(_order_key("move")), _label(keys["pause"])]
+		var w := _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		draw_rect(Rect2(Vector2(size.x * 0.5 - w * 0.5 - 10, 54), Vector2(w + 20, 28)), Color(0, 0, 0, 0.65))
+		_text(Vector2(size.x * 0.5 - w * 0.5, 74), t, Color(1, 0.88, 0.5), 15)
+		# the half he may deploy in
+		var edge := to_screen(Vector2(sim.field.x * 0.5 - float(sim.r["deploy_margin"]), 0)).x
+		draw_line(Vector2(edge, 0), Vector2(edge, size.y), Color(1, 0.9, 0.5, 0.5), 2.0)
+	elif paused:
 		_text(size * 0.5 - Vector2(40, 0), "Paused", Color(1, 1, 1), 24)
 	if speed > 1.0:
 		_text(Vector2(size.x * 0.5 - 20, 26), "×%d" % int(speed), Color(1, 0.85, 0.4), 18)
@@ -342,3 +376,40 @@ func _minimap_image() -> ImageTexture:
 				c = Color(0.25, 0.4, 0.55) if g.deep(p) else Color(0.45, 0.55, 0.6)
 			img.set_pixel(x, y, c)
 	return ImageTexture.create_from_image(img)
+
+
+## Where the player last sent his men: a ring that fades.
+func _draw_marks() -> void:
+	var now := Time.get_ticks_msec()
+	for mk in _marks.duplicate():
+		var age := (now - int(mk["at"])) / 1500.0
+		if age >= 1.0:
+			_marks.erase(mk)
+			continue
+		var p := to_screen(mk["pos"])
+		draw_arc(p, 10.0 + age * 14.0, 0, TAU, 24, Color(1, 0.9, 0.5, 1.0 - age), 2.0)
+
+
+## Each group's name and strength over it, for both sides (readable zoomed out).
+func _draw_banners() -> void:
+	const SHORT := {"infantry": "Infantry", "cavalry": "Riders", "missile": "Archers", "missile_cavalry": "Horse archers"}
+	for s in 2:
+		for gr in RTSim.GROUPS:
+			var gi := sim.group_info(s, gr)
+			if int(gi["men"]) == 0:
+				continue
+			var p := to_screen(gi["centre"]) - Vector2(0, maxf(18.0, 8.0 * zoom))
+			if p.x < -50 or p.y < -20 or p.x > size.x + 50 or p.y > size.y + 20:
+				continue
+			var t := "%s %d" % [SHORT[gr], gi["men"]]
+			var w := _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			var col: Color = colours[s]
+			draw_rect(Rect2(p - Vector2(w * 0.5 + 4, 12), Vector2(w + 8, 16)), Color(col.r * 0.4, col.g * 0.4, col.b * 0.4, 0.75))
+			_text(p - Vector2(w * 0.5, 0), t, Color(0.95, 0.92, 0.84), 12)
+
+
+func _order_key(what: String) -> String:
+	for name in keys["orders"]:
+		if keys["orders"][name] == what:
+			return name
+	return "F1"

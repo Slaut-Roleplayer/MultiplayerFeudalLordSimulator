@@ -48,6 +48,7 @@ var hero_ai := false
 var hero_move := Vector2.ZERO
 var hero_aim := Vector2.ZERO
 var hero_attack := false
+var swing_at := -10.0 # when the hero last swung (for the screen)
 
 var commanders := [null, null] # side -> RTCommander, or null where the player commands
 var under_fire := [0.0, 0.0] # arrows that struck each side lately (fades)
@@ -60,6 +61,7 @@ var _flip := false
 var _tree_stop := 0.15
 var _sw_speed := 0.5
 var _unit := 0.545
+var _deployed := false # the commanders have placed their men (first step)
 var _ford := 0.4
 
 
@@ -116,6 +118,10 @@ func setup(me: Group, foe: Group, p_units: UnitDB, world: WorldData, p_rng: Rand
 		for k in fielded[s]:
 			for i in mini(int(fielded[s][k]), groups[s].fit(k)):
 				soldiers.append(_make(s, k))
+	# every man in his place in his group's formation
+	for s in 2:
+		for gr in GROUPS:
+			deploy(s, [gr], _home(s, gr))
 	log.append("The battle is joined on %s." % terrain.get("name", "open ground"))
 
 
@@ -221,7 +227,7 @@ func _make(s: int, k: String) -> RTSoldier:
 		m.ammo = int(r["weapons"]["ranged"]["ammo"])
 	_fit_out(m)
 	var home: Vector2 = orders[s][m.group]["anchor"]
-	m.pos = home + Vector2(rng.randf_range(-30, 30), rng.randf_range(-60, 60))
+	m.pos = home + Vector2(rng.randf_range(-3, 3), rng.randf_range(-3, 3))
 	m.facing = Vector2.RIGHT if s == 0 else Vector2.LEFT
 	m.think_in = rng.randf() * 0.4
 	return m
@@ -295,6 +301,32 @@ func order(s: int, which: Array, what: String, at := Vector2.ZERO) -> void:
 				o["anchor"] = _centre(s, gr, o["anchor"])
 
 
+## Before the fighting starts (time 0): groups placed at once anywhere in their side's half
+## (short of the middle by deploy_margin), facing the enemy.
+func deploy(s: int, which: Array, at: Vector2) -> Vector2:
+	var half := field.x * 0.5 - float(r["deploy_margin"])
+	at.x = clampf(at.x, 10.0, half) if s == 0 else clampf(at.x, field.x - half, field.x - 10.0)
+	at.y = clampf(at.y, 10.0, field.y - 10.0)
+	if ground.deep(at):
+		return at
+	for gr in which:
+		var o: Dictionary = orders[s][gr]
+		o["anchor"] = at
+		o["facing"] = Vector2.RIGHT if s == 0 else Vector2.LEFT
+		var men: Array[RTSoldier] = []
+		for m in soldiers:
+			if m.side == s and m.group == gr and m.active():
+				men.append(m)
+		var places := shape(o["formation"], men.size(), at, o["facing"])
+		for i in men.size():
+			men[i].pos = places[i]
+			men[i].slot = places[i]
+			men[i].vel = Vector2.ZERO
+		if s == 0 and hero != null and gr == "infantry" and not hero_ai:
+			hero.pos = at - o["facing"] * 6.0
+	return at
+
+
 func formation(s: int, which: Array, f: String) -> void:
 	for gr in which:
 		orders[s][gr]["formation"] = f
@@ -338,6 +370,11 @@ func step(dt: float) -> void:
 	time += dt
 	if hero_ai and commanders[0] == null: # the hero fighting on his own: his men get a commander too
 		commanders[0] = RTCommanders.make(RTCommanders.LATEST)
+	if not _deployed:
+		_deployed = true
+		for side in 2:
+			if commanders[side] != null:
+				commanders[side].deploy(self, side)
 	for side in 2:
 		if commanders[side] != null:
 			commanders[side].think(self, side, dt)
@@ -351,6 +388,10 @@ func step(dt: float) -> void:
 		if m.gone:
 			continue
 		m.cooldown = maxf(0.0, m.cooldown - dt)
+		if m.stun > 0.0:
+			m.stun -= dt
+			m.vel *= 0.8
+			continue
 		if m == hero and not hero_ai:
 			_hero_step(m, dt)
 		elif m.fleeing:
@@ -362,6 +403,7 @@ func step(dt: float) -> void:
 	if int(time * 30.0) % 90 == 0:
 		soldiers = soldiers.filter(func(m: RTSoldier) -> bool: return not m.gone)
 	_morale_step(dt)
+	_news(dt)
 	_check_end()
 
 
@@ -510,6 +552,7 @@ func _hero_step(m: RTSoldier, dt: float) -> void:
 					if best == null or e.pos.distance_squared_to(m.pos) < best.pos.distance_squared_to(m.pos):
 						best = e
 			m.cooldown = float(r["weapons"][m.weapon]["cooldown"])
+			swing_at = time
 			if best != null:
 				_blow(m, best)
 
@@ -753,6 +796,10 @@ func _blow(m: RTSoldier, t: RTSoldier) -> void:
 	var k := float(wr["damage"])
 	if m.mounted and m.vel.length() >= float(r["charge"]["min_speed"]):
 		k *= float(r["charge"]["bonus"])
+		if not t.mounted and t.weapon != "polearm" and t != hero:
+			# thrown back by the horse, and reeling
+			t.pos += m.vel.normalized() * float(r["charge"]["knock"])
+			t.stun = float(r["charge"]["stun"])
 		if _form_of(m) == "wedge":
 			k *= float(r["formations"]["wedge"]["charge"])
 	if m.weapon == "polearm" and t.mounted:
@@ -860,6 +907,7 @@ func _arrows_step(dt: float) -> void:
 
 func _hurt(t: RTSoldier, dmg: float, by := "", how := "", from := "front") -> void:
 	t.hp -= dmg
+	t.hit_at = time
 	if t.hp <= 0.0 and t.alive:
 		_fall(t, from)
 		if by != "":
@@ -901,6 +949,38 @@ func _morale_step(dt: float) -> void:
 		for m in soldiers:
 			if m.side == s and m.active() and m != hero and rng.randf() < p:
 				m.fleeing = true
+
+
+# --- news ----------------------------------------------------------------------------
+
+## Once a second: what's worth telling the player (a group broken, archers out of arrows).
+var _news_tick := 0.0
+var _seen := {} # "side|group" -> {men, ammo} at the last look
+
+
+func _news(dt: float) -> void:
+	_news_tick += dt
+	if _news_tick < 1.0:
+		return
+	_news_tick = 0.0
+	const NAMES := {"infantry": "infantry", "cavalry": "riders", "missile": "archers", "missile_cavalry": "horse archers"}
+	for s in 2:
+		for gr in GROUPS:
+			var gi := group_info(s, gr)
+			var k := "%d|%s" % [s, gr]
+			var was: Dictionary = _seen.get(k, {"men": 0, "ammo": 1.0, "most": 0})
+			var most := maxi(int(was["most"]), int(gi["men"]))
+			var whose := "Your" if s == 0 else "Their"
+			if int(was["men"]) >= 5 and int(gi["men"]) == 0:
+				log.append("%s %s are broken." % [whose, NAMES[gr]])
+			elif most >= 10 and int(was["men"]) > most / 2 and int(gi["men"]) <= most / 2:
+				log.append("%s %s are down to half." % [whose, NAMES[gr]])
+			if gr in ["missile", "missile_cavalry"] and float(was["ammo"]) > 0.05 and float(gi["ammo"]) <= 0.05 and int(gi["men"]) > 0:
+				log.append("%s %s are out of arrows." % [whose, NAMES[gr]])
+			_seen[k] = {"men": gi["men"], "ammo": gi["ammo"], "most": most}
+		if morale[s] < float(r["morale"]["rout_at"]) and not _seen.has("rout%d" % s):
+			_seen["rout%d" % s] = true
+			log.append("Your men waver!" if s == 0 else "They waver!")
 
 
 # --- the end -----------------------------------------------------------------------

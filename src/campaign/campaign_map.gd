@@ -1024,6 +1024,9 @@ func _run_cli() -> void:
 					if not args.has("pick"): # --pick: leave the screen where the men are picked
 						clash_panel.visible = false
 						_clash({})
+						if not args.has("deploy"): # --deploy: show the deployment instead
+							rt_view.paused = false
+							rt_view.deploying = false
 						rt_view.sim.hero_ai = true
 						for i in int(float(args["rt"]) * 30.0):
 							rt_view.sim.step(1.0 / 30.0)

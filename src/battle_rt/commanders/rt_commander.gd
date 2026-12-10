@@ -21,6 +21,12 @@ func decide(_sim: RTSim, _side: int) -> void:
 	pass
 
 
+## Before the fighting: place the side's groups (RTSim.deploy). Most versions leave them where
+## they stand.
+func deploy(_sim: RTSim, _side: int) -> void:
+	pass
+
+
 # --- helpers for every version ------------------------------------------------------
 
 func _order(sim: RTSim, side: int, gr: String, order: String, at := Vector2.ZERO) -> void:

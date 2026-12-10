@@ -24,6 +24,8 @@ var alive := true
 var fleeing := false
 var gone := false # dead, or fled off the field
 var target: RTSoldier
+var stun := 0.0 # seconds he still reels from a charge: no blows, no steps
+var hit_at := -10.0 # when he was last struck (battle time), for the flash on screen
 var sees := false # a shooter sees his target (RTSim._seen_target)
 var threat: RTSoldier # a skirmisher's nearest enemy, whom he keeps away from
 var slot := Vector2.ZERO # where his formation wants him

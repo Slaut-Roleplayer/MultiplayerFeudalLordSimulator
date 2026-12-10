@@ -56,7 +56,9 @@
  "charge": {
   "bonus": 1.8,
   "min_speed": 5.0,
-  "_doc": "a rider moving at least min_speed strikes with this bonus"
+  "_doc": "a rider moving at least min_speed strikes with this bonus; a man on foot he strikes so is thrown back knock metres and stunned for stun seconds (no blows, no steps), unless he holds a spear (polearm)",
+  "knock": 1.5,
+  "stun": 1.0
  },
  "shield_block": {
   "front": 0.6,
@@ -412,5 +414,7 @@
  "_doc_dist_unit": "The commanders (src/battle_rt/commanders/) were written when the field was measured in pixels; their distances are turned into metres by this (RTSim.u): a bow's old reach of 330 to its 180 m.",
  "start_apart": 1000.0,
  "_doc_start": "The two armies start this far apart (metres), across the middle of the field.",
- "time_limit": 1800.0
+ "time_limit": 1800.0,
+ "deploy_margin": 150.0,
+ "_doc_deploy": "Before a clash starts the player may place his groups anywhere in his half of the field, up to deploy_margin metres short of its middle (RTSim.deploy)."
 }
