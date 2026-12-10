@@ -74,11 +74,13 @@ func _process(delta: float) -> void:
 	if not paused:
 		_read_hero()
 		_acc += minf(delta, 0.1) * speed
-		while _acc >= STEP:
+		# no more than ~25 ms of a frame on the battle: at high speed time slows a little
+		# rather than the picture stuttering
+		var until := Time.get_ticks_usec() + 25000
+		while _acc >= STEP and Time.get_ticks_usec() < until:
 			_acc -= STEP
-			var before := _living()
 			sim.step(STEP)
-			_note_fallen(before)
+		_acc = minf(_acc, STEP * 4.0)
 	_sounds(delta)
 	if not _free:
 		var me := sim.hero
@@ -100,20 +102,6 @@ func _read_hero() -> void:
 	sim.hero_move = v
 	sim.hero_aim = to_world(get_local_mouse_position())
 	sim.hero_attack = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not _mini_rect().has_point(get_local_mouse_position())
-
-
-func _living() -> Dictionary:
-	var d := {}
-	for m in sim.soldiers:
-		if m.alive:
-			d[m] = true
-	return d
-
-
-func _note_fallen(before: Dictionary) -> void:
-	for m in before:
-		if not m.alive:
-			_fallen.append({"pos": m.pos, "side": m.side})
 
 
 func _label(name: String) -> String:
@@ -530,6 +518,9 @@ func _sounds(delta: float) -> void:
 	var view := Rect2(cam - size * 0.5 / zoom, size / zoom).grow(30.0)
 	var near := 0.0
 	for e in sim.events:
+		if e["kind"] == "fall":
+			_fallen.append({"pos": e["pos"], "side": e["side"]})
+			continue
 		if not view.has_point(e["pos"]):
 			continue
 		match e["kind"]:

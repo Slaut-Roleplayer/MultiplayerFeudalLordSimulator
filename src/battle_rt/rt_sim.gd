@@ -947,6 +947,7 @@ func _hurt(t: RTSoldier, dmg: float, by := "", how := "", from := "front") -> vo
 func _fall(t: RTSoldier, from := "front") -> void:
 	t.alive = false
 	t.gone = true
+	events.append({"kind": "fall", "pos": t.pos, "side": t.side})
 	if t == hero:
 		log.append("You are struck down! Your men fight on without you.")
 		morale[0] -= float(r["rally"]["fallen"])
