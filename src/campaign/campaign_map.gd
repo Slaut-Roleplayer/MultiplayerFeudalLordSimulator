@@ -11,7 +11,7 @@ extends Node2D
 ##   --strong=N (add N warriors before fighting)  --rounds=N (play N steps of the battle)
 ##   --event=ID (open an event)
 ##   --tavern=ID (open the tavern of a settlement)
-##   --fight --rt=SECONDS (the real-time battle, after that many seconds)
+##   --fight --rt=SECONDS (the real-time battle, after that many seconds)  [--combat (in the combat view)]
 
 ## Game hours per real second: Normal about 96 s a day, Fast about 53 s, Fastest about 34 s.
 const SPEEDS := [0.0, 0.25, 0.45, 0.7]
@@ -1030,6 +1030,10 @@ func _run_cli() -> void:
 						rt_view.sim.hero_ai = true
 						for i in int(float(args["rt"]) * 30.0):
 							rt_view.sim.step(1.0 / 30.0)
+						rt_view.sim.hero_ai = false
+						if args.has("combat"): # --combat: the combat view, on the hero
+							rt_view.set_mode("combat")
+							rt_view.paused = true
 				else:
 					_fight(false)
 				for i in (0 if args.has("rt") else int(args.get("rounds", "0"))):
@@ -1057,6 +1061,10 @@ func _run_cli() -> void:
 		_toggle_party()
 	if args.has("screenshot"):
 		while rt_view != null and not rt_view._baked:
+			await get_tree().process_frame
+		for i in 4:
+			await get_tree().process_frame
+		while rt_view != null and rt_view._close_busy:
 			await get_tree().process_frame
 		for i in 4:
 			await get_tree().process_frame

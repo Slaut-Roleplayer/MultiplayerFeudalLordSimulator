@@ -567,5 +567,16 @@
    "radius": 0.6,
    "height": 2.6
   }
+ },
+ "view": {
+  "_doc": "The battle's two views (RTView; controls.json view switches): the battle map at map_zoom pixels a metre (moved with the movement keys, pan screen pixels a second), and the combat view, locked on the hero, at combat_zoom pixels a metre for his weapon (a bow's view about 380 m tall: its full reach either way), times mounted on horseback (he moves faster, he must see further). The mouse wheel changes each view's zoom, and each keeps its own.",
+  "map_zoom": 0.8,
+  "combat_zoom": {
+   "melee": 14.0,
+   "polearm": 12.0,
+   "ranged": 2.2
+  },
+  "mounted": 0.6,
+  "pan": 900.0
  }
 }

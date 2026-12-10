@@ -50,6 +50,7 @@ var hero_ai := false
 var hero_move := Vector2.ZERO
 var hero_aim := Vector2.ZERO
 var hero_attack := false
+var hero_guard := false # the player is on the battle map: the hero stands and fights whoever comes in reach
 var swing_at := -10.0 # when the hero last swung (for the screen)
 
 var commanders := [null, null] # side -> RTCommander, or null where the player commands
@@ -595,6 +596,8 @@ func _soldier_step(m: RTSoldier, dt: float) -> void:
 
 
 func _hero_step(m: RTSoldier, dt: float) -> void:
+	if hero_guard:
+		_hero_guard(m)
 	var sp := float(r["speed"]["mounted" if m.mounted else "hero"])
 	if hero_move != Vector2.ZERO:
 		sp *= ground_speed(m, hero_move.normalized())
@@ -621,6 +624,32 @@ func _hero_step(m: RTSoldier, dt: float) -> void:
 			swing_at = time
 			if best != null:
 				_blow(m, best)
+
+
+## While the player commands from the battle map: the hero stands where he is, strikes the
+## nearest enemy in reach, or (with a bow) shoots the nearest enemy his side sees in range.
+func _hero_guard(m: RTSoldier) -> void:
+	hero_move = Vector2.ZERO
+	hero_attack = false
+	var best: RTSoldier = null
+	var bd := INF
+	if m.weapon == "ranged" and m.ammo > 0:
+		for e in _alive[1 - m.side]:
+			var d: float = e.pos.distance_to(m.pos)
+			if d < bd and d <= range_of(m, e) and knows(m.side, e):
+				bd = d
+				best = e
+	else:
+		var reach := float(r["weapons"][m.weapon]["reach"]) + 2.0 * float(r["radius"]) + 0.6
+		for e in _near(m.pos, reach):
+			if e.side != m.side and e.active():
+				var d: float = e.pos.distance_to(m.pos)
+				if d < bd:
+					bd = d
+					best = e
+	if best != null:
+		hero_aim = best.pos
+		hero_attack = true
 
 
 func _flee_step(m: RTSoldier, dt: float) -> void:

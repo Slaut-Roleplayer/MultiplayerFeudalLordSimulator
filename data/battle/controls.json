@@ -34,6 +34,7 @@
  "faster": "Equal",
  "slower": "Minus",
  "centre": "C",
- "_doc_view": "faster / slower: time runs 1, 2, 4 or 8 times as fast; drag with the right mouse button to look elsewhere on the field; centre: follow the hero again.",
- "rally": "R"
+ "_doc_view": "faster / slower: time runs 1, 2, 4 or 8 times as fast; view: switch between the battle map (a free view for commanding: the movement keys or the right mouse button move it, centre brings it to the hero, who stands and fights whoever comes at him) and the combat view (on the hero, zoomed for his weapon; you fight him). The battle opens on the battle map for the deployment and goes to the combat view when it begins.",
+ "rally": "R",
+ "view": "Tab"
 }

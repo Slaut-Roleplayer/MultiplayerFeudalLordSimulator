@@ -114,11 +114,30 @@ clash, blows on shields thud, a charge hits hard, a volley leaves its bows and w
 a moment later, riders at the gallop drum, a group running in roars. Only what happens in
 view is heard, and each sound at most every so often, so a melee doesn't become a din.
 
+## Two views
+
+Tab switches between them (controls.json `view`); each keeps its own zoom (the mouse wheel).
+- **Battle map**, for commanding: a free view over the field, opening at 0.8 pixels a metre
+  (realtime.json `view` map_zoom). W A S D or the right mouse button move it, C brings it to
+  you, a click on the minimap looks there. Your hero stands where he is and fights whoever
+  comes at him: he strikes the nearest enemy in reach, or with a bow shoots the nearest
+  enemy your side sees in range (`RTSim.hero_guard`).
+- **Combat view**, for fighting: locked on your hero, zoomed for his weapon (`combat_zoom`,
+  pixels a metre): 14 with a sword or axe (about 100 m across), 12 with a spear, 2.2 with a
+  bow (about 380 m tall: its whole reach either way); 0.6 times that on horseback. You move,
+  aim and strike yourself; the orders to your groups work as on the map.
+
+The battle opens on the battle map for the deployment and goes to the combat view when it
+begins (Space). Looking about (right-drag, the minimap) takes you to the battle map; if your
+hero falls or flees, you go back to it.
+
 ## Controls
 
 By key position, so W A S D on QWERTY are Z Q S D on AZERTY (the help line shows your own
 keyboard's letters); every key can be changed in controls.json.
-- Move: W A S D. Aim with the mouse; strike (or shoot, with a bow) with the left button.
+- Tab: battle map / combat view.
+- Move: W A S D (on the battle map they move the view). Aim with the mouse; strike (or
+  shoot, with a bow) with the left button.
 - Groups: 1 infantry, 2 cavalry, 3 archers, 4 horse archers, 0 or ` all. Orders go to the
   groups picked.
 - Orders: F1 move to the cursor, F2 follow me, F3 hold, F4 charge.
@@ -129,7 +148,7 @@ keyboard's letters); every key can be changed in controls.json.
 - R rallies your men (once a minute): your side's spirits rise by 10, and your men running
   within 40 m of you turn back. Struck down, you cost your side 15.
 - = and - (by key position) run time 1, 2, 4 or 8 times as fast; drag with the right mouse
-  button to look elsewhere; C follows the hero again.
+  button to look elsewhere (on the battle map); C brings the battle map to the hero.
 
 ## Fighting
 

@@ -29,7 +29,7 @@ func _run() -> void:
 	view.paused = true
 	view.deploying = false
 	view.zoom = float(args.get("zoom", "4"))
-	view._free = true
+	view.set_mode("map")
 	# look where the most men are fighting
 	var best := Vector2(sim.field * 0.5)
 	var most := -1

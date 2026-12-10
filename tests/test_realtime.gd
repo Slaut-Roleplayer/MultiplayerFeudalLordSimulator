@@ -257,6 +257,30 @@ func _init() -> void:
 	var line := s4.shape("line", 10, Vector2.ZERO, Vector2.RIGHT)
 	var wedge := s4.shape("wedge", 10, Vector2.ZERO, Vector2.RIGHT)
 	check(line.size() == 10 and wedge.size() == 10 and line[0] != wedge[0], "formations place every man")
+	# on the battle map the hero guards himself: he stays put and strikes whoever comes in reach
+	var gsim := RTSim.new()
+	var ga := _band(units, rng, "militia", 10, "A")
+	var gb := _band(units, rng, "militia", 10, "B")
+	ga.pos = Vector2(1000, 1000)
+	gb.pos = ga.pos
+	var gme := Hero.new()
+	gme.equipment["weapon"] = UnitDB.item_key("melee", "sword", 2, 1)
+	gsim.setup(ga, gb, units, w, rng, gme)
+	gsim.hero_guard = true
+	var foe_m: RTSoldier = null
+	for m in gsim.soldiers:
+		if m.side == 1:
+			foe_m = m
+			break
+	foe_m.pos = gsim.hero.pos + Vector2(1.0, 0.0)
+	var stand := gsim.hero.pos
+	gsim.hero_move = Vector2(1, 0) # what the keys said before the switch: ignored on the map
+	for m in gsim.soldiers:
+		if m != gsim.hero and m != foe_m:
+			m.gone = true # only the two of them
+	gsim._rehash()
+	gsim._hero_step(gsim.hero, 1.0 / 30.0)
+	check(gsim.hero.pos == stand and gsim.hero.cooldown > 0.0 and gsim.hero_aim == foe_m.pos, "on the battle map the hero stands and strikes whoever comes")
 	# the archer screen (version 21): with more archers, they go forward loose, the infantry
 	# behind them; it never gives ground
 	var asim: RTSim = Armies.make(units, w, 2000, false, ["archers", "random"], false, "plain")

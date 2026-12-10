@@ -8,6 +8,11 @@ extends Control
 ## F1 move to the cursor, F2 follow me, F3 hold, F4 charge; F5-F9 line, loose, shield wall,
 ## square, wedge; F10 fire at will / hold fire, F11 skirmish. Space pauses, the mouse wheel
 ## zooms, Escape twice retreats.
+##
+## Two views (Tab switches): the battle map, a free view over the field for commanding (the
+## movement keys and the right mouse button move the view; the hero stands and fights
+## whoever comes at him, RTSim.hero_guard), and the combat view, locked on the hero, zoomed
+## for his weapon (realtime.json view), where you fight him yourself. The orders work in both.
 
 signal finished(report: Dictionary)
 
@@ -39,7 +44,8 @@ var _tile := 600.0 # metres a tile covers
 var _baked := false
 var deploying := true # before the first unpause: groups are placed, not marched
 var speed := 1.0 # time runs this many times faster (controls.json faster / slower)
-var _free := false # the player dragged the view away: it stops following the hero
+var mode := "map" # "map": the battle map; "combat": the combat view, on the hero
+var _zooms := {} # each view's own zoom
 var _drag := false
 
 
@@ -52,12 +58,35 @@ func start(p_sim: RTSim, my_colour: Color, their_colour: Color) -> void:
 	focus_mode = Control.FOCUS_ALL
 	_font = ThemeDB.fallback_font
 	cam = sim._home(0, "infantry")
-	paused = true # the battle opens with the deployment
-	zoom = 6.0
+	paused = true # the battle opens with the deployment, on the battle map
+	_zooms = {"map": float(sim.r["view"]["map_zoom"]), "combat": _weapon_zoom()}
+	zoom = _zooms["map"]
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_sound_setup()
 	_bake.call_deferred()
 	grab_focus()
+
+
+## The combat view's zoom for the hero's weapon (realtime.json view combat_zoom: pixels a
+## metre), wider on horseback.
+func _weapon_zoom() -> float:
+	var v: Dictionary = sim.r["view"]
+	var h := sim.hero
+	if h == null:
+		return float(v["map_zoom"])
+	return float(v["combat_zoom"][h.weapon]) * (float(v["mounted"]) if h.mounted else 1.0)
+
+
+func set_mode(m: String) -> void:
+	if m == "combat" and (sim.hero == null or not sim.hero.active()):
+		return
+	if m == mode:
+		return
+	_zooms[mode] = zoom
+	mode = m
+	zoom = _zooms[mode]
+	if mode == "combat":
+		cam = sim.hero.pos
 
 
 func _key(name: String) -> Key:
@@ -76,8 +105,14 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	_close_check()
+	if mode == "combat" and (sim.hero == null or not sim.hero.active()):
+		set_mode("map") # he has fallen (or fled): back to the battle map
+	sim.hero_guard = mode == "map"
+	if mode == "map":
+		_pan(delta)
 	if not paused:
-		_read_hero()
+		if mode == "combat":
+			_read_hero()
 		_acc += minf(delta, 0.1) * speed
 		# no more than ~25 ms of a frame on the battle: at high speed time slows a little
 		# rather than the picture stuttering
@@ -87,11 +122,24 @@ func _process(delta: float) -> void:
 			sim.step(STEP)
 		_acc = minf(_acc, STEP * 4.0)
 	_sounds(delta)
-	if not _free:
-		var me := sim.hero
-		var follow := me.pos if me != null and me.active() else sim._centre(0, "infantry", cam)
-		cam = cam.lerp(follow, minf(1.0, delta * 4.0))
+	if mode == "combat":
+		cam = cam.lerp(sim.hero.pos, minf(1.0, delta * 8.0))
 	queue_redraw()
+
+
+## On the battle map the movement keys move the view (faster zoomed out).
+func _pan(delta: float) -> void:
+	var v := Vector2.ZERO
+	if Input.is_physical_key_pressed(_key(keys["up"])):
+		v.y -= 1
+	if Input.is_physical_key_pressed(_key(keys["down"])):
+		v.y += 1
+	if Input.is_physical_key_pressed(_key(keys["left"])):
+		v.x -= 1
+	if Input.is_physical_key_pressed(_key(keys["right"])):
+		v.x += 1
+	if v != Vector2.ZERO:
+		cam = (cam + v.normalized() * float(sim.r["view"]["pan"]) / zoom * delta).clamp(Vector2.ZERO, sim.field)
 
 
 func _read_hero() -> void:
@@ -133,15 +181,15 @@ func _gui_input(e: InputEvent) -> void:
 		accept_event()
 		return
 	if e is InputEventMouseMotion and _drag:
+		set_mode("map") # looking about is the battle map's
 		cam -= e.relative / zoom
 		cam = cam.clamp(Vector2.ZERO, sim.field)
-		_free = true
 		accept_event()
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and _mini_rect().has_point(e.position):
 		# a click on the minimap: look there
+		set_mode("map")
 		cam = (e.position - _mini_rect().position) / _mini_rect().size * sim.field
-		_free = true
 		accept_event()
 		return
 	if e is InputEventMouseButton and e.pressed:
@@ -188,15 +236,20 @@ func _key_order(e: InputEventKey) -> void:
 			else:
 				sim.toggle_skirmish(0, selected)
 			return
-	if k == _key(keys["pause"]):
+	if k == _key(keys["view"]):
+		set_mode("map" if mode == "combat" else "combat")
+	elif k == _key(keys["pause"]):
 		paused = not paused
-		deploying = false
+		if deploying:
+			deploying = false
+			set_mode("combat") # the battle begins: into the fight
 	elif k == _key(keys["faster"]):
 		speed = minf(8.0, speed * 2.0)
 	elif k == _key(keys["slower"]):
 		speed = maxf(1.0, speed / 2.0)
 	elif k == _key(keys["centre"]):
-		_free = false
+		if sim.hero != null and sim.hero.active():
+			cam = sim.hero.pos
 	elif k == _key(keys["rally"]):
 		sim.rally()
 	elif k == _key(keys["retreat"]):
@@ -329,8 +382,16 @@ func _draw_hud() -> void:
 	var lab := PackedStringArray()
 	for d in ["up", "left", "down", "right"]:
 		lab.append(OS.get_keycode_string(DisplayServer.keyboard_get_label_from_physical(_key(keys[d]))))
-	var help := "%s move · mouse aim · click strike · 1-4/0 groups · F1 move F2 follow F3 hold F4 charge · F5-F9 formations · F10 fire · F11 skirmish · Space pause · %s/%s speed · right-drag look · %s follow · %s rally · Esc×2 retreat" % ["".join(lab),
-		_label(keys["faster"]), _label(keys["slower"]), _label(keys["centre"]), _label(keys["rally"])]
+	var help: String
+	if mode == "combat":
+		help = "%s: battle map · %s move · mouse aim · click strike · 1-4/0 groups · F1 move F2 follow F3 hold F4 charge · F5-F9 formations · F10 fire · F11 skirmish · Space pause · %s/%s speed · %s rally · Esc×2 retreat" % [_label(keys["view"]), "".join(lab),
+			_label(keys["faster"]), _label(keys["slower"]), _label(keys["rally"])]
+	else:
+		help = "%s: combat view · %s or right-drag: look about · %s: to you · 1-4/0 groups · F1 move F2 follow F3 hold F4 charge · F5-F9 formations · F10 fire · F11 skirmish · Space pause · %s/%s speed · %s rally · Esc×2 retreat" % [_label(keys["view"]), "".join(lab),
+			_label(keys["centre"]), _label(keys["faster"]), _label(keys["slower"]), _label(keys["rally"])]
+	var title := ("Combat view" if mode == "combat" else "Battle map") + ("   ×%d" % int(speed) if speed > 1.0 else "")
+	var tw := _font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	_text(Vector2(size.x * 0.5 - tw * 0.5, 26), title, Color(1, 0.88, 0.5), 16)
 	_text(Vector2(12, size.y - 12), help, Color(0.85, 0.82, 0.74), 12)
 	var lines: Array = sim.log.slice(maxi(0, sim.log.size() - 3))
 	for i in lines.size():
@@ -344,9 +405,7 @@ func _draw_hud() -> void:
 		var edge := to_screen(Vector2(sim.field.x * 0.5 - float(sim.r["deploy_margin"]), 0)).x
 		draw_line(Vector2(edge, 0), Vector2(edge, size.y), Color(1, 0.9, 0.5, 0.5), 2.0)
 	elif paused:
-		_text(size * 0.5 - Vector2(40, 0), "Paused", Color(1, 1, 1), 24)
-	if speed > 1.0:
-		_text(Vector2(size.x * 0.5 - 20, 26), "×%d" % int(speed), Color(1, 0.85, 0.4), 18)
+		_text(Vector2(size.x * 0.5 - 40, 80), "Paused", Color(1, 1, 1), 24)
 	if sim.state == "done":
 		var w: int = sim.report["winner"]
 		var msg := "You win the clash" if w == 0 else ("You lose the clash" if w == 1 else "Both sides draw off")
