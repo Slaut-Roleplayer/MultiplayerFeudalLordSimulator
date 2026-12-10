@@ -8,7 +8,7 @@ extends SceneTree
 func _init() -> void:
 	var w := WorldData.load_default()
 	var units := UnitDB.load_default()
-	for cap in [150, 300, 500, 800, 1200, 2000]:
+	for cap in [150, 300, 500, 800]:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 5
 		var a := Group.new()
@@ -23,20 +23,21 @@ func _init() -> void:
 		sim.r = RTSim.rules().duplicate(true)
 		RTSim._rules["max_on_field"] = cap
 		sim.setup(a, b, units, w, rng, null)
-		sim.commanders = [RTCommanders.make(3), RTCommanders.make(3)]
+		sim.commanders = [RTCommanders.make(20), RTCommanders.make(17)]
+		sim.profiling = true
 		var worst := 0.0
 		var total := 0.0
 		var steps := 0
 		var t_fight := 0.0
-		for i in 30 * 60:
+		for i in 30 * 400:
 			var t := Time.get_ticks_usec()
 			sim.step(1.0 / 30.0)
 			var ms := (Time.get_ticks_usec() - t) / 1000.0
-			if sim.time > 15.0: # once they are at grips
+			if sim.time > 15.0: # after the first moments
 				total += ms
 				steps += 1
 				worst = maxf(worst, ms)
 			if sim.state == "done":
 				break
-		print("cap %4d: %d men on the field at the start; %.1f ms a step on average in the fighting, worst %.1f" % [cap, sim.soldiers.size(), total / maxf(1, steps), worst])
+		print("cap %4d: %d men on the field at the start; %.1f ms a step on average, worst %.1f; worst by part %s" % [cap, sim.soldiers.size(), total / maxf(1, steps), worst, sim.profile])
 	quit()

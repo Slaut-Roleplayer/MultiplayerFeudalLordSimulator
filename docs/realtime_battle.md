@@ -278,17 +278,15 @@ Then the commanders lost their sight of everything (fog for them too), on the sa
 
 ## How many men
 
-Measured on the machine that builds the game (tests/rt_load.gd; the battle steps 30 times a
-second, and a 60 fps frame has 16.7 ms, so a step should stay well under 8 ms):
+Measured on the machine that builds the game (`tests/rt_load.gd`: commanders 20 and 17 on
+the 3 x 2 km field, 400 s of battle, with fog for both sides; a step should stay well under
+8 ms for 30 steps a second):
 
-| at most on the field | average step in the fighting | worst step |
+| at most on the field | average step | worst step |
 |---|---|---|
-| 150 | 1.1 ms | 8 ms |
-| 300 | 2.6 ms | 15 ms |
-| 500 | 5.8 ms | 41 ms |
-| 800 | 10.5 ms | 71 ms |
-| 1200 | 25.5 ms | 220 ms |
-| 2000 | 61 ms | 520 ms |
+| 150 | 2.6 ms | 14 ms |
+| 300 | 6.2 ms | 44 ms |
 
-So about 400-500 before it stutters (300 is the default, `max_on_field`). Drawing the
-circles is not counted; a faster computer will do better.
+300 (`max_on_field`) is the default. The worst steps are the sight checks (each side's men
+looking at the other's, every half second); a man whose enemy falls looks for another
+within a fifth of a second rather than all at once. Drawing is not counted.

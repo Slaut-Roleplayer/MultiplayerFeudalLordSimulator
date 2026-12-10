@@ -63,6 +63,7 @@ var _tree_stop := 0.15
 var _sw_speed := 0.5
 var _unit := 0.545
 var _deployed := false
+var _alive := [[], []] # each side's men still fighting, this step (_rehash)
 var viewer := -1 # the side whose commander is thinking: what it is told is what its men see
 var _memory := 3.0
 var _see_all := false
@@ -388,13 +389,18 @@ func step(dt: float) -> void:
 		for side in 2:
 			if commanders[side] != null:
 				commanders[side].deploy(self, side)
+	var t0 := Time.get_ticks_usec()
 	for side in 2:
 		if commanders[side] != null:
 			viewer = -1 if _see_all else side
 			commanders[side].think(self, side, dt)
 	viewer = -1
+	_prof("think", t0)
+	t0 = Time.get_ticks_usec()
 	_rehash()
 	_slots()
+	_prof("slots", t0)
+	t0 = Time.get_ticks_usec()
 	# every other step the other way round, so neither side always moves (and strikes) first
 	_flip = not _flip
 	var n := soldiers.size()
@@ -413,16 +419,33 @@ func step(dt: float) -> void:
 			_flee_step(m, dt)
 		else:
 			_soldier_step(m, dt)
+	_prof("men", t0)
+	t0 = Time.get_ticks_usec()
 	_separate()
+	_prof("separate", t0)
+	t0 = Time.get_ticks_usec()
 	_arrows_step(dt)
+	_prof("arrows", t0)
+	t0 = Time.get_ticks_usec()
 	if int(time * 30.0) % 90 == 0:
 		soldiers = soldiers.filter(func(m: RTSoldier) -> bool: return not m.gone)
 	_morale_step(dt)
 	_news(dt)
 	_look(dt)
+	_prof("rest", t0)
 	if events.size() > 4000: # nobody is listening (tests): don't let them pile up
 		events.clear()
 	_check_end()
+
+
+## Timing the parts of a step (tests/rt_load.gd --profile): the worst of each, in ms.
+var profile := {}
+var profiling := false
+
+
+func _prof(part: String, since: int) -> void:
+	if profiling:
+		profile[part] = maxf(float(profile.get(part, 0.0)), (Time.get_ticks_usec() - since) / 1000.0)
 
 
 func _active_count(s: int) -> int:
@@ -532,7 +555,11 @@ func shape(form: String, n: int, anchor: Vector2, f: Vector2) -> Array[Vector2]:
 func _soldier_step(m: RTSoldier, dt: float) -> void:
 	var o: Dictionary = orders[m.side][m.group]
 	m.think_in -= dt
-	if m.think_in <= 0.0 or m.target == null or not m.target.active():
+	if m.target != null and not m.target.active():
+		# his man is down: he looks again within a moment (not all of them in the same step)
+		m.target = null
+		m.think_in = minf(m.think_in, rng.randf() * 0.2)
+	if m.think_in <= 0.0:
 		m.think_in = 0.4
 		m.sees = false
 		if m.ammo > 0 and m.shot > 0.0 and o["fire"]:
@@ -644,9 +671,9 @@ func _nearest_enemy(m: RTSoldier, only := "") -> RTSoldier:
 		radius *= 2.0
 	var far: RTSoldier = null
 	var fd := INF
-	for e in soldiers:
-		if e.side != m.side and e.active():
-			var d := e.pos.distance_squared_to(m.pos)
+	for e in _alive[1 - m.side]:
+		if e.active():
+			var d: float = e.pos.distance_squared_to(m.pos)
 			if d < fd:
 				fd = d
 				far = e
@@ -803,17 +830,24 @@ func can_see(m: RTSoldier, t: RTSoldier) -> bool:
 ## A shooter's mark: the nearest enemy (of group `only`, if it has any men) he can see and
 ## reach, looking at the few nearest; null if none.
 func _seen_target(m: RTSoldier, only := "") -> RTSoldier:
+	# the six nearest in reach, kept in order by insertion
 	var near: Array = []
 	var far := m.shot + float(_g["range_per_metre"]) * 40.0
-	for e in soldiers:
-		if e.side != m.side and e.active() and (only == "" or e.group == only):
-			var d := e.pos.distance_squared_to(m.pos)
-			if d <= far * far:
-				near.append([d, e])
+	var f2 := far * far
+	for e in _alive[1 - m.side]:
+		if e.active() and (only == "" or e.group == only):
+			var d: float = e.pos.distance_squared_to(m.pos)
+			if d > f2 or (near.size() >= 6 and d >= float(near[-1][0])):
+				continue
+			var i := near.size()
+			while i > 0 and float(near[i - 1][0]) > d:
+				i -= 1
+			near.insert(i, [d, e])
+			if near.size() > 6:
+				near.pop_back()
 	if near.is_empty() and only != "":
 		return _seen_target(m, "")
-	near.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	for i in mini(6, near.size()):
+	for i in near.size():
 		var e: RTSoldier = near[i][1]
 		if sqrt(float(near[i][0])) <= range_of(m, e) and can_see(m, e):
 			return e
@@ -1007,19 +1041,21 @@ func _morale_step(dt: float) -> void:
 ## Twice a second: which enemy men each side's men see (RTSoldier.seen_by). Each enemy is
 ## looked at from the few of that side's men nearest him (and, for the player, his hero).
 var _look_tick := 0.0
+var _look_side := 1
 
 
 func _look(dt: float) -> void:
 	_look_tick -= dt
 	if _look_tick > 0.0:
 		return
-	_look_tick = 0.5
+	_look_tick = 0.25
+	_look_side = 1 - _look_side # one side looks at a time: each every half second
 	var sr: Dictionary = r["sight"]
 	var reach := float(sr["range"])
 	var k := int(sr["observers"])
 	var eye_foot := float(_g["eye_foot"])
 	var eye_riders := float(_g["eye_riders"])
-	for v in 2: # the side looking
+	for v in [_look_side]: # the side looking
 		var mine: Array[RTSoldier] = []
 		for m in soldiers:
 			if m.side == v and m.active():
@@ -1030,18 +1066,19 @@ func _look(dt: float) -> void:
 			if e.target != null and e.target.side == v and e.pos.distance_to(e.target.pos) < 5.0:
 				e.seen_by[v] = time # fighting one of ours: seen
 				continue
-			# the few nearest of the side's men
+			# the few nearest of the side's men (kept in order by insertion)
 			var best: Array = []
+			var r2 := reach * reach
 			for m in mine:
 				var d := m.pos.distance_squared_to(e.pos)
-				if d > reach * reach:
+				if d > r2 or (best.size() >= k and d >= float(best[-1][0])):
 					continue
-				if best.size() < k:
-					best.append([d, m])
-					best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-				elif d < float(best[-1][0]):
-					best[-1] = [d, m]
-					best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+				var i := best.size()
+				while i > 0 and float(best[i - 1][0]) > d:
+					i -= 1
+				best.insert(i, [d, m])
+				if best.size() > k:
+					best.pop_back()
 			if v == 0 and hero != null and hero.active() and hero.pos.distance_to(e.pos) < reach:
 				best.append([0.0, hero])
 			for b in best:
@@ -1153,9 +1190,12 @@ const CELL := 3.0
 
 func _rehash() -> void:
 	_hash.clear()
+	_alive = [[], []]
 	for m in soldiers:
 		if m.gone:
 			continue
+		if m.active():
+			_alive[m.side].append(m)
 		var c := Vector2i(int(m.pos.x / CELL), int(m.pos.y / CELL))
 		if not _hash.has(c):
 			_hash[c] = []
