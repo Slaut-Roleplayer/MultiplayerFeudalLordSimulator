@@ -1056,6 +1056,8 @@ func _run_cli() -> void:
 	if args.has("party"):
 		_toggle_party()
 	if args.has("screenshot"):
+		while rt_view != null and not rt_view._baked:
+			await get_tree().process_frame
 		for i in 4:
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw

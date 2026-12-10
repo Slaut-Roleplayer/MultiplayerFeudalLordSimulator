@@ -28,8 +28,11 @@ var _marks: Array[Dictionary] = [] # orders given: {pos, at (ms)}
 var _escape_at := -100.0
 var _over_at := -1.0
 var _font: Font
-var _vp: SubViewport # the field in 3D (FieldScene), seen from above by _eye
+var _vp: SubViewport # the field in 3D (FieldScene), seen from above by _eye, while it is photographed
 var _eye: Camera3D
+var _tiles := {} # Vector2i -> ImageTexture: the field photographed from above, tile by tile
+var _tile := 600.0 # metres a tile covers
+var _baked := false
 var deploying := true # before the first unpause: groups are placed, not marched
 var speed := 1.0 # time runs this many times faster (controls.json faster / slower)
 var _free := false # the player dragged the view away: it stops following the hero
@@ -47,17 +50,8 @@ func start(p_sim: RTSim, my_colour: Color, their_colour: Color) -> void:
 	cam = sim._home(0, "infantry")
 	paused = true # the battle opens with the deployment
 	zoom = 6.0
-	_vp = SubViewport.new()
-	_vp.own_world_3d = true
-	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(_vp)
-	_vp.add_child(FieldScene.build(sim.ground))
-	_eye = Camera3D.new()
-	_eye.projection = Camera3D.PROJECTION_ORTHOGONAL
-	_eye.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	_eye.far = 3000.0
-	_vp.add_child(_eye)
-	_eye.current = true
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_bake.call_deferred()
 	grab_focus()
 
 
@@ -71,6 +65,9 @@ func _process(delta: float) -> void:
 	if sim.state == "done":
 		if _over_at < 0.0:
 			_over_at = Time.get_ticks_msec() / 1000.0
+		queue_redraw()
+		return
+	if not _baked: # still photographing the field
 		queue_redraw()
 		return
 	if not paused:
@@ -212,11 +209,16 @@ func _draw() -> void:
 	if sim == null:
 		return
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.08, 0.08, 0.07))
-	# the field, rendered from above to match the view
-	_vp.size = Vector2i(maxi(1, int(size.x)), maxi(1, int(size.y)))
-	_eye.size = size.y / zoom # an orthographic camera's size is the height it sees, in metres
-	_eye.position = Vector3(cam.x, 1500.0, cam.y)
-	draw_texture(_vp.get_texture(), Vector2.ZERO)
+	# the field, from its photographs
+	if not _baked:
+		var t := "Surveying the field..."
+		_text(size * 0.5 - Vector2(80, 0), t, Color(1, 0.88, 0.5), 20)
+		return
+	for key: Vector2i in _tiles:
+		var at := Vector2(key) * _tile
+		var rect := Rect2(to_screen(at), Vector2.ONE * _tile * zoom)
+		if rect.intersects(Rect2(Vector2.ZERO, size)):
+			draw_texture_rect(_tiles[key], rect, false)
 	var rad := maxf(float(sim.r["radius"]) * zoom, 2.5) # men stay visible when zoomed out
 	for f in _fallen:
 		# the fallen lie where they fell, darkened, a stain under them
@@ -413,3 +415,40 @@ func _order_key(what: String) -> String:
 		if keys["orders"][name] == what:
 			return name
 	return "F1"
+
+
+## The field in 3D (FieldScene, Terrain3D) photographed from straight above, tile by tile,
+## once: drawing the photographs costs the same at any zoom, where the trees themselves
+## (thousands of them) would not.
+func _bake() -> void:
+	var ph: Dictionary = sim.r["photo"]
+	_tile = float(ph["tile"])
+	var px := int(ph["pixels"])
+	_vp = SubViewport.new()
+	_vp.own_world_3d = true
+	_vp.size = Vector2i(px, px)
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_vp)
+	_vp.add_child(FieldScene.build(sim.ground))
+	_eye = Camera3D.new()
+	_eye.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_eye.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	_eye.far = 3000.0
+	_eye.size = _tile
+	_vp.add_child(_eye)
+	_eye.current = true
+	var nx := int(ceil(sim.field.x / _tile))
+	var ny := int(ceil(sim.field.y / _tile))
+	for ty in ny:
+		for tx in nx:
+			_eye.position = Vector3((tx + 0.5) * _tile, 1500.0, (ty + 0.5) * _tile)
+			for i in 3:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			var img := _vp.get_texture().get_image()
+			img.convert(Image.FORMAT_RGB8)
+			img.generate_mipmaps()
+			_tiles[Vector2i(tx, ty)] = ImageTexture.create_from_image(img)
+	_vp.queue_free()
+	_vp = null
+	_baked = true

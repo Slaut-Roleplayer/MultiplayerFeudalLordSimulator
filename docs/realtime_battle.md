@@ -46,7 +46,9 @@ the river are the rules' own; what is drawn is built from them.
 What is drawn (`FieldScene`): Terrain3D (addons/terrain_3d, MIT) with our heights, ground
 textures by kind (assets/battle/ground, CC0 ambientCG), trees, plants and rocks
 (assets/battle/nature, CC0 Quaternius) placed by Terrain3D's instancer, water over the
-river. The battle screen renders it live from straight above, following the view; the men
+river. When a clash starts, the battle screen photographs it from straight above, tile by
+tile (realtime.json `photo`: 600 m tiles, 1024 pixels each), and draws the photographs:
+the trees are drawn once, not every frame, so the view costs the same at any zoom. The men
 are circles drawn over it (never smaller than a few pixels), and a minimap shows the whole
 field. `tests/field_views.gd` renders each kind of field from above and in 3D.
 

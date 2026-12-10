@@ -416,5 +416,10 @@
  "_doc_start": "The two armies start this far apart (metres), across the middle of the field.",
  "time_limit": 1800.0,
  "deploy_margin": 150.0,
- "_doc_deploy": "Before a clash starts the player may place his groups anywhere in his half of the field, up to deploy_margin metres short of its middle (RTSim.deploy)."
+ "_doc_deploy": "Before a clash starts the player may place his groups anywhere in his half of the field, up to deploy_margin metres short of its middle (RTSim.deploy).",
+ "photo": {
+  "_doc": "The field as drawn in a battle: photographed from straight above when the clash starts, in tiles tile metres square of pixels pixels each (FieldScene, then RTView draws the tiles).",
+  "tile": 600.0,
+  "pixels": 1024
+ }
 }
