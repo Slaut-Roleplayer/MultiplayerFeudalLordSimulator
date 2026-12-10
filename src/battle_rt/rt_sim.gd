@@ -445,6 +445,23 @@ func _slots() -> void:
 			if o["order"] == "follow" and hero != null and hero.active() and s == 0:
 				anchor = hero.pos - hero.facing * 8.0
 			var f: Vector2 = o["facing"]
+			# charging from afar: the group advances in its formation, and runs in only when close
+			o["closing"] = false
+			if o["order"] == "charge" or o["order"] == "engage":
+				var c := group_info(s, gr)["centre"] as Vector2
+				var aim := Vector2.INF
+				if o.has("target") and int(group_info(1 - s, o["target"])["men"]) > 0:
+					aim = group_info(1 - s, o["target"])["centre"]
+				else:
+					var ne: Array = nearest_enemy_to(s, c)
+					if ne[0] != null:
+						aim = (ne[0] as RTSoldier).pos
+				var run := float(r["charge_run"]["mounted" if men[0].mounted else "foot"])
+				if aim != Vector2.INF and c.distance_to(aim) > run:
+					f = (aim - c).normalized()
+					o["facing"] = f
+					anchor = c + f * 20.0
+					o["closing"] = true
 			var places := shape(o["formation"], men.size(), anchor, f)
 			for i in men.size():
 				men[i].slot = places[i]
@@ -507,7 +524,7 @@ func _soldier_step(m: RTSoldier, dt: float) -> void:
 	var dist := m.pos.distance_to(t.pos) if t != null else INF
 	var shooter := m.ammo > 0 and m.shot > 0.0
 	var want := m.slot
-	var attacking: bool = o["order"] == "charge" or o["order"] == "engage"
+	var attacking: bool = (o["order"] == "charge" or o["order"] == "engage") and not o.get("closing", false)
 	if t != null and shooter and o["fire"] and m.sees and dist <= range_of(m, t):
 		# skirmishers keep their distance from the nearest enemy; others shoot from where they are
 		var th := m.threat if m.threat != null and m.threat.active() else t

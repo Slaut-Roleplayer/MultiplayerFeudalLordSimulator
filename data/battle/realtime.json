@@ -421,5 +421,10 @@
   "_doc": "The field as drawn in a battle: photographed from straight above when the clash starts, in tiles tile metres square of pixels pixels each (FieldScene, then RTView draws the tiles).",
   "tile": 600.0,
   "pixels": 1024
+ },
+ "charge_run": {
+  "foot": 60.0,
+  "mounted": 150.0,
+  "_doc": "A group ordered to charge (or engage a group) advances in its formation until the enemy it goes for is this close (metres), then runs in."
  }
 }

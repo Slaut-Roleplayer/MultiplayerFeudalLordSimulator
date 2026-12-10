@@ -61,6 +61,8 @@ ground (17, 18, 19) deploy on the ground they chose.
 
 ## In the fight
 
+A group ordered to charge advances in its formation until the enemy it goes for is close
+(60 m on foot, 150 m mounted: `charge_run`), then runs in; archers in it shoot as they come.
 Men flash when struck and stay where they fall. A rider at full charge throws a man on foot
 back 1.5 m and leaves him reeling for a second (no blows, no steps), unless the man holds a
 spear. Each group's name and strength stand over it, for both sides; the news of the fight
