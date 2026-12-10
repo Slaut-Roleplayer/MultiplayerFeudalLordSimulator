@@ -433,5 +433,11 @@
   "morale": 10.0,
   "radius": 40.0,
   "fallen": 15.0
+ },
+ "sight": {
+  "_doc": "What the player sees of the enemy (RTSim._look): every half second each enemy man is seen if one of the player's men among the few nearest him (and the hero) sees him (BattleTerrain.sees: the ground and the woods between) within range metres; one seen stays marked for memory seconds. The screen and the minimap show only those.",
+  "range": 700.0,
+  "observers": 4,
+  "memory": 3.0
  }
 }

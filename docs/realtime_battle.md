@@ -52,6 +52,14 @@ the trees are drawn once, not every frame, so the view costs the same at any zoo
 are circles drawn over it (never smaller than a few pixels), and a minimap shows the whole
 field. `tests/field_views.gd` renders each kind of field from above and in 3D.
 
+## What you see
+
+You see only the enemies your men see (`sight`): each enemy man is looked at, twice a
+second, from the few of your men nearest him and from your hero, up to 700 m, and hidden by
+the ground (a hill between) and by woods (more than 20 m of them). One seen stays marked
+for 3 seconds. Hide riders in a wood, or behind a hill, and the enemy won't know until
+they come out; his commanders, for now, see everything.
+
 ## Deployment
 
 A clash opens paused, the men in their formations. Pick groups and point anywhere in your

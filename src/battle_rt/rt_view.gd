@@ -237,7 +237,7 @@ func _draw() -> void:
 		draw_circle(p, rad * 0.8, (colours[f["side"]] as Color).darkened(0.6))
 	_draw_marks()
 	for m in sim.soldiers:
-		if m.gone:
+		if m.gone or not sim.seen(m):
 			continue
 		_draw_man(m, rad)
 	for a in sim.arrows:
@@ -363,7 +363,7 @@ func _draw_minimap() -> void:
 		_mini = _minimap_image()
 	draw_texture_rect(_mini, Rect2(at, Vector2(w, h)), false)
 	for m in sim.soldiers:
-		if m.active():
+		if m.active() and sim.seen(m):
 			draw_rect(Rect2(at + m.pos * k - Vector2(1, 1), Vector2(2, 2)), colours[m.side])
 	if sim.hero != null and sim.hero.active():
 		draw_circle(at + sim.hero.pos * k, 3.0, Color(1.0, 0.82, 0.3))
@@ -420,14 +420,21 @@ func _draw_banners() -> void:
 			var gi := sim.group_info(s, gr)
 			if int(gi["men"]) == 0:
 				continue
-			var p := to_screen(gi["centre"]) - Vector2(0, maxf(18.0, 8.0 * zoom))
+			var shown := 0
+			for m in sim.soldiers:
+				if m.side == s and m.group == gr and m.active() and sim.seen(m):
+					shown += 1
+			if shown == 0:
+				continue # an enemy group nobody sees
+			# yours under your groups, theirs over theirs, so they don't cover each other
+			var p := to_screen(gi["centre"]) + Vector2(0, maxf(26.0, 9.0 * zoom) if s == 0 else -maxf(18.0, 8.0 * zoom))
 			if p.x < -50 or p.y < -20 or p.x > size.x + 50 or p.y > size.y + 20:
 				continue
 			var running := 0
 			for m in sim.soldiers:
 				if m.side == s and m.group == gr and m.fleeing and not m.gone:
 					running += 1
-			var t := "%s %d%s" % [SHORT[gr], gi["men"], (" (%d running)" % running) if running > 0 else ""]
+			var t := "%s %d%s" % [SHORT[gr], gi["men"] if s == 0 else shown, (" (%d running)" % running) if running > 0 else ""]
 			var w := _font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 			var col: Color = colours[s]
 			draw_rect(Rect2(p - Vector2(w * 0.5 + 4, 12), Vector2(w + 8, 16)), Color(col.r * 0.4, col.g * 0.4, col.b * 0.4, 0.75))

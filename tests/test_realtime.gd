@@ -128,6 +128,22 @@ func _init() -> void:
 	var down := RTSoldier.new()
 	down.pos = Vector2(600, 275)
 	check(sim5.range_of(up, down) > 180.0 and sim5.range_of(down, up) < 180.0, "higher ground, longer reach")
+	# fog of war: the player sees an enemy behind the hill only from its top
+	var watcher := RTSoldier.new()
+	watcher.side = 0
+	watcher.pos = Vector2(300, 275)
+	var hidden := RTSoldier.new()
+	hidden.side = 1
+	hidden.pos = Vector2(600, 275)
+	var shown := RTSoldier.new()
+	shown.side = 1
+	shown.pos = Vector2(450, 275)
+	sim5.soldiers = [watcher, hidden, shown]
+	sim5.hero = null
+	sim5.time = 10.0
+	sim5._look_tick = 0.0
+	sim5._look(0.5)
+	check(not sim5.seen(hidden) and sim5.seen(shown), "the enemy behind a hill is hidden, the one on it seen")
 	# trees stop most arrows
 	var hit_open := _volley(sim5, units, false)
 	var hit_woods := _volley(sim5, units, true)

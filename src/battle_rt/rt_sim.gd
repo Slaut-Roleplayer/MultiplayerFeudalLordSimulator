@@ -405,6 +405,7 @@ func step(dt: float) -> void:
 		soldiers = soldiers.filter(func(m: RTSoldier) -> bool: return not m.gone)
 	_morale_step(dt)
 	_news(dt)
+	_look(dt)
 	if events.size() > 4000: # nobody is listening (tests): don't let them pile up
 		events.clear()
 	_check_end()
@@ -977,6 +978,59 @@ func _morale_step(dt: float) -> void:
 		for m in soldiers:
 			if m.side == s and m.active() and m != hero and rng.randf() < p:
 				m.fleeing = true
+
+
+# --- sight ---------------------------------------------------------------------------
+
+## Twice a second: which enemy men the player's men see (RTSoldier.seen_at). Each enemy is
+## looked at from the few of the player's men nearest him, and from the hero.
+var _look_tick := 0.0
+
+
+func _look(dt: float) -> void:
+	_look_tick -= dt
+	if _look_tick > 0.0:
+		return
+	_look_tick = 0.5
+	var sr: Dictionary = r["sight"]
+	var reach := float(sr["range"])
+	var k := int(sr["observers"])
+	var mine: Array[RTSoldier] = []
+	for m in soldiers:
+		if m.side == 0 and m.active():
+			mine.append(m)
+	var eye_foot := float(_g["eye_foot"])
+	var eye_riders := float(_g["eye_riders"])
+	for e in soldiers:
+		if e.side != 1 or not e.active():
+			continue
+		if e.target != null and e.target.side == 0 and e.pos.distance_to(e.target.pos) < 5.0:
+			e.seen_at = time # fighting one of ours: seen
+			continue
+		# the few nearest of the player's men
+		var best: Array = []
+		for m in mine:
+			var d := m.pos.distance_squared_to(e.pos)
+			if d > reach * reach:
+				continue
+			if best.size() < k:
+				best.append([d, m])
+				best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+			elif d < float(best[-1][0]):
+				best[-1] = [d, m]
+				best.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		if hero != null and hero.active() and hero.pos.distance_to(e.pos) < reach:
+			best.append([0.0, hero])
+		for b in best:
+			var m: RTSoldier = b[1]
+			if ground.sees(m.pos, e.pos, eye_riders if m.mounted else eye_foot, eye_riders if e.mounted else eye_foot):
+				e.seen_at = time
+				break
+
+
+## Whether the player sees an enemy man now (or saw him a moment ago).
+func seen(e: RTSoldier) -> bool:
+	return e.side == 0 or time - e.seen_at <= float(r["sight"]["memory"])
 
 
 # --- news ----------------------------------------------------------------------------
