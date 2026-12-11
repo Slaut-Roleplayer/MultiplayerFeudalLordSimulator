@@ -339,7 +339,7 @@ func deploy(s: int, which: Array, at: Vector2) -> Vector2:
 		for m in soldiers:
 			if m.side == s and m.group == gr and m.active():
 				men.append(m)
-		var places := shape(o["formation"], men.size(), at, o["facing"])
+		var places := shape(o["formation"], men.size(), at, o["facing"], men[0].mounted if not men.is_empty() else false)
 		for i in men.size():
 			men[i].pos = places[i]
 			men[i].slot = places[i]
@@ -532,20 +532,26 @@ func _slots() -> void:
 					o["closing"] = true
 				elif was_closing:
 					events.append({"kind": "run_in", "pos": group_info(s, gr)["centre"], "mounted": men[0].mounted})
-			var places := shape(o["formation"], men.size(), anchor, f)
+			var places := shape(o["formation"], men.size(), anchor, f, men[0].mounted)
 			for i in men.size():
 				men[i].slot = places[i]
 
 
-## Places for n men in a formation around `anchor`, facing `f`.
-func shape(form: String, n: int, anchor: Vector2, f: Vector2) -> Array[Vector2]:
+## Places for n men in a formation around `anchor`, facing `f`: `spacing` apart, but never
+## closer than their bodies (body.box, plus body.gap): riders ride knee to knee, a horse's
+## length and a little behind the one before.
+func shape(form: String, n: int, anchor: Vector2, f: Vector2, mounted := false) -> Array[Vector2]:
 	var fr: Dictionary = r["formations"][form]
-	var sp := float(fr["spacing"])
+	var box: Dictionary = r["body"]["mounted" if mounted else "foot"]
+	var gap := float(r["body"]["gap"])
+	var sp := maxf(float(fr["spacing"]), float(box["width"]) + gap) # across
+	var deep := maxf(float(fr["spacing"]), float(box["length"]) + gap) # one rank behind another
 	var right := Vector2(-f.y, f.x)
 	var out: Array[Vector2] = []
 	match form:
 		"square":
 			var per := maxi(1, ceili(n / 4.0))
+			sp = maxf(sp, deep) # on a square's sides men face every way
 			var half := per * sp * 0.5
 			for i in n:
 				var side := i / per
@@ -564,7 +570,7 @@ func shape(form: String, n: int, anchor: Vector2, f: Vector2) -> Array[Vector2]:
 				for c in row + 1:
 					if i >= n:
 						break
-					out.append(anchor + f * (-row * sp) + right * ((c - row * 0.5) * sp))
+					out.append(anchor + f * (-row * deep) + right * ((c - row * 0.5) * sp))
 					i += 1
 				row += 1
 		_:
@@ -572,7 +578,7 @@ func shape(form: String, n: int, anchor: Vector2, f: Vector2) -> Array[Vector2]:
 			for i in n:
 				var col := i % w
 				var row := i / w
-				out.append(anchor + right * ((col - (w - 1) * 0.5) * sp) - f * (row * sp))
+				out.append(anchor + right * ((col - (w - 1) * 0.5) * sp) - f * (row * deep))
 	return out
 
 
@@ -1353,10 +1359,42 @@ func _near(p: Vector2, radius: float) -> Array:
 	return out
 
 
-## Men don't stand inside each other: pairs in the same or neighbouring cells push apart.
+## How far, and which way, box a (centre d from b's, facing fa, half length and width ha)
+## must move to leave box b; zero when they don't overlap (separating axes).
+static func _box_push(d: Vector2, fa: Vector2, ha: Vector2, fb: Vector2, hb: Vector2) -> Vector2:
+	if fa.length_squared() < 0.001:
+		fa = Vector2.RIGHT
+	if fb.length_squared() < 0.001:
+		fb = Vector2.RIGHT
+	fa = fa.normalized()
+	fb = fb.normalized()
+	var ra := Vector2(-fa.y, fa.x)
+	var rb := Vector2(-fb.y, fb.x)
+	var best := INF
+	var out := Vector2.ZERO
+	for u: Vector2 in [fa, ra, fb, rb]:
+		var pa := ha.x * absf(fa.dot(u)) + ha.y * absf(ra.dot(u))
+		var pb := hb.x * absf(fb.dot(u)) + hb.y * absf(rb.dot(u))
+		var dist := d.dot(u)
+		var over := pa + pb - absf(dist)
+		if over <= 0.0:
+			return Vector2.ZERO
+		if over < best:
+			best = over
+			out = u * (over if dist >= 0.0 else -over)
+	if d.length_squared() < 0.000001: # one on top of the other: any way out
+		return fa * best
+	return out
+
+
+## Men don't stand inside each other: each is a box turned his way (body.foot or
+## body.mounted: length along his facing, width across), and boxes that overlap (pairs in the
+## same or neighbouring cells) are pushed apart the shortest way out.
 func _separate() -> void:
-	var rad := float(r["radius"]) * 2.0
-	var rad2 := rad * rad
+	var bf: Dictionary = r["body"]["foot"]
+	var bm: Dictionary = r["body"]["mounted"]
+	var half_foot := Vector2(float(bf["length"]), float(bf["width"])) * 0.5
+	var half_horse := Vector2(float(bm["length"]), float(bm["width"])) * 0.5
 	for c: Vector2i in _hash:
 		var here: Array = _hash[c]
 		for dx in [0, 1]:
@@ -1371,10 +1409,12 @@ func _separate() -> void:
 					var j0: int = i + 1 if other == here else 0
 					for j in range(j0, other.size()):
 						var o: RTSoldier = other[j]
+						var ha: Vector2 = half_horse if m.mounted else half_foot
+						var hb: Vector2 = half_horse if o.mounted else half_foot
 						var d: Vector2 = m.pos - o.pos
-						var l2: float = d.length_squared()
-						if l2 < rad2 and l2 > 0.0001:
-							var l := sqrt(l2)
-							var push: Vector2 = d / l * (rad - l) * 0.5
-							m.pos += push
-							o.pos -= push
+						var reach := ha.length() + hb.length()
+						if d.length_squared() >= reach * reach:
+							continue
+						var push := _box_push(d, m.facing, ha, o.facing, hb)
+						m.pos += push * 0.5
+						o.pos -= push * 0.5

@@ -97,10 +97,14 @@ turned to where each man faces.
 - A disc of his side's colour under each man tells the sides apart; your hero has the gold
   ring and his life bar, your selected groups a white ring.
 
+Men bump into each other as boxes turned their way (`body`): a man on foot 0.35 m deep and
+0.55 m across, a rider his horse, 2.4 m long and 0.75 m across. Overlapping boxes are pushed
+apart the shortest way out. Formations keep at least a box and 0.3 m (`body.gap`) between men,
+so riders ride knee to knee and each rank of horses 2.7 m behind the one before. The fallen
+don't take room.
+
 Choices made: the man faces down the sheet and is turned by his facing; one angle only
 (from above). Melee weapons are all drawn as swords, as the data has no other melee form.
-Riders are drawn at the spacing the battle gives them, so in a tight wedge the horses
-overlap nose to tail.
 
 ## Arrows
 

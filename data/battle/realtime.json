@@ -558,14 +558,19 @@
   "commanders_see_all": false
  },
  "body": {
-  "_doc": "A man's body, for arrows: a cylinder radius metres wide and height metres tall, standing on the ground (a rider with his horse: mounted).",
+  "_doc": "A man's body. For arrows: a cylinder radius metres wide and height metres tall, standing on the ground (a rider with his horse: mounted). For bumping into others: a box length metres along his facing and width across (a man: shoulders and chest; a rider: his horse, his legs either side). Formations put men at least the box and gap apart.",
+  "gap": 0.3,
   "foot": {
    "radius": 0.35,
-   "height": 1.8
+   "height": 1.8,
+   "length": 0.35,
+   "width": 0.55
   },
   "mounted": {
    "radius": 0.6,
-   "height": 2.6
+   "height": 2.6,
+   "length": 2.4,
+   "width": 0.75
   }
  },
  "view": {
