@@ -3,7 +3,9 @@ extends SceneTree
 ##   godot --rendering-driver opengl3 --script res://tools/bake.gd -- --test
 
 const PX := 160 # pixels a frame (previews)
-const OUT_PX := 96 # pixels a frame in the baked sheets
+const OUT_PX := 192 # pixels a frame in the baked sheets
+const SS := 2 # sheets are rendered SS times bigger and shrunk: smooth edges
+var _ss := 1
 const FRAME_M := 2.8 # metres a frame covers
 const HAND_FIX := 0.4 # an item in the hand: 40 (its centimetres) / 100 (the bone's scale)
 
@@ -187,17 +189,23 @@ func _pose(players: Array, anim: String, t: float) -> void:
 		ap.pause()
 
 
+var _profile := false # previews: the side row seen from his right, not his front
+
+
 func _shot(from_top: bool) -> Image:
 	if from_top:
 		cam.position = Vector3(0, 10, 0)
 		cam.rotation_degrees = Vector3(-90, 0, 0)
 	else:
-		cam.position = Vector3(0, 1.0, 8)
-		cam.rotation_degrees = Vector3(0, 0, 0)
+		cam.position = Vector3(8, 1.0, 0) if _profile else Vector3(0, 1.0, 8)
+		cam.rotation_degrees = Vector3(0, 90, 0) if _profile else Vector3(0, 0, 0)
 	for i in 3:
 		await process_frame
 	await RenderingServer.frame_post_draw
-	return vp.get_texture().get_image()
+	var img := vp.get_texture().get_image()
+	if _ss > 1:
+		img.resize(img.get_width() / _ss, img.get_height() / _ss, Image.INTERPOLATE_LANCZOS)
+	return img
 
 
 # --- the sheets ---------------------------------------------------------------------
@@ -223,8 +231,9 @@ const FRAMES := 8
 
 
 func _all(out: String) -> void:
+	_ss = SS
 	DirAccess.make_dir_recursive_absolute(out)
-	vp.size = Vector2i(OUT_PX, OUT_PX)
+	vp.size = Vector2i(OUT_PX, OUT_PX) * _ss
 	var meta := {"frame_px": OUT_PX, "frame_m": FRAME_M, "frames": FRAMES, "rows": [], "sheets": [], "facing": "down"}
 	meta["seconds"] = {}
 	for r in ROWS:
@@ -323,7 +332,7 @@ func _horse(out: String, name: String) -> void:
 	h.scale = Vector3.ONE * k
 	h.position = -Vector3(box.get_center().x, 0.0, box.get_center().z) * k
 	var px := int(OUT_PX * 1.5)
-	vp.size = Vector2i(px, px)
+	vp.size = Vector2i(px, px) * _ss
 	cam.size = HORSE_M * 1.4
 	var rows := [["idle", "Idle", true], ["walk", "Walk", true], ["run", "Gallop", true], ["death", "Death", false]]
 	var sheet := Image.create(px * FRAMES, px * rows.size(), false, Image.FORMAT_RGBA8)
@@ -339,7 +348,7 @@ func _horse(out: String, name: String) -> void:
 			img.convert(Image.FORMAT_RGBA8)
 			sheet.blit_rect(img, Rect2i(0, 0, px, px), Vector2i(f * px, ri * px))
 	sheet.save_png("%s/%s.png" % [out, name.to_lower()])
-	vp.size = Vector2i(OUT_PX, OUT_PX)
+	vp.size = Vector2i(OUT_PX, OUT_PX) * _ss
 	cam.size = FRAME_M
 
 
@@ -352,6 +361,13 @@ func _preview(what: String) -> void:
 	await process_frame
 	_where(s[0])
 	var poses := [["Idle", 0.0], ["Sword_Attack", 0.35], ["Sword_Block", 0.3], ["Pistol_Aim_Neutral", 0.2]]
+	for a0 in OS.get_cmdline_user_args():
+		if a0.begins_with("--poses="): # --poses=Jog_Fwd:0.1,Walk:0.4
+			poses = []
+			for one in a0.trim_prefix("--poses=").split(","):
+				poses.append([one.split(":")[0], float(one.split(":")[1])])
+	if OS.get_cmdline_user_args().has("--profile"):
+		_profile = true
 	var sheet := Image.create(PX * poses.size(), PX * 2, false, Image.FORMAT_RGBA8)
 	sheet.fill(Color(0.35, 0.45, 0.3, 1))
 	for i in poses.size():

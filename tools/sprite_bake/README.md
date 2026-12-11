@@ -16,6 +16,6 @@ Then, from this folder:
     godot --rendering-driver opengl3 --script res://tools/bake.gd -- --all --out=/tmp/men
     godot --rendering-driver opengl3 --script res://tools/bake.gd -- --preview=spear --rot_shield=0,90,0
 
-Each sheet: one row per action (men.json "rows"), 8 frames a row, 96 px a frame covering
-2.8 m; the man faces down the sheet. `<sheet>_team.png` is where the team colour goes (the shield);
-the game stores it as white with alpha. Horses: 144 px frames covering 3.36 m.
+Each sheet: one row per action (men.json "rows"), 8 frames a row, 192 px a frame covering
+2.8 m (rendered at 384 and shrunk); the man faces down the sheet. `<sheet>_team.png` is where the team colour goes (the shield);
+the game stores it as white with alpha. Horses: 288 px frames covering 3.36 m.

@@ -1,11 +1,11 @@
 {
 	"facing": "down",
 	"frame_m": 2.8,
-	"frame_px": 96,
+	"frame_px": 192,
 	"frames": 8,
 	"horse": {
 		"frame_m": 3.36,
-		"frame_px": 144,
+		"frame_px": 288,
 		"rows": [
 			"idle",
 			"walk",

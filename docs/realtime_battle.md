@@ -80,7 +80,8 @@ this off).
 
 From 6 pixels a metre up (`view.sprites.from`) the men are drawn as figures seen from straight
 above, not circles: sheets rendered from 3D models by `tools/sprite_bake` (Quaternius, CC0;
-see its README and `assets/battle/men/LICENSE.txt`), one row per action, 8 frames a row,
+see its README and `assets/battle/men/LICENSE.txt`), one row per action, 8 frames a row, 192 pixels a frame for 2.8 m (69 a metre; rendered at twice that and
+shrunk, with mipmaps for when they are drawn smaller),
 turned to where each man faces.
 
 - **Who he looks like**: a man or a woman (the unit's `female`); no armour, a peasant's

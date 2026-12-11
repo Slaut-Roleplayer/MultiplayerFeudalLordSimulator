@@ -326,6 +326,7 @@ func _figures() -> bool:
 		return false
 	if _men == null:
 		_men = MenSprites.new(sr)
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS # the figures shrink smoothly
 	return true
 
 

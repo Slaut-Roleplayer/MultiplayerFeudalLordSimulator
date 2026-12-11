@@ -3,19 +3,20 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dg3xdqlg1h0qv"
-path="res://.godot/imported/f_light_spear_shield_team.png-0a638538cf1c8b3ef0dd70dac70a0f45.ctex"
+path.s3tc="res://.godot/imported/f_light_spear_shield_team.png-0a638538cf1c8b3ef0dd70dac70a0f45.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/battle/men/f_light_spear_shield_team.png"
-dest_files=["res://.godot/imported/f_light_spear_shield_team.png-0a638538cf1c8b3ef0dd70dac70a0f45.ctex"]
+dest_files=["res://.godot/imported/f_light_spear_shield_team.png-0a638538cf1c8b3ef0dd70dac70a0f45.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -23,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
