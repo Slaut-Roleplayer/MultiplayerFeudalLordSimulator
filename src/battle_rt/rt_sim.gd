@@ -37,6 +37,7 @@ var morale := [70.0, 70.0]
 var start_men := [0, 0]
 var lost := [0, 0]
 var hurt := [0, 0]
+var horses_lost := [0, 0] # riders unhorsed: their horses killed under them
 var time := 0.0
 var state := "fighting" # fighting, done
 var report := {}
@@ -244,12 +245,14 @@ func _make(s: int, k: String) -> RTSoldier:
 		m.def += m.shield_def
 	m.hp = float(units.hp(k))
 	m.max_hp = m.hp
+	_horse_up(m)
 	if m.weapon == "ranged":
 		m.ammo = int(r["weapons"]["ranged"]["ammo"])
 	_fit_out(m)
 	var home: Vector2 = orders[s][m.group]["anchor"]
 	m.pos = home + Vector2(rng.randf_range(-3, 3), rng.randf_range(-3, 3))
 	m.facing = Vector2.RIGHT if s == 0 else Vector2.LEFT
+	m.heading = m.facing
 	m.think_in = rng.randf() * 0.4
 	return m
 
@@ -288,10 +291,40 @@ func _make_hero(h: Hero) -> RTSoldier:
 	m.mounted = h.equipment.get("mount", "") != ""
 	m.hp = float(hr["hp"])
 	m.max_hp = m.hp
+	_horse_up(m)
 	m.ammo = int(r["weapons"]["ranged"]["ammo"]) if m.weapon == "ranged" else 0
 	_fit_out(m)
 	m.pos = _home(0, "infantry") - Vector2(30.0, 0.0)
 	return m
+
+
+## A horse goes where it is going, nose first: its heading turns toward its way at most
+## body.horse.turn degrees a second (its rider may look and strike any way).
+func _turn_horse(m: RTSoldier, dt: float) -> void:
+	if m.vel.length_squared() < 0.25:
+		return
+	var want := m.vel.angle()
+	var now := m.heading.angle()
+	var most := deg_to_rad(float(r["body"]["horse"]["turn"])) * dt
+	m.heading = Vector2.from_angle(now + clampf(angle_difference(now, want), -most, most))
+
+
+## Which way a man's body lies on the ground: a rider's, his horse's heading.
+static func body_dir(m: RTSoldier) -> Vector2:
+	return m.heading if m.mounted else m.facing
+
+
+## A rider's horse: its own life (body.horse.hp).
+func _horse_up(m: RTSoldier) -> void:
+	m.horse_hp = float(r["body"]["horse"]["hp"]) if m.mounted else 0.0
+	m.horse_max_hp = m.horse_hp
+
+
+## Half the length (along his facing) and half the width of what a man takes up on the
+## ground: a man on foot his body (body.foot), a rider his horse (body.horse).
+func half_box(m: RTSoldier) -> Vector2:
+	var b: Dictionary = r["body"]["horse" if m.mounted else "foot"]
+	return Vector2(float(b["length"]), float(b["width"])) * 0.5
 
 
 ## What doesn't change about a man during the battle: his reach, his range, his speed.
@@ -427,6 +460,8 @@ func step(dt: float) -> void:
 			_flee_step(m, dt)
 		else:
 			_soldier_step(m, dt)
+		if m.mounted:
+			_turn_horse(m, dt)
 	_prof("men", t0)
 	t0 = Time.get_ticks_usec()
 	if siege != null:
@@ -533,8 +568,33 @@ func _slots() -> void:
 				elif was_closing:
 					events.append({"kind": "run_in", "pos": group_info(s, gr)["centre"], "mounted": men[0].mounted})
 			var places := shape(o["formation"], men.size(), anchor, f, men[0].mounted)
-			for i in men.size():
-				men[i].slot = places[i]
+			_assign(men, places, f, o["formation"] == "square")
+
+
+## Men to places without crossing each other: the foremost men take the front rank, and in
+## each rank the leftmost the leftmost place (a square: as numbered).
+func _assign(men: Array[RTSoldier], places: Array[Vector2], f: Vector2, as_numbered := false) -> void:
+	if as_numbered:
+		for i in men.size():
+			men[i].slot = places[i]
+		return
+	var rt := Vector2(-f.y, f.x)
+	var order := men.duplicate()
+	order.sort_custom(func(a: RTSoldier, b: RTSoldier) -> bool: return a.pos.dot(f) > b.pos.dot(f))
+	# ranks: places in a row share their depth (shape lays them out rank by rank, front first)
+	var i := 0
+	while i < places.size():
+		var depth := places[i].dot(f)
+		var j := i
+		while j < places.size() and absf(places[j].dot(f) - depth) < 0.05:
+			j += 1
+		var rank_men := order.slice(i, j)
+		var rank_places := places.slice(i, j)
+		rank_men.sort_custom(func(a: RTSoldier, b: RTSoldier) -> bool: return a.pos.dot(rt) < b.pos.dot(rt))
+		rank_places.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.dot(rt) < b.dot(rt))
+		for k in rank_men.size():
+			(rank_men[k] as RTSoldier).slot = rank_places[k]
+		i = j
 
 
 ## Places for n men in a formation around `anchor`, facing `f`: `spacing` apart, but never
@@ -542,7 +602,7 @@ func _slots() -> void:
 ## length and a little behind the one before.
 func shape(form: String, n: int, anchor: Vector2, f: Vector2, mounted := false) -> Array[Vector2]:
 	var fr: Dictionary = r["formations"][form]
-	var box: Dictionary = r["body"]["mounted" if mounted else "foot"]
+	var box: Dictionary = r["body"]["horse" if mounted else "foot"]
 	var gap := float(r["body"]["gap"])
 	var sp := maxf(float(fr["spacing"]), float(box["width"]) + gap) # across
 	var deep := maxf(float(fr["spacing"]), float(box["length"]) + gap) # one rank behind another
@@ -984,7 +1044,23 @@ func _blow(m: RTSoldier, t: RTSoldier) -> void:
 			k *= float(r["formations"]["wedge"]["charge"])
 	if m.weapon == "polearm" and t.mounted:
 		k *= float(wr["vs_riders"])
+	if t.mounted and rng.randf() < _at_horse(m):
+		# the blow falls on his horse: no shield, the horse's own hide (body.horse.def)
+		var hd := float(r["body"]["horse"]["def"])
+		var hit_h := clampf(m.atk * up / (m.atk * up + hd), float(r["hit"]["min"]), float(r["hit"]["max"]))
+		if rng.randf() <= hit_h:
+			_hurt_horse(t, m.atk * up * float(r["damage"]["per_atk"]) * k * _armour(hd) * rng.randf_range(0.7, 1.3), m.group, "blade")
+		return
 	_hurt(t, m.atk * up * float(r["damage"]["per_atk"]) * k * _armour(def) * rng.randf_range(0.7, 1.3), m.group, "blade", from)
+
+
+## How often a blow at a rider falls on his horse (body.horse.blows_at): spearmen go for the
+## horse, other men on foot less, riders least.
+func _at_horse(m: RTSoldier) -> float:
+	var ba: Dictionary = r["body"]["horse"]["blows_at"]
+	if m.mounted:
+		return float(ba["rider"])
+	return float(ba["polearm" if m.weapon == "polearm" else "foot"])
 
 
 ## Where a blow from `p` falls on a man: "front", "flank" or "rear" (a square has no flank
@@ -1086,25 +1162,39 @@ func _arrows_step(dt: float) -> void:
 				continue
 		# the first body on its path this step
 		var struck: RTSoldier = null
+		var struck_horse := false
 		var first := INF
 		var step := f0.distance_to(f1)
-		for e in _near((f0 + f1) * 0.5, step * 0.5 + 0.8):
+		for e in _near((f0 + f1) * 0.5, step * 0.5 + 1.4):
 			if not e.alive or e.gone or e == a["shooter"]:
 				continue
-			var bd: Dictionary = body["mounted" if e.mounted else "foot"]
-			var q := Geometry2D.get_closest_point_to_segment(e.pos, f0, f1)
-			if q.distance_to(e.pos) > float(bd["radius"]):
-				continue
-			var k := q.distance_to(f0) / maxf(step, 0.001)
-			var z := lerpf(p0.z, p.z, k)
 			var foot: float = ground.height_at(e.pos) + e.up
-			if z < foot or z > foot + float(bd["height"]):
-				continue
-			if k < first:
-				first = k
-				struck = e
+			# the man: a cylinder, standing, or sitting his horse
+			var bd: Dictionary = body["rider" if e.mounted else "foot"]
+			var q := Geometry2D.get_closest_point_to_segment(e.pos, f0, f1)
+			if q.distance_to(e.pos) <= float(bd["radius"]):
+				var k := q.distance_to(f0) / maxf(step, 0.001)
+				var z := lerpf(p0.z, p.z, k)
+				if z >= foot + float(bd.get("from", 0.0)) and z <= foot + float(bd["height"]) and k < first:
+					first = k
+					struck = e
+					struck_horse = false
+			if e.mounted:
+				# his horse: a box turned his way, from the ground to body.horse.height
+				var kh := _box_entry(f0, f1, e.pos, e.heading, half_box(e))
+				if kh >= 0.0 and kh < first:
+					var zh := lerpf(p0.z, p.z, kh)
+					if zh >= foot and zh <= foot + float(body["horse"]["height"]):
+						first = kh
+						struck = e
+						struck_horse = true
 		# a wall or a building in its way
 		if siege != null and siege.stops_arrow(f1, p.z - ground.height_at(f1)):
+			arrows.erase(a)
+			continue
+		if struck != null and struck_horse:
+			under_fire[struck.side] += 1.0
+			_hurt_horse(struck, float(a["dmg"]) * _armour(float(body["horse"]["def"])) * rng.randf_range(0.7, 1.3), a["by"], "arrow")
 			arrows.erase(a)
 			continue
 		if struck != null:
@@ -1132,6 +1222,50 @@ func _arrows_step(dt: float) -> void:
 			if landed.size() > 3000:
 				landed.pop_front()
 			arrows.erase(a)
+
+
+## Where along f0→f1 (0..1) the segment enters a box centred at c, turned to f, half sizes
+## h (length, width); -1 if it misses. 0 if it starts inside.
+static func _box_entry(f0: Vector2, f1: Vector2, c: Vector2, f: Vector2, h: Vector2) -> float:
+	if f.length_squared() < 0.001:
+		f = Vector2.RIGHT
+	f = f.normalized()
+	var rt := Vector2(-f.y, f.x)
+	var a := Vector2((f0 - c).dot(f), (f0 - c).dot(rt))
+	var d := Vector2((f1 - f0).dot(f), (f1 - f0).dot(rt))
+	var t0 := 0.0
+	var t1 := 1.0
+	for i in 2:
+		if absf(d[i]) < 0.000001:
+			if absf(a[i]) > h[i]:
+				return -1.0
+			continue
+		var ta := (-h[i] - a[i]) / d[i]
+		var tb := (h[i] - a[i]) / d[i]
+		t0 = maxf(t0, minf(ta, tb))
+		t1 = minf(t1, maxf(ta, tb))
+		if t0 > t1:
+			return -1.0
+	return t0
+
+
+## A wound to a rider's horse. Killed, it falls; he is thrown, and fights on foot.
+func _hurt_horse(t: RTSoldier, dmg: float, by := "", how := "") -> void:
+	t.horse_hp -= dmg
+	t.hit_at = time
+	if t.horse_hp > 0.0 or not t.mounted:
+		return
+	t.mounted = false
+	t.horse_hp = 0.0
+	t.stun = float(r["body"]["horse"]["thrown"])
+	_fit_out(t)
+	horses_lost[t.side] += 1
+	events.append({"kind": "horse_fall", "pos": t.pos, "side": t.side, "man": t, "facing": t.heading})
+	if t == hero:
+		log.append("Your horse is killed under you! You fight on foot.")
+	if by != "":
+		var k := "%d %s>%s %s" % [1 - t.side, by, t.group, "horse, " + how]
+		kills[k] = int(kills.get(k, 0)) + 1
 
 
 func _hurt(t: RTSoldier, dmg: float, by := "", how := "", from := "front") -> void:
@@ -1391,10 +1525,17 @@ static func _box_push(d: Vector2, fa: Vector2, ha: Vector2, fb: Vector2, hb: Vec
 ## body.mounted: length along his facing, width across), and boxes that overlap (pairs in the
 ## same or neighbouring cells) are pushed apart the shortest way out.
 func _separate() -> void:
+	for pass_i in int(r["body"]["passes"]):
+		_separate_once()
+
+
+## One pass: a horse is heavier than a man (body.horse.weight men), and gives way less.
+func _separate_once() -> void:
 	var bf: Dictionary = r["body"]["foot"]
-	var bm: Dictionary = r["body"]["mounted"]
+	var bm: Dictionary = r["body"]["horse"]
 	var half_foot := Vector2(float(bf["length"]), float(bf["width"])) * 0.5
 	var half_horse := Vector2(float(bm["length"]), float(bm["width"])) * 0.5
+	var heavy := float(bm["weight"])
 	for c: Vector2i in _hash:
 		var here: Array = _hash[c]
 		for dx in [0, 1]:
@@ -1415,6 +1556,14 @@ func _separate() -> void:
 						var reach := ha.length() + hb.length()
 						if d.length_squared() >= reach * reach:
 							continue
-						var push := _box_push(d, m.facing, ha, o.facing, hb)
-						m.pos += push * 0.5
-						o.pos -= push * 0.5
+						var push := _box_push(d, body_dir(m), ha, body_dir(o), hb)
+						if push == Vector2.ZERO:
+							continue
+						var wm := heavy if m.mounted else 1.0
+						var wo := heavy if o.mounted else 1.0
+						m.pos += push * (wo / (wm + wo))
+						o.pos -= push * (wm / (wm + wo))
+						# bumping stops him going that way: no speed left into the other
+						var n := push.normalized()
+						m.vel -= n * minf(0.0, m.vel.dot(n))
+						o.vel -= n * maxf(0.0, o.vel.dot(n))

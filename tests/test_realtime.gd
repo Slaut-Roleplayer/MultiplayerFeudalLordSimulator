@@ -2,6 +2,7 @@ extends SceneTree
 ## Real-time battles (RTSim), run without a screen: the hero fights on his own (hero_ai).
 ##   godot --headless --script res://tests/test_realtime.gd
 
+const Overlap := preload("res://tests/rt_overlap.gd")
 const Armies := preload("res://tests/rt_armies.gd")
 
 var failures := 0
@@ -300,6 +301,51 @@ func _init() -> void:
 		never_back = never_back and float(inf_x[n]) >= float(inf_x[n - 1]) - 15.0
 	check(ahead_ok, "the screen: archers loose, ahead of the infantry")
 	check(never_back, "the screen's infantry never gives ground")
+	# bodies: a man on foot and a horse are boxes; overlapping boxes are pushed apart
+	var hb := Vector2(1.2, 0.375)
+	var fb := Vector2(0.175, 0.275)
+	check(RTSim._box_push(Vector2(1.0, 0.0), Vector2.RIGHT, hb, Vector2.RIGHT, fb).x > 0.0, "a man 1 m before a horse's middle stands inside its length: pushed out")
+	check(RTSim._box_push(Vector2(0.0, 2.0), Vector2.RIGHT, hb, Vector2.RIGHT, fb) == Vector2.ZERO, "2 m to its side he is clear")
+	check(RTSim._box_entry(Vector2(0, -5), Vector2(0, 5), Vector2.ZERO, Vector2.RIGHT, hb) > 0.4 and RTSim._box_entry(Vector2(5, -5), Vector2(5, 5), Vector2.ZERO, Vector2.RIGHT, hb) < 0.0, "an arrow across a horse's flank strikes it, one past its nose does not")
+	# a horse killed under its rider: he is thrown, and fights on foot
+	var hsim: RTSim = Armies.make(units, w, 1000, true, ["random", "random"], false, "plain")
+	var rider: RTSoldier = null
+	for m in hsim.soldiers:
+		if m.mounted and m != hsim.hero:
+			rider = m
+			break
+	if rider != null:
+		var hp0 := rider.hp
+		hsim._hurt_horse(rider, 10000.0, "infantry", "arrow")
+		var fell := false
+		for e in hsim.events:
+			fell = fell or e["kind"] == "horse_fall"
+		check(not rider.mounted and rider.alive and rider.hp == hp0 and rider.stun > 0.0 and fell and hsim.horses_lost[rider.side] == 1, "his horse killed, the rider is thrown, unhurt, on foot")
+		check(rider.speed == float(hsim.r["speed"]["foot"]), "and goes at a man's pace")
+	# places in a formation go to men without crossing: the men on the left keep the left
+	var men_l: Array[RTSoldier] = []
+	for i in 6:
+		var m := RTSoldier.new()
+		m.pos = Vector2(0.0, 10.0 - i * 4.0) # a column, top to bottom
+		men_l.append(m)
+	var places := hsim.shape("line", 6, Vector2(0, 0), Vector2.RIGHT)
+	hsim._assign(men_l, places, Vector2.RIGHT)
+	var kept := true
+	for i in 5:
+		kept = kept and men_l[i].slot.y > men_l[i + 1].slot.y
+	check(kept, "men take their places in the order they stand")
+	# the crush: no two men stand inside each other by more than 0.3 m, through a whole battle
+	var osim: RTSim = Armies.make(units, w, 1000, true, ["random", "random"], false, "plain")
+	osim.commanders = [RTCommanders.make(20), RTCommanders.make(14)]
+	var worst := 0.0
+	for st_i in 30 * 330:
+		osim.step(1.0 / 30.0)
+		if st_i % 300 == 299:
+			worst = maxf(worst, Overlap.overlaps(osim)[1])
+		if osim.state == "done":
+			break
+	print("worst overlap %.2f m, horses killed %s" % [worst, osim.horses_lost])
+	check(worst < 0.3, "men don't stand inside each other")
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)
 
@@ -348,7 +394,7 @@ func _volley(sim: RTSim, units: UnitDB, woods: bool) -> int:
 		rank.append(t)
 	sim.soldiers = rank
 	var hits := 0
-	for i in 200:
+	for i in 400:
 		var a := RTSoldier.new()
 		a.side = 0
 		a.shot = 180.0

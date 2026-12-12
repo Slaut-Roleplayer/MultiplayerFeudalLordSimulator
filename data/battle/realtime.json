@@ -558,21 +558,35 @@
   "commanders_see_all": false
  },
  "body": {
-  "_doc": "A man's body. For arrows: a cylinder radius metres wide and height metres tall, standing on the ground (a rider with his horse: mounted). For bumping into others: a box length metres along his facing and width across (a man: shoulders and chest; a rider: his horse, his legs either side). Formations put men at least the box and gap apart.",
+  "_doc": "Bodies. For arrows: a man on foot a cylinder radius wide and height tall; a rider a cylinder from from to height above the ground, sitting his horse; the horse a box length along his facing, width across and height tall. For bumping into others: a man on foot a box length deep and width across (shoulders and chest), a rider his horse's box; passes rounds of pushing a step, a horse weighing as weight men (it gives way less). Formations put men at least a box and gap apart. A horse has its own life (hp) and hide (def); blows at a rider fall on his horse blows_at of the time (from a spearman, another man on foot, a rider). A horse killed throws its rider, who reels thrown seconds and fights on foot. A horse's body points where it goes, turning at most turn degrees a second; its rider looks and strikes any way.",
   "gap": 0.3,
+  "passes": 6,
   "foot": {
    "radius": 0.35,
    "height": 1.8,
    "length": 0.35,
    "width": 0.55
   },
-  "mounted": {
-   "radius": 0.6,
-   "height": 2.6,
+  "rider": {
+   "radius": 0.3,
+   "from": 1.0,
+   "height": 2.5
+  },
+  "horse": {
    "length": 2.4,
-   "width": 0.75
-  }
- },
+   "width": 0.75,
+   "height": 1.6,
+   "weight": 6.0,
+   "hp": 150.0,
+   "def": 2.0,
+   "blows_at": {
+    "polearm": 0.5,
+    "foot": 0.3,
+    "rider": 0.1
+   },
+   "thrown": 1.5,
+   "turn": 180.0
+  } },
  "view": {
   "_doc": "The battle's two views (RTView; controls.json view switches): the battle map at map_zoom pixels a metre (moved with the movement keys, pan screen pixels a second), and the combat view, locked on the hero, at combat_zoom pixels a metre for his weapon (a bow's view about 380 m tall: its full reach either way), times mounted on horseback (he moves faster, he must see further). The mouse wheel changes each view's zoom, and each keeps its own.",
   "map_zoom": 0.8,

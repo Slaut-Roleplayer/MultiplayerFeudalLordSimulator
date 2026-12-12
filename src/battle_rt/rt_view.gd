@@ -286,6 +286,8 @@ func _draw() -> void:
 		if figures and f.get("man") != null:
 			_draw_fallen(f)
 			continue
+		if f.get("horse", false):
+			continue # dead horses are drawn only as figures
 		# the fallen lie where they fell, darkened, a stain under them
 		var p := to_screen(f["pos"])
 		draw_circle(p + Vector2(rad * 0.3, rad * 0.2), rad * 1.1, Color(0.3, 0.05, 0.03, 0.35))
@@ -337,8 +339,9 @@ func _draw_fallen(f: Dictionary) -> void:
 	var t := sim.time - float(f["at"])
 	var col: Color = colours[f["side"]]
 	var dim := Color(0.8, 0.8, 0.8)
-	if m.mounted:
-		_men.draw_horse(self, m, p, zoom, ["death", _men._once(t, 1.6)], dim)
+	if f.get("horse", false): # a horse killed under its rider (he fights on, on foot)
+		_men.draw_horse(self, m, p, zoom, ["death", _men._once(t, 1.6)], dim, f["facing"])
+		return
 	_men.draw_man(self, m, p, zoom, ["death", _men._once(t, float(_men.meta["seconds"]["death"]))], col.darkened(0.4), dim)
 
 
@@ -365,6 +368,9 @@ func _draw_figure(m: RTSoldier) -> void:
 		var top := p + Vector2(-w * 0.5, -r - 0.9 * zoom - 6.0)
 		draw_rect(Rect2(top, Vector2(w, 4.0)), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(top, Vector2(w * clampf(m.hp / m.max_hp, 0.0, 1.0), 4.0)), Color(0.85, 0.2, 0.15))
+		if m.mounted and m.horse_max_hp > 0.0: # his horse's life under his own
+			draw_rect(Rect2(top + Vector2(0, 5), Vector2(w, 3.0)), Color(0, 0, 0, 0.6))
+			draw_rect(Rect2(top + Vector2(0, 5), Vector2(w * clampf(m.horse_hp / m.horse_max_hp, 0.0, 1.0), 3.0)), Color(0.75, 0.55, 0.25))
 
 
 func _draw_man(m: RTSoldier, rad: float) -> void:
@@ -710,6 +716,10 @@ func _sounds(delta: float) -> void:
 	for e in sim.events:
 		if e["kind"] == "fall":
 			_fallen.append({"pos": e["pos"], "side": e["side"], "man": e.get("man"), "at": sim.time})
+			continue
+		if e["kind"] == "horse_fall":
+			# under the men: dead horses first
+			_fallen.push_front({"pos": e["pos"], "side": e["side"], "man": e["man"], "at": sim.time, "horse": true, "facing": e["facing"]})
 			continue
 		if not view.has_point(e["pos"]):
 			continue

@@ -95,7 +95,8 @@ func draw_man(c: CanvasItem, m: RTSoldier, p: Vector2, zoom: float, pose: Array,
 	var px := float(meta["frame_px"])
 	var src := Rect2(int(pose[1]) * px, int(_row[pose[0]]) * px, px, px)
 	var side := float(meta["frame_m"]) * zoom
-	c.draw_set_transform(p, m.facing.angle() - PI * 0.5) # the sheets face down
+	# the sheets face down; a rider sits his horse the way it points
+	c.draw_set_transform(p, (m.heading if m.mounted else m.facing).angle() - PI * 0.5)
 	var dst := Rect2(-Vector2.ONE * side * 0.5, Vector2.ONE * side)
 	c.draw_texture_rect_region(_sheets[n], dst, src, tint)
 	if _teams.has(n):
@@ -103,11 +104,13 @@ func draw_man(c: CanvasItem, m: RTSoldier, p: Vector2, zoom: float, pose: Array,
 	c.draw_set_transform(Vector2.ZERO)
 
 
-func draw_horse(c: CanvasItem, m: RTSoldier, p: Vector2, zoom: float, pose: Array, tint := Color.WHITE) -> void:
+func draw_horse(c: CanvasItem, m: RTSoldier, p: Vector2, zoom: float, pose: Array, tint := Color.WHITE, facing := Vector2.ZERO) -> void:
+	if facing == Vector2.ZERO:
+		facing = m.heading
 	var hm: Dictionary = meta["horse"]
 	var px := float(hm["frame_px"])
 	var src := Rect2(int(pose[1]) * px, int(_horse_row[pose[0]]) * px, px, px)
 	var side := float(hm["frame_m"]) * zoom
-	c.draw_set_transform(p, m.facing.angle() - PI * 0.5)
+	c.draw_set_transform(p, facing.angle() - PI * 0.5)
 	c.draw_texture_rect_region(_sheets[horse_of(m)], Rect2(-Vector2.ONE * side * 0.5, Vector2.ONE * side), src, tint)
 	c.draw_set_transform(Vector2.ZERO)

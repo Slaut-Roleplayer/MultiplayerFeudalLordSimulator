@@ -97,11 +97,30 @@ turned to where each man faces.
 - A disc of his side's colour under each man tells the sides apart; your hero has the gold
   ring and his life bar, your selected groups a white ring.
 
-Men bump into each other as boxes turned their way (`body`): a man on foot 0.35 m deep and
-0.55 m across, a rider his horse, 2.4 m long and 0.75 m across. Overlapping boxes are pushed
-apart the shortest way out. Formations keep at least a box and 0.3 m (`body.gap`) between men,
-so riders ride knee to knee and each rank of horses 2.7 m behind the one before. The fallen
-don't take room.
+### Bodies
+
+- **Bumping**: every man takes up a box on the ground turned his way: a man on foot 0.35 m
+  deep and 0.55 m across, a rider his horse's, 2.4 m long and 0.75 m across. Boxes that
+  overlap are pushed apart the shortest way out, six rounds a step (`body.passes`). A horse
+  weighs as six men and gives way less. Bumping into someone stops a man going further that way.
+  Measured over a whole battle (`tests/rt_overlap.gd`), no two men stand more than 0.3 m
+  inside each other.
+- **A horse's heading**: a horse points where it goes and turns at most 180° a second; its
+  rider looks and strikes any way he likes.
+- **Formations** keep at least a box and 0.3 m (`body.gap`) between men, so riders ride
+  knee to knee and each rank of horses is 2.7 m behind the one before. Men take their places in
+  the order they stand, front to back and left to right, so a formation that turns or reforms
+  doesn't send men through each other. A square keeps its numbered places.
+- **Horse and rider are two bodies.** For arrows, the rider is a cylinder from 1 to 2.5 m above
+  the ground and his horse a box from the ground to 1.6 m; an arrow strikes whichever it meets
+  first. A blow at a rider falls on his horse half the time from a spearman, 30% from another
+  man on foot, 10% from a rider. The horse has its own life (150; a man has 60 to 80) and
+  hide (defence 2), and no shield.
+- **Unhorsed**: a horse killed throws its rider, who reels 1.5 s and fights on, on foot, at a
+  man's pace. The dead horse lies where it fell. A rider killed falls alone; his horse
+  bolts. Your hero has his horse's life in a second bar under his own.
+- **The fallen** don't take up room.
+
 
 Choices made: the man faces down the sheet and is turned by his facing; one angle only
 (from above). Melee weapons are all drawn as swords, as the data has no other melee form.
