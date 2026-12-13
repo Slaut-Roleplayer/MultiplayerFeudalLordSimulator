@@ -189,8 +189,13 @@ Tab switches between them (controls.json `view`); each keeps its own zoom (the m
   enemy your side sees in range (`RTSim.hero_guard`).
 - **Combat view**, for fighting: locked on your hero, zoomed for his weapon (`combat_zoom`,
   pixels a metre): 14 with a sword or axe (about 100 m across), 12 with a spear, 2.2 with a
-  bow (about 380 m tall: its whole reach either way); 0.6 times that on horseback. You move,
-  aim and strike yourself; the orders to your groups work as on the map.
+  bow (about 380 m tall: its whole reach either way), 14 with his fists; 0.6 times that on
+  horseback. You move, aim and strike yourself; the orders to your groups work as on the map,
+  going where you aim. The world turns with you: the mouse is held, moving it sideways turns
+  your hero and the field about him, so he always looks up the screen; W and S go forward and
+  back, A and D step sideways (controls.json `mouse`: turn, how fast; with a bow, moving the
+  mouse forward and back sets how far you aim, 5 to 300 m). The battle map is not turned:
+  north is up.
 
 The battle opens on the battle map for the deployment and goes to the combat view when it
 begins (Space). Looking about (right-drag, the minimap) takes you to the battle map; if your
@@ -201,8 +206,10 @@ hero falls or flees, you go back to it.
 By key position, so W A S D on QWERTY are Z Q S D on AZERTY (the help line shows your own
 keyboard's letters); every key can be changed in controls.json.
 - Tab: battle map / combat view.
-- Move: W A S D (on the battle map they move the view). Aim with the mouse; strike (or
-  shoot, with a bow) with the left button.
+- Move: W A S D (on the battle map they move the view; in the combat view forward, back and
+  sideways, as he faces). Turn with the mouse; strike (or shoot, with a bow) with the left
+  button. A strike always swings, with or without anyone in reach; with no weapon, he
+  punches (reach 0.5 m, a third of a sword's blow).
 - Groups: 1 infantry, 2 cavalry, 3 archers, 4 horse archers, 0 or ` all. Orders go to the
   groups picked.
 - Orders: F1 move to the cursor, F2 follow me, F3 hold, F4 charge.

@@ -55,6 +55,11 @@ var speed := 1.0 # time runs this many times faster (controls.json faster / slow
 var mode := "map" # "map": the battle map; "combat": the combat view, on the hero
 var _zooms := {} # each view's own zoom
 var _drag := false
+## The combat view turns with the hero: he looks `look` (radians, the world's way), and the
+## world is drawn turned by view_rot so that he always looks up the screen.
+var look := 0.0
+var view_rot := 0.0
+var _aim_dist := 60.0 # how far ahead he aims (his bow)
 
 
 func start(p_sim: RTSim, my_colour: Color, their_colour: Color) -> void:
@@ -93,6 +98,9 @@ func set_mode(m: String) -> void:
 	_zooms[mode] = zoom
 	mode = m
 	zoom = _zooms[mode]
+	if m == "combat":
+		look = sim.hero.facing.angle() # the world turns to where he faces
+		_aim_dist = float(keys["mouse"]["aim_start"])
 	if mode == "combat":
 		cam = sim.hero.pos
 
@@ -132,7 +140,39 @@ func _process(delta: float) -> void:
 	_sounds(delta)
 	if mode == "combat":
 		cam = cam.lerp(sim.hero.pos, minf(1.0, delta * 8.0))
+	view_rot = -PI * 0.5 - look if mode == "combat" else 0.0
+	if _men != null:
+		_men.view_rot = view_rot
+	_hold_mouse(mode == "combat" and not paused and sim.state != "done")
 	queue_redraw()
+
+
+## In the combat view the mouse is held (hidden, kept in the window): it turns him.
+func _hold_mouse(on: bool) -> void:
+	var want := Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != want:
+		Input.mouse_mode = want
+
+
+func _exit_tree() -> void:
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _input(e: InputEvent) -> void:
+	if sim == null or mode != "combat" or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	if e is InputEventMouseMotion:
+		var mc: Dictionary = keys["mouse"]
+		look = wrapf(look + e.relative.x * float(mc["turn"]), -PI, PI)
+		_aim_dist = clampf(_aim_dist - e.relative.y * float(mc["aim"]), float(mc["aim_near"]), float(mc["aim_far"]))
+
+
+## Where an order given from the keyboard goes: the mouse on the battle map, where he aims in
+## the combat view (the mouse is held there).
+func _pointer() -> Vector2:
+	if mode == "combat" and sim.hero != null:
+		return sim.hero_aim
+	return to_world(get_local_mouse_position())
 
 
 ## On the battle map the movement keys move the view (faster zoomed out).
@@ -160,9 +200,11 @@ func _read_hero() -> void:
 		v.x -= 1
 	if Input.is_physical_key_pressed(_key(keys["right"])):
 		v.x += 1
-	sim.hero_move = v
-	sim.hero_aim = to_world(get_local_mouse_position())
-	sim.hero_attack = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not _mini_rect().has_point(get_local_mouse_position())
+	# forward is up the screen, wherever he looks: left and right step sideways
+	sim.hero_move = v.rotated(-view_rot)
+	var reach := _aim_dist if sim.hero.weapon == "ranged" else 3.0
+	sim.hero_aim = sim.hero.pos + Vector2.from_angle(look) * reach
+	sim.hero_attack = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
 
 func _label(name: String) -> String:
@@ -172,11 +214,17 @@ func _label(name: String) -> String:
 
 
 func to_world(p: Vector2) -> Vector2:
-	return (p - size * 0.5) / zoom + cam
+	return ((p - size * 0.5) / zoom).rotated(-view_rot) + cam
 
 
 func to_screen(p: Vector2) -> Vector2:
-	return (p - cam) * zoom + size * 0.5
+	return (p - cam).rotated(view_rot) * zoom + size * 0.5
+
+
+## The part of the field in view (all of it, the view turned or not).
+func view_world() -> Rect2:
+	var half := size.length() * 0.5 / zoom
+	return Rect2(cam - Vector2.ONE * half, Vector2.ONE * half * 2.0)
 
 
 # --- orders ------------------------------------------------------------------------
@@ -226,12 +274,12 @@ func _key_order(e: InputEventKey) -> void:
 	for name in keys["orders"]:
 		if k == _key(name):
 			if deploying and keys["orders"][name] == "move":
-				var at := sim.deploy(0, selected, to_world(get_local_mouse_position()))
+				var at := sim.deploy(0, selected, _pointer())
 				_marks.append({"pos": at, "at": Time.get_ticks_msec()})
 				return
-			sim.order(0, selected, keys["orders"][name], to_world(get_local_mouse_position()))
+			sim.order(0, selected, keys["orders"][name], _pointer())
 			if keys["orders"][name] == "move":
-				_marks.append({"pos": to_world(get_local_mouse_position()), "at": Time.get_ticks_msec()})
+				_marks.append({"pos": _pointer(), "at": Time.get_ticks_msec()})
 			return
 	for name in keys["formations"]:
 		if k == _key(name):
@@ -280,13 +328,17 @@ func _draw() -> void:
 		return
 	# zoomed in, the men are figures, under the trees: the ground photographed without them
 	var tiles: Dictionary = _ground_tiles if _figures() else _tiles
+	var seen := view_world()
 	for key: Vector2i in tiles:
 		var at := Vector2(key) * _tile
-		var rect := Rect2(to_screen(at), Vector2.ONE * _tile * zoom)
-		if rect.intersects(Rect2(Vector2.ZERO, size)):
-			draw_texture_rect(tiles[key], rect, false)
+		if Rect2(at, Vector2.ONE * _tile).intersects(seen):
+			draw_set_transform(to_screen(at), view_rot)
+			draw_texture_rect(tiles[key], Rect2(Vector2.ZERO, Vector2.ONE * _tile * zoom), false)
+	draw_set_transform(Vector2.ZERO)
 	if _close != null and zoom >= float(sim.r["photo"]["close_from"]) and _close_ground == _figures():
-		draw_texture_rect(_close, Rect2(to_screen(_close_rect.position), _close_rect.size * zoom), false)
+		draw_set_transform(to_screen(_close_rect.position), view_rot)
+		draw_texture_rect(_close, Rect2(Vector2.ZERO, _close_rect.size * zoom), false)
+		draw_set_transform(Vector2.ZERO)
 	if sim.siege != null:
 		_draw_siege()
 	var rad := maxf(float(sim.r["radius"]) * zoom, 2.5) # men stay visible when zoomed out
@@ -303,7 +355,7 @@ func _draw() -> void:
 		draw_circle(p, rad * 0.8, (colours[f["side"]] as Color).darkened(0.6))
 	# spent arrows, stuck in the ground
 	if zoom > 2.0:
-		var view := Rect2(cam - size * 0.5 / zoom, size / zoom)
+		var view := view_world()
 		for l in sim.landed:
 			var q := Vector2(l.x, l.y)
 			if view.has_point(q):
@@ -406,7 +458,7 @@ func _draw_man(m: RTSoldier, rad: float) -> void:
 		draw_arc(p, r + 2.5, 0, TAU, 20, Color(1.0, 0.82, 0.3), 2.0)
 		if sim.time - sim.swing_at < 0.15: # his swing
 			var reach := (float(sim.r["weapons"][m.weapon]["reach"]) + 0.7) * zoom + r
-			draw_arc(p, maxf(reach, r + 6.0), m.facing.angle() - 1.0, m.facing.angle() + 1.0, 12, Color(1, 1, 0.9, 0.8), 2.0)
+			draw_arc(p, maxf(reach, r + 6.0), m.facing.angle() + view_rot - 1.0, m.facing.angle() + view_rot + 1.0, 12, Color(1, 1, 0.9, 0.8), 2.0)
 		# his life, over his head
 		var w := 26.0
 		draw_rect(Rect2(p + Vector2(-w * 0.5, -r - 10.0), Vector2(w, 4.0)), Color(0, 0, 0, 0.6))
@@ -418,7 +470,7 @@ func _draw_man(m: RTSoldier, rad: float) -> void:
 		"polearm":
 			draw_line(p + f * r * 0.3, p + f * (r + maxf(1.4 * zoom, 3.0)), Color(0.2, 0.15, 0.1), 1.5)
 		"ranged":
-			draw_arc(p + f * r * 0.6, r * 0.8, f.angle() - 1.2, f.angle() + 1.2, 8, Color(0.2, 0.15, 0.1), 1.5)
+			draw_arc(p + f.rotated(view_rot) * r * 0.6, r * 0.8, f.angle() + view_rot - 1.2, f.angle() + view_rot + 1.2, 8, Color(0.2, 0.15, 0.1), 1.5)
 		_:
 			draw_line(p + f * r * 0.5, p + f * (r + maxf(0.7 * zoom, 2.0)), Color(0.85, 0.85, 0.8), 2.0)
 	if m.shield:
@@ -460,7 +512,7 @@ func _draw_hud() -> void:
 		lab.append(OS.get_keycode_string(DisplayServer.keyboard_get_label_from_physical(_key(keys[d]))))
 	var help: String
 	if mode == "combat":
-		help = "%s: battle map · %s move · mouse aim · click strike · 1-4/0 groups · F1 move F2 follow F3 hold F4 charge · F5-F9 formations · F10 fire · F11 skirmish · Space pause · %s/%s speed · %s rally · Esc×2 retreat" % [_label(keys["view"]), "".join(lab),
+		help = "%s: battle map · %s move (sideways: left, right) · mouse: turn, bow range · click strike · 1-4/0 groups · F1 move F2 follow F3 hold F4 charge · F5-F9 formations · F10 fire · F11 skirmish · Space pause · %s/%s speed · %s rally · Esc×2 retreat" % [_label(keys["view"]), "".join(lab),
 			_label(keys["faster"]), _label(keys["slower"]), _label(keys["rally"])]
 	else:
 		help = "%s: combat view · %s or right-drag: look about · %s: to you · 1-4/0 groups · F1 move F2 follow F3 hold F4 charge · F5-F9 formations · F10 fire · F11 skirmish · Space pause · %s/%s speed · %s rally · Esc×2 retreat" % [_label(keys["view"]), "".join(lab),
@@ -658,7 +710,7 @@ func _close_check() -> void:
 	var ph: Dictionary = sim.r["photo"]
 	if _close_busy or zoom < float(ph["close_from"]):
 		return
-	var view := Rect2(cam - size * 0.5 / zoom, size / zoom)
+	var view := view_world()
 	if _close != null and _close_rect.encloses(view) and absf(log(zoom / _close_zoom)) < 0.35 and _close_ground == _figures():
 		return
 	_close_shot(view.grow_individual(view.size.x * float(ph["close_margin"]), view.size.y * float(ph["close_margin"]), view.size.x * float(ph["close_margin"]), view.size.y * float(ph["close_margin"])))
@@ -752,7 +804,7 @@ func _draw_trees() -> void:
 	var tr: Dictionary = sim.r["view"]["trees"]
 	var cell := float(tr["grid"])
 	var under := float(tr["under"])
-	var view := Rect2(cam - size * 0.5 / zoom, size / zoom).grow(12.0)
+	var view := view_world().grow(12.0)
 	var faded := {}
 	for m in sim.soldiers:
 		if m.gone or not m.alive or not view.has_point(m.pos) or not sim.seen(m):
@@ -773,7 +825,7 @@ func _draw_trees() -> void:
 				var t: Dictionary = _trees[i]
 				var sp: Dictionary = t["sprite"]
 				var half := float(sp["half"]) * float(t["scale"]) * zoom
-				draw_set_transform(to_screen(t["pos"]), -float(t["angle"]))
+				draw_set_transform(to_screen(t["pos"]), view_rot - float(t["angle"]))
 				draw_texture_rect(sp["tex"], Rect2(-Vector2.ONE * half, Vector2.ONE * half * 2.0), false, seen if faded.has(i) else Color.WHITE)
 	draw_set_transform(Vector2.ZERO)
 
@@ -795,7 +847,7 @@ func _draw_attack() -> void:
 		draw_arc(q, maxf(1.5 * zoom, 6.0), 0, TAU, 24, col, 1.5)
 		return
 	var reach := sim.swing_reach(h) * zoom
-	var fa := h.facing.angle()
+	var fa := h.facing.angle() + view_rot
 	var arc := RTSim.SWING_ARC
 	var pts := PackedVector2Array([p])
 	for i in 17:
@@ -854,7 +906,7 @@ func _play(name: String, every_ms: int, db := -8.0, pitch := 1.0) -> void:
 
 ## What the battle did since the last frame, heard if it happened in view.
 func _sounds(delta: float) -> void:
-	var view := Rect2(cam - size * 0.5 / zoom, size / zoom).grow(30.0)
+	var view := view_world().grow(30.0)
 	var near := 0.0
 	for e in sim.events:
 		if e["kind"] == "fall":

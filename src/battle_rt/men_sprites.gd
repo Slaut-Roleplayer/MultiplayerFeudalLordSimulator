@@ -7,6 +7,7 @@ extends RefCounted
 const DIR := "res://assets/battle/men/"
 
 var meta: Dictionary
+var view_rot := 0.0 # the view's turn (the combat view turns with the hero)
 var rules: Dictionary # realtime.json view.sprites
 var _sheets := {} # name -> Texture2D
 var _teams := {} # name -> Texture2D (the shield, white: tinted with the side's colour)
@@ -33,8 +34,8 @@ func _init(p_rules: Dictionary) -> void:
 ## weapon, his shield.
 func sheet_of(m: RTSoldier) -> String:
 	var body := "%s_%s" % ["f" if m.female else "m", "light" if m.armour == "" else "medium"]
-	var arms: String = {"melee": "sword", "polearm": "spear", "ranged": "bow"}.get(m.weapon, "sword")
-	if m.shield and arms != "bow":
+	var arms: String = {"melee": "sword", "polearm": "spear", "ranged": "bow", "unarmed": "unarmed"}.get(m.weapon, "sword")
+	if m.shield and arms in ["sword", "spear"]:
 		arms += "_shield"
 	return body + "_" + arms
 
@@ -96,7 +97,7 @@ func draw_man(c: CanvasItem, m: RTSoldier, p: Vector2, zoom: float, pose: Array,
 	var src := Rect2(int(pose[1]) * px, int(_row[pose[0]]) * px, px, px)
 	var side := float(meta["frame_m"]) * zoom
 	# the sheets face down; a rider sits his horse the way it points
-	c.draw_set_transform(p, (m.heading if m.mounted else m.facing).angle() - PI * 0.5)
+	c.draw_set_transform(p, (m.heading if m.mounted else m.facing).angle() - PI * 0.5 + view_rot)
 	var dst := Rect2(-Vector2.ONE * side * 0.5, Vector2.ONE * side)
 	c.draw_texture_rect_region(_sheets[n], dst, src, tint)
 	if _teams.has(n):
@@ -111,6 +112,6 @@ func draw_horse(c: CanvasItem, m: RTSoldier, p: Vector2, zoom: float, pose: Arra
 	var px := float(hm["frame_px"])
 	var src := Rect2(int(pose[1]) * px, int(_horse_row[pose[0]]) * px, px, px)
 	var side := float(hm["frame_m"]) * zoom
-	c.draw_set_transform(p, facing.angle() - PI * 0.5)
+	c.draw_set_transform(p, facing.angle() - PI * 0.5 + view_rot)
 	c.draw_texture_rect_region(_sheets[horse_of(m)], Rect2(-Vector2.ONE * side * 0.5, Vector2.ONE * side), src, tint)
 	c.draw_set_transform(Vector2.ZERO)

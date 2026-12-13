@@ -285,6 +285,12 @@ func _leg(graph: AStar2D, from: Vector2, to: Vector2, mode: int) -> Dictionary:
 				cost += hex.centre(ids[i - 1]).distance_to(hex.centre(ids[i])) * graph.get_point_weight_scale(ids[i])
 	pts.append(to)
 	cost += from.distance_to(pts[1]) + pts[pts.size() - 2].distance_to(to)
+	# not by the middles of the hexes he starts and ends in: from where he stands straight on
+	# to the next hex (else he would first walk back to his own hex's middle), and from the
+	# hex before the last straight to where he is going
+	if pts.size() >= 4:
+		pts.remove_at(pts.size() - 2)
+		pts.remove_at(1)
 	return {"points": pts, "modes": _modes(pts.size(), mode), "cost": cost}
 
 

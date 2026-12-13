@@ -219,6 +219,7 @@ const BODIES := {
 const ARMS := {
 	"sword": ["sword", false], "sword_shield": ["sword", true],
 	"spear": ["spear", false], "spear_shield": ["spear", true], "bow": ["bow", false],
+	"unarmed": ["", false, "Punch_Cross"], # a third: the strike row's own animation
 }
 ## Rows: name, animation (or [without a shield, with one]), loops?
 const ROWS := [
@@ -242,7 +243,10 @@ func _all(out: String) -> void:
 		meta["seconds"][r[0]] = snappedf(lib.get_animation(a0).length, 0.01)
 	meta["horse"] = {"frame_px": int(OUT_PX * 1.5), "frame_m": HORSE_M * 1.4, "rows": ["idle", "walk", "run", "death"], "sheets": ["horse", "horse_white"]}
 	var only := ""
+	var only_arms := ""
 	for a0 in OS.get_cmdline_user_args():
+		if a0.begins_with("--arms="):
+			only_arms = a0.trim_prefix("--arms=")
 		if a0.begins_with("--only="):
 			only = a0.trim_prefix("--only=")
 	for b in BODIES:
@@ -250,17 +254,19 @@ func _all(out: String) -> void:
 			var key := "%s_%s" % [b, a]
 			if only != "" and not key.begins_with(only):
 				continue
+			if only_arms != "" and a != only_arms:
+				continue
 			var t0 := Time.get_ticks_msec()
 			await _sheet(out, key, BODIES[b], ARMS[a])
 			meta["sheets"].append(key)
 			print("%s: %d ms" % [key, Time.get_ticks_msec() - t0])
 	# horses
 	for h in ["Horse", "Horse_White"]:
-		if only != "" and not h.to_lower().begins_with(only):
+		if (only != "" and not h.to_lower().begins_with(only)) or only_arms != "":
 			continue
 		await _horse(out, h)
 		pass
-	if only == "":
+	if only == "" and only_arms == "":
 		FileAccess.open(out + "/men.json", FileAccess.WRITE).store_string(JSON.stringify(meta, "\t"))
 
 
@@ -278,6 +284,8 @@ func _sheet(out: String, key: String, body: Array, arms: Array) -> void:
 	for ri in ROWS.size():
 		var r: Array = ROWS[ri]
 		var anim: String = r[1] if r[1] is String else r[1][1 if arms[1] else 0]
+		if r[0] == "strike" and arms.size() > 2:
+			anim = arms[2]
 		var length: float = lib.get_animation(anim).length
 		for f in FRAMES:
 			# loops: spread over the loop; one-shots: from start to end, the last frame its end

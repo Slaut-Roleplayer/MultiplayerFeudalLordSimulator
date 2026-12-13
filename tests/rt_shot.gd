@@ -89,6 +89,10 @@ func _run() -> void:
 			sim.hero.facing = (foe.pos - sim.hero.pos).normalized()
 			sim.hero_aim = foe.pos
 			woods_at = sim.hero.pos
+			if args.has("unarmed"): # --unarmed: his fists, caught mid-punch
+				sim.hero.weapon = "unarmed"
+				sim.hero.shield = false
+				sim.hero.struck_at = sim.time - 0.3
 	root.size = Vector2i(1360, 840)
 	var view := RTView.new()
 	root.add_child(view)
@@ -125,6 +129,7 @@ func _run() -> void:
 		view.set_mode("combat")
 		view.zoom = float(args.get("zoom", "4"))
 		view.cam = woods_at
+		view.view_rot = -PI * 0.5 - view.look
 	while not view._baked:
 		await process_frame
 	# and the sharp close-up of what is in view, if zoomed in enough for one

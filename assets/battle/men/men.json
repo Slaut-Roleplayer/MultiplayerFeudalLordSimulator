@@ -59,6 +59,10 @@
 		"f_medium_sword_shield",
 		"f_medium_spear",
 		"f_medium_spear_shield",
-		"f_medium_bow"
+		"f_medium_bow",
+		"m_light_unarmed",
+		"m_medium_unarmed",
+		"f_light_unarmed",
+		"f_medium_unarmed"
 	]
 }

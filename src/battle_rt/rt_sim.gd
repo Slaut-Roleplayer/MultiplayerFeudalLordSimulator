@@ -282,8 +282,8 @@ func _make_hero(h: Hero) -> RTSoldier:
 	m.hero = h
 	m.group = "hero"
 	var w: String = h.equipment.get("weapon", "")
-	m.weapon = units.item_kind(w) if w != "" else "melee"
-	if not m.weapon in ["melee", "polearm", "ranged"]:
+	m.weapon = units.item_kind(w) if w != "" else "unarmed" # no weapon: his fists
+	if not m.weapon in ["melee", "polearm", "ranged", "unarmed"]:
 		m.weapon = "melee"
 	m.atk = float(hr["atk"]) + units.item_power(w) + float(hr["per_strength"]) * h.attribute("strength")
 	m.def = float(hr["def"]) + units.item_power(h.equipment.get("armour", "")) + float(hr["per_agility"]) * h.attribute("agility")
@@ -708,6 +708,7 @@ func _hero_step(m: RTSoldier, dt: float) -> void:
 			var best := swing_target(m)
 			m.cooldown = float(r["weapons"][m.weapon]["cooldown"])
 			swing_at = time
+			m.struck_at = time # he swings whether or not anyone is there
 			if best != null:
 				_blow(m, best)
 

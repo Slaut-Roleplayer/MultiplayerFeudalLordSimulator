@@ -4,6 +4,14 @@
  "left": "A",
  "down": "S",
  "right": "D",
+ "_doc_mouse": "In the combat view the mouse is held: moving it sideways turns the hero and the world about him (turn: radians a pixel), and forward and back sets how far he aims his bow (aim: metres a pixel, from aim_near to aim_far; it starts at aim_start).",
+ "mouse": {
+  "turn": 0.004,
+  "aim": 0.25,
+  "aim_near": 5.0,
+  "aim_far": 300.0,
+  "aim_start": 60.0
+ },
  "groups": {
   "1": "infantry",
   "2": "cavalry",

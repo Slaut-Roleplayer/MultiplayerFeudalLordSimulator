@@ -38,7 +38,7 @@ Speed = base speed / factor. Wagons and the player go 20 map units a day on open
 
 Time on the map: Normal is about 96 seconds a day, Fast about 53, Fastest about 34.
 
-**Land routes** come out of `WorldData.find_route()`, on a graph of the land hexes (each joined to its six neighbours). It looks for road hexes within 6 hexes of both ends. If the road between them carries most of the journey (between 60% and 160% of the straight distance), it walks to the road, follows it, and walks off. Otherwise it also works out the cross-country path and takes whichever is quicker.
+**Land routes** come out of `WorldData.find_route()`, on a graph of the land hexes (each joined to its six neighbours). It looks for road hexes within 6 hexes of both ends. If the road between them carries most of the journey (between 60% and 160% of the straight distance), it walks to the road, follows it, and walks off. Otherwise it also works out the cross-country path and takes whichever is quicker. A path doesn't pass through the centre points of the hexes it starts and ends in: it goes from where the party stands straight on to the next hex, so a party never first walks back to its own hex's centre point, and from the hex before last straight to where it is going.
 
 **Rivers can be forded** for now, slowly. Every hour a group spends fording is counted per river hex; that's where bridges are wanted (the traffic overlay shows them in blue).
 
