@@ -129,7 +129,7 @@ func _run() -> void:
 		view.set_mode("combat")
 		view.zoom = float(args.get("zoom", "4"))
 		view.cam = woods_at
-		view.view_rot = -PI * 0.5 - view.look
+		view.view_rot = float(args.get("turn", "0"))
 	while not view._baked:
 		await process_frame
 	# and the sharp close-up of what is in view, if zoomed in enough for one

@@ -37,7 +37,8 @@ var morale := [70.0, 70.0]
 var start_men := [0, 0]
 var lost := [0, 0]
 var hurt := [0, 0]
-var horses_lost := [0, 0] # riders unhorsed: their horses killed under them
+var horses_lost := [0, 0]
+var last_struck: RTSoldier = null # whom the last blow fell on (hit or not) # riders unhorsed: their horses killed under them
 var time := 0.0
 var state := "fighting" # fighting, done
 var report := {}
@@ -705,21 +706,77 @@ func _hero_step(m: RTSoldier, dt: float) -> void:
 			aim_at.pos = hero_aim
 			_shoot(m, aim_at)
 		else:
-			var best := swing_target(m)
+			# a stroke: it lands on whatever the weapon meets on its way (_stroke_step)
 			m.cooldown = float(r["weapons"][m.weapon]["cooldown"])
 			swing_at = time
-			m.struck_at = time # he swings whether or not anyone is there
-			if best != null:
-				_blow(m, best)
+			m.struck_at = time
+			m.stroke = {"at": time, "last": -1.0, "done": false}
+	if not m.stroke.is_empty() and not m.stroke["done"]:
+		_stroke_step(m)
 
 
-## How far the hero's swing reaches from where he stands (metres), and its arc either side of
-## where he faces (radians). The screen draws the same.
+## The hero's weapon on its way (realtime.json weapons.<kind>.stroke): a swing sweeps its
+## blade from one side to the other (from, to: degrees off where he faces, + to his right);
+## a thrust drives the point straight out. Its edge or point goes from start to end of the
+## strike's time (view.sprites.strike seconds, as the figure plays it), reaching
+## stroke.tip metres from his middle. The first body it meets stops it: an enemy takes the
+## blow (and may still block or turn it: _blow), one of his own just stops it.
+func _stroke_step(m: RTSoldier) -> void:
+	var st: Dictionary = r["weapons"][m.weapon]["stroke"]
+	var u := (time - float(m.stroke["at"])) / float(r["view"]["sprites"]["strike"])
+	var u0 := float(st["start"])
+	var u1 := float(st["end"])
+	if u < u0:
+		return
+	var q := clampf((u - u0) / (u1 - u0), 0.0, 1.0)
+	var last := float(m.stroke["last"])
+	var from_q := maxf(last, 0.0)
+	# every few degrees (or centimetres) since the last step, so nothing is swept past
+	var n := maxi(1, int(ceil((q - from_q) * 12.0)))
+	for i in range(0 if last < 0.0 else 1, n + 1):
+		var blade := stroke_blade(m, lerpf(from_q, q, float(i) / n))
+		var hit := _blade_meets(m, blade[0], blade[1])
+		if hit != null:
+			m.stroke["done"] = true
+			if hit.side != m.side:
+				_blow(m, hit)
+			return
+	m.stroke["last"] = q
+	if u >= u1:
+		m.stroke["done"] = true
+
+
+## Where the hero's weapon is at q (0..1 of its stroke): [hand, tip], on the ground.
+func stroke_blade(m: RTSoldier, q: float) -> Array:
+	var st: Dictionary = r["weapons"][m.weapon]["stroke"]
+	var tip := float(st["tip"])
+	var hand := float(st["hand"])
+	var f := m.facing.normalized() if m.facing.length_squared() > 0.001 else Vector2.RIGHT
+	if st["kind"] == "thrust":
+		return [m.pos + f * hand, m.pos + f * lerpf(hand + 0.1, tip, q)]
+	var a := deg_to_rad(lerpf(float(st["from"]), float(st["to"]), q))
+	var d := f.rotated(a)
+	return [m.pos + d * hand, m.pos + d * tip]
+
+
+## The first body (nearest his hand) that the blade from a to b passes through, at a height
+## he can reach; null if none.
+func _blade_meets(m: RTSoldier, a: Vector2, b: Vector2) -> RTSoldier:
+	var best: RTSoldier = null
+	var bk := INF
+	for e in _near(m.pos, a.distance_to(b) + m.pos.distance_to(a) + 1.5):
+		if e == m or not e.alive or e.gone or absf(e.up - m.up) > _reach_up:
+			continue
+		var k := _box_entry(a, b, e.pos, body_dir(e), half_box(e))
+		if k >= 0.0 and k < bk:
+			bk = k
+			best = e
+	return best
+
+
+## How far the hero's weapon reaches from his middle: its stroke's tip (metres).
 func swing_reach(m: RTSoldier) -> float:
-	return float(r["weapons"][m.weapon]["reach"]) + float(r["radius"]) + float(r["body"]["foot"]["length"]) * 0.5 + 0.6
-
-
-const SWING_ARC := PI / 3.0 # 60° either side: a 120° arc
+	return float(r["weapons"][m.weapon]["stroke"]["tip"])
 
 
 ## The nearest point of a man's body (his box on the ground: a rider's horse) to p.
@@ -732,26 +789,6 @@ func _to_body(p: Vector2, e: RTSoldier) -> Vector2:
 	var h := half_box(e)
 	var d := p - e.pos
 	return e.pos + f * clampf(d.dot(f), -h.x, h.x) + rt * clampf(d.dot(rt), -h.y, h.y)
-
-
-## Whom the hero's swing would strike now: the enemy whose body is nearest, any part of it
-## within his reach and his arc, at a height he can reach.
-func swing_target(m: RTSoldier) -> RTSoldier:
-	var reach := swing_reach(m)
-	var best: RTSoldier = null
-	var bd := INF
-	for e in _near(m.pos, reach + 1.5):
-		if e.side == m.side or not e.alive or e.gone or absf(e.up - m.up) > _reach_up:
-			continue
-		var q := _to_body(m.pos, e)
-		var d := q.distance_to(m.pos)
-		if d > reach or d >= bd:
-			continue
-		if d > 0.01 and m.facing.dot((q - m.pos) / d) < cos(SWING_ARC):
-			continue
-		bd = d
-		best = e
-	return best
 
 
 ## While the player commands from the battle map: the hero stands where he is, strikes the
@@ -1056,6 +1093,7 @@ func _strike(m: RTSoldier, t: RTSoldier) -> void:
 
 func _blow(m: RTSoldier, t: RTSoldier) -> void:
 	m.struck_at = time
+	last_struck = t
 	var from := _quarter(t, m.pos)
 	var def := _def_of(t, m.mounted, from)
 	var bm := float(_g["blow_max"])

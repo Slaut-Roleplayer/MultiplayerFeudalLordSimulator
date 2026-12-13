@@ -22,6 +22,7 @@ var heading := Vector2.RIGHT # his horse's, while he rides: where its nose point
 var horse_hp := 0.0 # his horse's life, while he rides (killed: he fights on foot)
 var horse_max_hp := 0.0
 var armour := "" # the kind of his armour: "", "light", "heavy" (how he looks)
+var stroke := {} # the hero's blow on its way: {at, last (how far it had gone), done}
 var struck_at := -10.0 # when he last swung or thrust (battle time), for the screen
 var shot_at := -10.0 # when he last loosed an arrow
 var blocked_at := -10.0 # when his shield last stopped a blow

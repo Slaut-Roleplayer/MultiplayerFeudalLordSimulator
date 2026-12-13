@@ -107,11 +107,18 @@ map marks, drawn over the woods as before.
 
 ### The hero's blow
 
-In the combat view the hero's swing is drawn: his reach and its 120° arc before him, bright as
-he swings, dim while he readies the next blow. The enemy it would strike now is ringed in gold.
-Reach is counted to the nearest part of a man's body (a rider's horse: its box), so whoever
-any part of the arc touches can be struck. With a bow, a mark shows where he aims: white
-within his range, red beyond it.
+A blow lands only where the weapon goes. A click always strikes (the figure plays it), and the
+weapon travels (`weapons.<kind>.stroke`): a sword (or a bow, as a club) sweeps its blade from
+his right to his left, from 75° to -60° off where he faces, 1.5 m from his middle at the tip;
+a spear drives its point straight out to 2.6 m; a fist jabs out to 0.95 m. It moves between
+30% and 65% of the strike's 0.7 s. The first body it meets stops it: an enemy takes the blow
+(and may still block it with his shield or turn it, as any blow); one of your own just stops
+it. A rider is met by his horse's box. In the combat view the stroke's path is drawn before
+him (a swing's sweep, a thrust's line), and the weapon itself while it travels. With a bow,
+a mark shows where he aims: white within his range, red beyond it.
+
+Choices made: only the hero's blows travel so; the other men's are still settled at once,
+when an enemy is in reach.
 
 ### Bodies
 
@@ -190,12 +197,12 @@ Tab switches between them (controls.json `view`); each keeps its own zoom (the m
 - **Combat view**, for fighting: locked on your hero, zoomed for his weapon (`combat_zoom`,
   pixels a metre): 14 with a sword or axe (about 100 m across), 12 with a spear, 2.2 with a
   bow (about 380 m tall: its whole reach either way), 14 with his fists; 0.6 times that on
-  horseback. You move, aim and strike yourself; the orders to your groups work as on the map,
-  going where you aim. The world turns with you: the mouse is held, moving it sideways turns
-  your hero and the field about him, so he always looks up the screen; W and S go forward and
-  back, A and D step sideways (controls.json `mouse`: turn, how fast; with a bow, moving the
-  mouse forward and back sets how far you aim, 5 to 300 m). The battle map is not turned:
-  north is up.
+  horseback. You move, aim and strike yourself; the orders to your groups work as on the map.
+
+On the battle map, dragging with the middle mouse button turns the map about the middle of the
+screen (controls.json `mouse` turn); W A S D and right-drag then move along the turned screen,
+so left and right are always sideways. The combat view keeps the same turn; there too W A S D
+go along the screen, and he aims at the mouse.
 
 The battle opens on the battle map for the deployment and goes to the combat view when it
 begins (Space). Looking about (right-drag, the minimap) takes you to the battle map; if your
@@ -206,9 +213,9 @@ hero falls or flees, you go back to it.
 By key position, so W A S D on QWERTY are Z Q S D on AZERTY (the help line shows your own
 keyboard's letters); every key can be changed in controls.json.
 - Tab: battle map / combat view.
-- Move: W A S D (on the battle map they move the view; in the combat view forward, back and
-  sideways, as he faces). Turn with the mouse; strike (or shoot, with a bow) with the left
-  button. A strike always swings, with or without anyone in reach; with no weapon, he
+- Move: W A S D, along the screen (on the battle map they move the view). Aim with the
+  mouse; strike (or shoot, with a bow) with the left button. Middle-drag on the battle map:
+  turn it. A strike always swings, with or without anyone in reach; with no weapon, he
   punches (reach 0.5 m, a third of a sword's blow).
 - Groups: 1 infantry, 2 cavalry, 3 archers, 4 horse archers, 0 or ` all. Orders go to the
   groups picked.

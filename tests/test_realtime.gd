@@ -346,6 +346,39 @@ func _init() -> void:
 			break
 	print("worst overlap %.2f m, horses killed %s" % [worst, osim.horses_lost])
 	check(worst < 0.3, "men don't stand inside each other")
+	# the hero's blow lands only on what his weapon meets on its way
+	for case in ["front", "behind", "friend"]:
+		var bs: RTSim = Armies.make(units, w, 1000, true, ["random", "random"], false, "plain")
+		var hero_m: RTSoldier = null
+		var foe: RTSoldier = null
+		var pal: RTSoldier = null
+		for m in bs.soldiers:
+			if m.active() and not m.mounted:
+				if m.side == 0 and m.weapon == "melee":
+					if hero_m == null:
+						hero_m = m
+					elif pal == null:
+						pal = m
+				elif m.side == 1 and foe == null:
+					foe = m
+		bs.hero = hero_m
+		bs.hero_ai = false
+		hero_m.pos = Vector2(60, 60)
+		hero_m.cooldown = 0.0
+		var ahead := Vector2.RIGHT
+		foe.pos = hero_m.pos + (ahead if case != "behind" else -ahead) * 1.2
+		foe.stun = 30.0
+		pal.pos = Vector2(300, 300) if case != "friend" else hero_m.pos + ahead * 0.6
+		pal.stun = 30.0
+		bs.hero_aim = hero_m.pos + ahead * 5.0
+		bs.hero_attack = true
+		bs.step(1.0 / 30.0)
+		bs.hero_attack = false
+		for i in 30:
+			bs.hero_aim = hero_m.pos + ahead * 5.0
+			bs.step(1.0 / 30.0)
+		var struck := bs.last_struck == foe
+		check(struck == (case == "front"), "a sword stroke, enemy %s: %s" % [case, "struck" if struck else "untouched"])
 	print("FAILURES: %d" % failures)
 	quit(1 if failures > 0 else 0)
 

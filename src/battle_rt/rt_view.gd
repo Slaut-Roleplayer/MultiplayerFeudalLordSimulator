@@ -55,11 +55,10 @@ var speed := 1.0 # time runs this many times faster (controls.json faster / slow
 var mode := "map" # "map": the battle map; "combat": the combat view, on the hero
 var _zooms := {} # each view's own zoom
 var _drag := false
-## The combat view turns with the hero: he looks `look` (radians, the world's way), and the
-## world is drawn turned by view_rot so that he always looks up the screen.
-var look := 0.0
+## The view is turned (dragging with the middle mouse button, on the battle map) by view_rot:
+## the movement keys and right-drag go along the turned screen. The combat view keeps the turn.
 var view_rot := 0.0
-var _aim_dist := 60.0 # how far ahead he aims (his bow)
+var _turning := false
 
 
 func start(p_sim: RTSim, my_colour: Color, their_colour: Color) -> void:
@@ -98,9 +97,6 @@ func set_mode(m: String) -> void:
 	_zooms[mode] = zoom
 	mode = m
 	zoom = _zooms[mode]
-	if m == "combat":
-		look = sim.hero.facing.angle() # the world turns to where he faces
-		_aim_dist = float(keys["mouse"]["aim_start"])
 	if mode == "combat":
 		cam = sim.hero.pos
 
@@ -140,38 +136,13 @@ func _process(delta: float) -> void:
 	_sounds(delta)
 	if mode == "combat":
 		cam = cam.lerp(sim.hero.pos, minf(1.0, delta * 8.0))
-	view_rot = -PI * 0.5 - look if mode == "combat" else 0.0
 	if _men != null:
 		_men.view_rot = view_rot
-	_hold_mouse(mode == "combat" and not paused and sim.state != "done")
 	queue_redraw()
 
 
-## In the combat view the mouse is held (hidden, kept in the window): it turns him.
-func _hold_mouse(on: bool) -> void:
-	var want := Input.MOUSE_MODE_CAPTURED if on else Input.MOUSE_MODE_VISIBLE
-	if Input.mouse_mode != want:
-		Input.mouse_mode = want
-
-
-func _exit_tree() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-
-
-func _input(e: InputEvent) -> void:
-	if sim == null or mode != "combat" or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-		return
-	if e is InputEventMouseMotion:
-		var mc: Dictionary = keys["mouse"]
-		look = wrapf(look + e.relative.x * float(mc["turn"]), -PI, PI)
-		_aim_dist = clampf(_aim_dist - e.relative.y * float(mc["aim"]), float(mc["aim_near"]), float(mc["aim_far"]))
-
-
-## Where an order given from the keyboard goes: the mouse on the battle map, where he aims in
-## the combat view (the mouse is held there).
+## Where an order given from the keyboard goes: under the mouse.
 func _pointer() -> Vector2:
-	if mode == "combat" and sim.hero != null:
-		return sim.hero_aim
 	return to_world(get_local_mouse_position())
 
 
@@ -187,7 +158,7 @@ func _pan(delta: float) -> void:
 	if Input.is_physical_key_pressed(_key(keys["right"])):
 		v.x += 1
 	if v != Vector2.ZERO:
-		cam = (cam + v.normalized() * float(sim.r["view"]["pan"]) / zoom * delta).clamp(Vector2.ZERO, sim.field)
+		cam = (cam + v.normalized().rotated(-view_rot) * float(sim.r["view"]["pan"]) / zoom * delta).clamp(Vector2.ZERO, sim.field)
 
 
 func _read_hero() -> void:
@@ -200,11 +171,10 @@ func _read_hero() -> void:
 		v.x -= 1
 	if Input.is_physical_key_pressed(_key(keys["right"])):
 		v.x += 1
-	# forward is up the screen, wherever he looks: left and right step sideways
+	# along the (turned) screen: left and right are always sideways
 	sim.hero_move = v.rotated(-view_rot)
-	var reach := _aim_dist if sim.hero.weapon == "ranged" else 3.0
-	sim.hero_aim = sim.hero.pos + Vector2.from_angle(look) * reach
-	sim.hero_attack = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	sim.hero_aim = to_world(get_local_mouse_position())
+	sim.hero_attack = Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not _mini_rect().has_point(get_local_mouse_position())
 
 
 func _label(name: String) -> String:
@@ -236,9 +206,18 @@ func _gui_input(e: InputEvent) -> void:
 		_drag = e.pressed
 		accept_event()
 		return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_MIDDLE:
+		_turning = e.pressed
+		accept_event()
+		return
+	if e is InputEventMouseMotion and _turning and mode == "map":
+		# the battle map turns about the middle of the screen
+		view_rot = wrapf(view_rot + e.relative.x * float(keys["mouse"]["turn"]), -PI, PI)
+		accept_event()
+		return
 	if e is InputEventMouseMotion and _drag:
 		set_mode("map") # looking about is the battle map's
-		cam -= e.relative / zoom
+		cam -= e.relative.rotated(-view_rot) / zoom
 		cam = cam.clamp(Vector2.ZERO, sim.field)
 		accept_event()
 		return
@@ -512,10 +491,10 @@ func _draw_hud() -> void:
 		lab.append(OS.get_keycode_string(DisplayServer.keyboard_get_label_from_physical(_key(keys[d]))))
 	var help: String
 	if mode == "combat":
-		help = "%s: battle map · %s move (sideways: left, right) · mouse: turn, bow range · click strike · 1-4/0 groups · F1 move F2 follow F3 hold F4 charge · F5-F9 formations · F10 fire · F11 skirmish · Space pause · %s/%s speed · %s rally · Esc×2 retreat" % [_label(keys["view"]), "".join(lab),
+		help = "%s: battle map · %s move · mouse aim · click strike · 1-4/0 groups · F1 move F2 follow F3 hold F4 charge · F5-F9 formations · F10 fire · F11 skirmish · Space pause · %s/%s speed · %s rally · Esc×2 retreat" % [_label(keys["view"]), "".join(lab),
 			_label(keys["faster"]), _label(keys["slower"]), _label(keys["rally"])]
 	else:
-		help = "%s: combat view · %s or right-drag: look about · %s: to you · 1-4/0 groups · F1 move F2 follow F3 hold F4 charge · F5-F9 formations · F10 fire · F11 skirmish · Space pause · %s/%s speed · %s rally · Esc×2 retreat" % [_label(keys["view"]), "".join(lab),
+		help = "%s: combat view · %s or right-drag: look about · middle-drag: turn · %s: to you · 1-4/0 groups · F1 move F2 follow F3 hold F4 charge · F5-F9 formations · F10 fire · F11 skirmish · Space pause · %s/%s speed · %s rally · Esc×2 retreat" % [_label(keys["view"]), "".join(lab),
 			_label(keys["centre"]), _label(keys["faster"]), _label(keys["slower"]), _label(keys["rally"])]
 	var title := ("Combat view" if mode == "combat" else "Battle map") + ("   ×%d" % int(speed) if speed > 1.0 else "")
 	var tw := _font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
@@ -846,22 +825,35 @@ func _draw_attack() -> void:
 		draw_line(p, q, Color(col, 0.25), 1.0)
 		draw_arc(q, maxf(1.5 * zoom, 6.0), 0, TAU, 24, col, 1.5)
 		return
-	var reach := sim.swing_reach(h) * zoom
-	var fa := h.facing.angle() + view_rot
-	var arc := RTSim.SWING_ARC
-	var pts := PackedVector2Array([p])
-	for i in 17:
-		pts.append(p + Vector2.from_angle(fa - arc + arc * 2.0 * i / 16.0) * reach)
-	var swinging := sim.time - sim.swing_at < 0.15
+	# where his weapon will go: a swing's sweep, a thrust's line
+	var st: Dictionary = sim.r["weapons"][h.weapon]["stroke"]
 	var ready := h.cooldown <= 0.0
-	draw_colored_polygon(pts, Color(1, 0.95, 0.75, 0.3 if swinging else (0.12 if ready else 0.06)))
-	draw_arc(p, reach, fa - arc, fa + arc, 16, Color(1, 0.95, 0.75, 0.7 if ready else 0.3), 1.5)
-	draw_line(p, pts[1], Color(1, 0.95, 0.75, 0.35), 1.0)
-	draw_line(p, pts[pts.size() - 1], Color(1, 0.95, 0.75, 0.35), 1.0)
-	var t := sim.swing_target(h)
-	if t != null:
-		var rr := (sim.half_box(t).x if t.mounted else 0.45) * zoom
-		draw_arc(to_screen(t.pos), maxf(rr, 5.0), 0, TAU, 24, Color(1, 0.85, 0.3, 0.9), 2.0)
+	var striking: bool = not h.stroke.is_empty() and not h.stroke["done"]
+	var col := Color(1, 0.95, 0.75)
+	var pts := PackedVector2Array()
+	for i in 17:
+		var b: Array = sim.stroke_blade(h, i / 16.0)
+		pts.append(to_screen(b[1]))
+	if st["kind"] == "thrust":
+		var b0: Array = sim.stroke_blade(h, 0.0)
+		var b1: Array = sim.stroke_blade(h, 1.0)
+		draw_line(to_screen(b0[0]), to_screen(b1[1]), Color(col, 0.35 if ready else 0.15), maxf(0.25 * zoom, 2.0))
+	else:
+		var hand0: Array = sim.stroke_blade(h, 0.0)
+		var hand1: Array = sim.stroke_blade(h, 1.0)
+		var poly := PackedVector2Array(pts)
+		for i in range(16, -1, -1):
+			var b: Array = sim.stroke_blade(h, i / 16.0)
+			poly.append(to_screen(b[0]))
+		draw_colored_polygon(poly, Color(col, 0.12 if ready else 0.06))
+		draw_polyline(pts, Color(col, 0.7 if ready else 0.3), 1.5)
+		draw_line(to_screen(hand0[0]), pts[0], Color(col, 0.35), 1.0)
+		draw_line(to_screen(hand1[0]), pts[16], Color(col, 0.35), 1.0)
+	if striking: # the weapon now, on its way
+		var u := (sim.time - float(h.stroke["at"])) / float(sim.r["view"]["sprites"]["strike"])
+		var q := clampf((u - float(st["start"])) / (float(st["end"]) - float(st["start"])), 0.0, 1.0)
+		var b: Array = sim.stroke_blade(h, q)
+		draw_line(to_screen(b[0]), to_screen(b[1]), Color(1, 1, 1, 0.9), maxf(0.06 * zoom, 2.0))
 
 
 # --- sound -------------------------------------------------------------------------------

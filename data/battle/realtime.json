@@ -22,23 +22,27 @@
  },
  "weapons": {
   "melee": {
+   "stroke": {"kind": "swing", "from": 75.0, "to": -60.0, "start": 0.3, "end": 0.65, "hand": 0.35, "tip": 1.5},
    "reach": 0.9,
    "cooldown": 1.0,
    "damage": 1.0
   },
   "unarmed": {
-   "_doc": "Fists: the hero with no weapon.",
+   "stroke": {"kind": "thrust", "start": 0.3, "end": 0.55, "hand": 0.25, "tip": 0.95},
+   "_doc": "Fists: the hero with no weapon. Each weapon's stroke: how the hero's blow travels (RTSim._stroke_step): a swing sweeps from from to to degrees off where he faces (+ to his right), a thrust drives straight out; between start and end of the strike's time (view.sprites.strike), from hand to tip metres from his middle. It lands on the first body it meets.",
    "reach": 0.5,
    "cooldown": 0.8,
    "damage": 0.35
   },
   "polearm": {
+   "stroke": {"kind": "thrust", "start": 0.3, "end": 0.6, "hand": 0.35, "tip": 2.6},
    "reach": 1.8,
    "cooldown": 1.25,
    "damage": 0.95,
    "vs_riders": 1.8
   },
   "ranged": {
+   "stroke": {"kind": "swing", "from": 60.0, "to": -45.0, "start": 0.3, "end": 0.65, "hand": 0.35, "tip": 1.2},
    "reach": 0.6,
    "cooldown": 1.3,
    "damage": 0.45,

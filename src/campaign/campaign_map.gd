@@ -29,6 +29,8 @@ const DAY_EVENT_CHANCE := 0.3 # a night with something happening
 const ARRIVE_EVENT_CHANCE := 0.4
 
 var world: WorldData
+var _zoom_to := -1.0 # the wheel's zoom, which the view glides to (about _zoom_about, on screen)
+var _zoom_about := Vector2.ZERO
 var sim: WorldSim
 var camera: Camera2D
 var layer: SettlementLayer
@@ -170,6 +172,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_keyboard_pan(delta)
+	_zoom_glide(delta)
 	if speed > 0:
 		var dh: float = delta * SPEEDS[speed]
 		var before := int(hours / 24.0)
@@ -195,9 +198,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
-				_zoom_at(1.15, event.position)
+				_zoom_wheel(1.15, event.position)
 			MOUSE_BUTTON_WHEEL_DOWN:
-				_zoom_at(1.0 / 1.15, event.position)
+				_zoom_wheel(1.0 / 1.15, event.position)
 			MOUSE_BUTTON_LEFT:
 				_travel_to(get_global_mouse_position())
 	elif event is InputEventMouseMotion:
@@ -343,6 +346,27 @@ func _on_arrived(target: Dictionary) -> void:
 
 
 # --- Camera ------------------------------------------------------------------
+
+## A turn of the wheel: zoom a step further, gliding there (_zoom_glide), about the mouse.
+func _zoom_wheel(factor: float, screen_pos: Vector2) -> void:
+	var from := _zoom_to if _zoom_to > 0.0 else camera.zoom.x
+	_zoom_to = clampf(from * factor, MIN_ZOOM, MAX_ZOOM)
+	_zoom_about = screen_pos
+
+
+## The zoom eases toward the wheel's, a good part of the way each frame (a fifth of a second
+## to get nearly there), keeping the point under the mouse where it is.
+func _zoom_glide(delta: float) -> void:
+	if _zoom_to < 0.0:
+		return
+	var z := camera.zoom.x
+	var k := 1.0 - exp(-delta * 14.0)
+	var nz := exp(lerpf(log(z), log(_zoom_to), k))
+	if absf(log(nz / _zoom_to)) < 0.002:
+		nz = _zoom_to
+		_zoom_to = -1.0
+	_zoom_at(nz / z, _zoom_about)
+
 
 func _zoom_at(factor: float, screen_pos: Vector2) -> void:
 	var half := get_viewport_rect().size * 0.5

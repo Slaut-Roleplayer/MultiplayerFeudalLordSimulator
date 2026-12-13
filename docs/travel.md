@@ -10,7 +10,7 @@ Travel happens on the source world's own hex grid: 500 x 290 pointy-top hexes, "
 - its **river** class (2 river, 3 navigable river, 4 great river), straight from the source world;
 - its **water** kind (sea, lake, salt lake) and its **biome**.
 
-Every hex has a **centre point with a fixed random offset**: the same every time, never the geometric centre. A settlement's hex uses the settlement's own position as its centre point. Groups move from centre point to centre point, and roads are chains of them, so neither looks like a grid. Press **G** on the map to see the hexes and their centre points.
+Every hex has a **centre point with a fixed random offset**: the same every time, never the geometric centre. A settlement's hex uses the settlement's own position as its centre point. Groups move from centre point to centre point, and roads are chains of them, so neither looks like a grid. Press **G** on the map to see the hexes and their centre points. The mouse wheel zooms in steps of 15%, gliding there in about a fifth of a second, about the point under the mouse.
 
 ## How the map is painted
 
