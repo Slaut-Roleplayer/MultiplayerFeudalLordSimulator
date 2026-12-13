@@ -705,17 +705,52 @@ func _hero_step(m: RTSoldier, dt: float) -> void:
 			aim_at.pos = hero_aim
 			_shoot(m, aim_at)
 		else:
-			# a swing: the nearest enemy in a 120° arc within reach
-			var reach := float(r["weapons"][m.weapon]["reach"]) + 2.0 * float(r["radius"]) + 0.6
-			var best: RTSoldier = null
-			for e in _near(m.pos, reach):
-				if e.side != m.side and e.alive and not e.gone and m.facing.dot((e.pos - m.pos).normalized()) > 0.5 and absf(e.up - m.up) <= _reach_up:
-					if best == null or e.pos.distance_squared_to(m.pos) < best.pos.distance_squared_to(m.pos):
-						best = e
+			var best := swing_target(m)
 			m.cooldown = float(r["weapons"][m.weapon]["cooldown"])
 			swing_at = time
 			if best != null:
 				_blow(m, best)
+
+
+## How far the hero's swing reaches from where he stands (metres), and its arc either side of
+## where he faces (radians). The screen draws the same.
+func swing_reach(m: RTSoldier) -> float:
+	return float(r["weapons"][m.weapon]["reach"]) + float(r["radius"]) + float(r["body"]["foot"]["length"]) * 0.5 + 0.6
+
+
+const SWING_ARC := PI / 3.0 # 60° either side: a 120° arc
+
+
+## The nearest point of a man's body (his box on the ground: a rider's horse) to p.
+func _to_body(p: Vector2, e: RTSoldier) -> Vector2:
+	var f := body_dir(e)
+	if f.length_squared() < 0.001:
+		f = Vector2.RIGHT
+	f = f.normalized()
+	var rt := Vector2(-f.y, f.x)
+	var h := half_box(e)
+	var d := p - e.pos
+	return e.pos + f * clampf(d.dot(f), -h.x, h.x) + rt * clampf(d.dot(rt), -h.y, h.y)
+
+
+## Whom the hero's swing would strike now: the enemy whose body is nearest, any part of it
+## within his reach and his arc, at a height he can reach.
+func swing_target(m: RTSoldier) -> RTSoldier:
+	var reach := swing_reach(m)
+	var best: RTSoldier = null
+	var bd := INF
+	for e in _near(m.pos, reach + 1.5):
+		if e.side == m.side or not e.alive or e.gone or absf(e.up - m.up) > _reach_up:
+			continue
+		var q := _to_body(m.pos, e)
+		var d := q.distance_to(m.pos)
+		if d > reach or d >= bd:
+			continue
+		if d > 0.01 and m.facing.dot((q - m.pos) / d) < cos(SWING_ARC):
+			continue
+		bd = d
+		best = e
+	return best
 
 
 ## While the player commands from the battle map: the hero stands where he is, strikes the
@@ -732,11 +767,11 @@ func _hero_guard(m: RTSoldier) -> void:
 				bd = d
 				best = e
 	else:
-		var reach := float(r["weapons"][m.weapon]["reach"]) + 2.0 * float(r["radius"]) + 0.6
-		for e in _near(m.pos, reach):
+		var reach := swing_reach(m)
+		for e in _near(m.pos, reach + 1.5):
 			if e.side != m.side and e.active():
-				var d: float = e.pos.distance_to(m.pos)
-				if d < bd:
+				var d := _to_body(m.pos, e).distance_to(m.pos)
+				if d <= reach and d < bd:
 					bd = d
 					best = e
 	if best != null:

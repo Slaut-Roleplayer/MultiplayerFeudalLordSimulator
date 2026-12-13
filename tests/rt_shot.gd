@@ -54,6 +54,41 @@ func _run() -> void:
 				for i in int(args.get("then", "0")) * 30:
 					sim.step(1.0 / 30.0)
 				break
+	var woods_at := Vector2(-1, -1)
+	if args.has("woods"): # --woods: some men stood across the edge of a wood, to see the trees
+		var y := sim.field.y * 0.5
+		for yi in 40:
+			var yy := sim.field.y * (0.2 + 0.015 * yi)
+			for xi in range(int(sim.field.x * 0.2), int(sim.field.x * 0.8), 4):
+				if not sim.ground.wooded(Vector2(xi, yy)) and sim.ground.wooded(Vector2(xi + 4, yy)):
+					woods_at = Vector2(xi + 2, yy)
+					break
+			if woods_at.x >= 0.0:
+				break
+		var k := 0
+		for m in sim.soldiers:
+			if m.active() and k < 24:
+				m.pos = woods_at + Vector2(-18.0 + (k % 12) * 3.0, -4.0 + (k / 12) * 6.0)
+				m.vel = Vector2.ZERO
+				k += 1
+	if args.has("duel"): # --duel: the hero (one of our footmen, if there is none) next to an enemy rider, in the combat view
+		if sim.hero == null:
+			for m in sim.soldiers:
+				if m.side == 0 and m.active() and not m.mounted and m.weapon == "melee":
+					sim.hero = m
+					break
+		var foe: RTSoldier = null
+		for m in sim.soldiers:
+			if m.side == 1 and m.active() and m.mounted:
+				foe = m
+				break
+		if foe != null:
+			foe.heading = Vector2.DOWN
+			foe.vel = Vector2.ZERO
+			sim.hero.pos = foe.pos + Vector2(-2.6, -0.6)
+			sim.hero.facing = (foe.pos - sim.hero.pos).normalized()
+			sim.hero_aim = foe.pos
+			woods_at = sim.hero.pos
 	root.size = Vector2i(1360, 840)
 	var view := RTView.new()
 	root.add_child(view)
@@ -85,7 +120,11 @@ func _run() -> void:
 				if n > most:
 					most = n
 					best = m.pos
-	view.cam = best
+	view.cam = best if woods_at.x < 0.0 else woods_at
+	if args.has("duel"):
+		view.set_mode("combat")
+		view.zoom = float(args.get("zoom", "4"))
+		view.cam = woods_at
 	while not view._baked:
 		await process_frame
 	# and the sharp close-up of what is in view, if zoomed in enough for one

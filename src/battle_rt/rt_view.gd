@@ -41,6 +41,13 @@ var _close_zoom := 0.0 # the zoom it was taken for
 var _close_busy := false
 var _eye: Camera3D
 var _tiles := {} # Vector2i -> ImageTexture: the field photographed from above, tile by tile
+var _ground_tiles := {} # the same without the trees (their shadows kept): the men walk under them
+var _close_ground := false # the close-up was taken without the trees
+var _field: FieldScene
+var _tree_sprites := {} # model -> {tex, half (metres, at scale 1), off (its middle from its foot)}
+var _trees: Array[Dictionary] = [] # {sprite, pos, angle, scale, radius}: drawn over the men
+var _tree_grid := {} # Vector2i -> Array[int] (indices into _trees), cells view.trees.grid metres
+var _aim_spot := RTSoldier.new() # where the hero aims his bow, for its range
 var _tile := 600.0 # metres a tile covers
 var _baked := false
 var deploying := true # before the first unpause: groups are placed, not marched
@@ -271,12 +278,14 @@ func _draw() -> void:
 		var t := "Surveying the field..."
 		_text(size * 0.5 - Vector2(80, 0), t, Color(1, 0.88, 0.5), 20)
 		return
-	for key: Vector2i in _tiles:
+	# zoomed in, the men are figures, under the trees: the ground photographed without them
+	var tiles: Dictionary = _ground_tiles if _figures() else _tiles
+	for key: Vector2i in tiles:
 		var at := Vector2(key) * _tile
 		var rect := Rect2(to_screen(at), Vector2.ONE * _tile * zoom)
 		if rect.intersects(Rect2(Vector2.ZERO, size)):
-			draw_texture_rect(_tiles[key], rect, false)
-	if _close != null and zoom >= float(sim.r["photo"]["close_from"]):
+			draw_texture_rect(tiles[key], rect, false)
+	if _close != null and zoom >= float(sim.r["photo"]["close_from"]) and _close_ground == _figures():
 		draw_texture_rect(_close, Rect2(to_screen(_close_rect.position), _close_rect.size * zoom), false)
 	if sim.siege != null:
 		_draw_siege()
@@ -305,6 +314,9 @@ func _draw() -> void:
 		if m.gone or not sim.seen(m):
 			continue
 		_draw_man(m, rad)
+	if figures:
+		_draw_trees()
+	_draw_attack()
 	for a in sim.arrows:
 		# in flight: its shadow on the ground, the arrow raised by its height (as if seen a
 		# little from the south)
@@ -609,7 +621,8 @@ func _bake() -> void:
 	_vp.size = Vector2i(px, px)
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_vp)
-	_vp.add_child(FieldScene.build(sim.ground))
+	_field = FieldScene.build(sim.ground)
+	_vp.add_child(_field)
 	_eye = Camera3D.new()
 	_eye.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_eye.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
@@ -619,16 +632,20 @@ func _bake() -> void:
 	_eye.current = true
 	var nx := int(ceil(sim.field.x / _tile))
 	var ny := int(ceil(sim.field.y / _tile))
-	for ty in ny:
-		for tx in nx:
-			_eye.position = Vector3((tx + 0.5) * _tile, 1500.0, (ty + 0.5) * _tile)
-			for i in 3:
-				await get_tree().process_frame
-			await RenderingServer.frame_post_draw
-			var img := _vp.get_texture().get_image()
-			img.convert(Image.FORMAT_RGB8)
-			img.generate_mipmaps()
-			_tiles[Vector2i(tx, ty)] = ImageTexture.create_from_image(img)
+	# with the trees, then the ground under them (the trees' shadows still on it)
+	for with_trees in [true, false]:
+		_field.trees_seen(with_trees)
+		for ty in ny:
+			for tx in nx:
+				_eye.position = Vector3((tx + 0.5) * _tile, 1500.0, (ty + 0.5) * _tile)
+				for i in 3:
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				var img := _vp.get_texture().get_image()
+				img.convert(Image.FORMAT_RGB8)
+				img.generate_mipmaps()
+				(_tiles if with_trees else _ground_tiles)[Vector2i(tx, ty)] = ImageTexture.create_from_image(img)
+	await _bake_trees()
 	# kept, idle, for the close-ups
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_baked = true
@@ -642,7 +659,7 @@ func _close_check() -> void:
 	if _close_busy or zoom < float(ph["close_from"]):
 		return
 	var view := Rect2(cam - size * 0.5 / zoom, size / zoom)
-	if _close != null and _close_rect.encloses(view) and absf(log(zoom / _close_zoom)) < 0.35:
+	if _close != null and _close_rect.encloses(view) and absf(log(zoom / _close_zoom)) < 0.35 and _close_ground == _figures():
 		return
 	_close_shot(view.grow_individual(view.size.x * float(ph["close_margin"]), view.size.y * float(ph["close_margin"]), view.size.x * float(ph["close_margin"]), view.size.y * float(ph["close_margin"])))
 
@@ -655,6 +672,8 @@ func _close_shot(area: Rect2) -> void:
 	_eye.size = area.size.y # an orthographic camera's size is the height it sees
 	var c := area.get_center()
 	_eye.position = Vector3(c.x, 1500.0, c.y)
+	var ground_only := _figures()
+	_field.trees_seen(not ground_only)
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	for i in 2:
 		await get_tree().process_frame
@@ -664,9 +683,133 @@ func _close_shot(area: Rect2) -> void:
 	img.convert(Image.FORMAT_RGB8)
 	img.generate_mipmaps()
 	_close = ImageTexture.create_from_image(img)
+	_close_ground = ground_only
 	_close_rect = area
 	_close_zoom = zoom
 	_close_busy = false
+
+
+## Each kind of tree on the field photographed alone from straight above, in the field's
+## light, cut out (view.trees.pixels_per_metre); then where every tree stands, in a grid.
+func _bake_trees() -> void:
+	var tr: Dictionary = sim.r["view"]["trees"]
+	var ppm := float(tr["pixels_per_metre"])
+	var svp := SubViewport.new()
+	svp.own_world_3d = true
+	svp.transparent_bg = true
+	svp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(svp)
+	FieldScene.light(svp, false)
+	var eye := Camera3D.new()
+	eye.projection = Camera3D.PROJECTION_ORTHOGONAL
+	eye.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+	eye.far = 500.0
+	svp.add_child(eye)
+	eye.current = true
+	for t in _field.trees_out:
+		if _tree_sprites.has(t["model"]):
+			continue
+		var model: Node3D = (load(FieldScene.NATURE + String(t["model"]) + ".gltf") as PackedScene).instantiate()
+		svp.add_child(model)
+		var box := AABB()
+		var first := true
+		for mi in model.find_children("*", "MeshInstance3D", true, false):
+			var a: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+			box = a if first else box.merge(a)
+			first = false
+		var side := maxf(box.size.x, box.size.z) * 1.04
+		var px := clampi(int(side * ppm), 16, 1024)
+		svp.size = Vector2i(px, px)
+		eye.size = side
+		eye.position = Vector3(box.get_center().x, box.end.y + 50.0, box.get_center().z)
+		for i in 3:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var img := svp.get_texture().get_image()
+		img.convert(Image.FORMAT_RGBA8)
+		img.generate_mipmaps()
+		_tree_sprites[t["model"]] = {"tex": ImageTexture.create_from_image(img), "half": side * 0.5, "off": Vector2(box.get_center().x, box.get_center().z), "crown": maxf(box.size.x, box.size.z) * 0.5}
+		model.queue_free()
+	svp.queue_free()
+	var cell := float(tr["grid"])
+	for t in _field.trees_out:
+		var sp: Dictionary = _tree_sprites[t["model"]]
+		var sc := float(t["scale"])
+		# the middle of its crown: its foot, plus the model's own offset turned and scaled
+		var mid: Vector2 = t["pos"] + (sp["off"] as Vector2).rotated(-float(t["angle"])) * sc
+		_trees.append({"sprite": sp, "pos": mid, "angle": float(t["angle"]), "scale": sc, "radius": float(sp["crown"]) * sc})
+		var k := Vector2i(int(mid.x / cell), int(mid.y / cell))
+		if not _tree_grid.has(k):
+			_tree_grid[k] = []
+		_tree_grid[k].append(_trees.size() - 1)
+
+
+## The trees over the men, those with men under them (any man shown) see-through
+## (view.trees.fade; under: how near his crown's middle a man must stand, of its radius).
+func _draw_trees() -> void:
+	if _trees.is_empty():
+		return
+	var tr: Dictionary = sim.r["view"]["trees"]
+	var cell := float(tr["grid"])
+	var under := float(tr["under"])
+	var view := Rect2(cam - size * 0.5 / zoom, size / zoom).grow(12.0)
+	var faded := {}
+	for m in sim.soldiers:
+		if m.gone or not m.alive or not view.has_point(m.pos) or not sim.seen(m):
+			continue
+		var c := Vector2i(int(m.pos.x / cell), int(m.pos.y / cell))
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				for i: int in _tree_grid.get(c + Vector2i(dx, dy), []):
+					var t: Dictionary = _trees[i]
+					if m.pos.distance_to(t["pos"]) < float(t["radius"]) * under:
+						faded[i] = true
+	var c0 := Vector2i(int(view.position.x / cell), int(view.position.y / cell))
+	var c1 := Vector2i(int(view.end.x / cell), int(view.end.y / cell))
+	var seen := Color(1, 1, 1, 1.0 - float(tr["fade"]))
+	for x in range(c0.x, c1.x + 1):
+		for y in range(c0.y, c1.y + 1):
+			for i: int in _tree_grid.get(Vector2i(x, y), []):
+				var t: Dictionary = _trees[i]
+				var sp: Dictionary = t["sprite"]
+				var half := float(sp["half"]) * float(t["scale"]) * zoom
+				draw_set_transform(to_screen(t["pos"]), -float(t["angle"]))
+				draw_texture_rect(sp["tex"], Rect2(-Vector2.ONE * half, Vector2.ONE * half * 2.0), false, seen if faded.has(i) else Color.WHITE)
+	draw_set_transform(Vector2.ZERO)
+
+
+## In the combat view, where the hero's blow will land: his swing's reach and arc (bright as
+## he swings, dim while he readies the next), the enemy it would strike ringed; with a bow,
+## where he aims, white within his range, red beyond it.
+func _draw_attack() -> void:
+	var h := sim.hero
+	if mode != "combat" or h == null or not h.alive or h.gone:
+		return
+	var p := to_screen(h.pos)
+	if h.weapon == "ranged" and h.ammo > 0:
+		_aim_spot.pos = sim.hero_aim
+		var ok := sim.hero_aim.distance_to(h.pos) <= sim.range_of(h, _aim_spot)
+		var col := Color(1, 1, 1, 0.7) if ok else Color(1, 0.3, 0.25, 0.7)
+		var q := to_screen(sim.hero_aim)
+		draw_line(p, q, Color(col, 0.25), 1.0)
+		draw_arc(q, maxf(1.5 * zoom, 6.0), 0, TAU, 24, col, 1.5)
+		return
+	var reach := sim.swing_reach(h) * zoom
+	var fa := h.facing.angle()
+	var arc := RTSim.SWING_ARC
+	var pts := PackedVector2Array([p])
+	for i in 17:
+		pts.append(p + Vector2.from_angle(fa - arc + arc * 2.0 * i / 16.0) * reach)
+	var swinging := sim.time - sim.swing_at < 0.15
+	var ready := h.cooldown <= 0.0
+	draw_colored_polygon(pts, Color(1, 0.95, 0.75, 0.3 if swinging else (0.12 if ready else 0.06)))
+	draw_arc(p, reach, fa - arc, fa + arc, 16, Color(1, 0.95, 0.75, 0.7 if ready else 0.3), 1.5)
+	draw_line(p, pts[1], Color(1, 0.95, 0.75, 0.35), 1.0)
+	draw_line(p, pts[pts.size() - 1], Color(1, 0.95, 0.75, 0.35), 1.0)
+	var t := sim.swing_target(h)
+	if t != null:
+		var rr := (sim.half_box(t).x if t.mounted else 0.45) * zoom
+		draw_arc(to_screen(t.pos), maxf(rr, 5.0), 0, TAU, 24, Color(1, 0.85, 0.3, 0.9), 2.0)
 
 
 # --- sound -------------------------------------------------------------------------------

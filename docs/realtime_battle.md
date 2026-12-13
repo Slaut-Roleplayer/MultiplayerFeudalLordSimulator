@@ -97,6 +97,22 @@ turned to where each man faces.
 - A disc of his side's colour under each man tells the sides apart; your hero has the gold
   ring and his life bar, your selected groups a white ring.
 
+### Trees over the men
+
+Zoomed in (men as figures), the men walk under the trees: the ground is photographed without
+them (their shadows kept on it), and each tree is drawn over the men from its own picture,
+taken from above in the field's light. A tree with a man under it (nearer its crown's middle
+than 0.8 of its radius) is drawn 30% see-through (`view.trees`). Zoomed out, the men are
+map marks, drawn over the woods as before.
+
+### The hero's blow
+
+In the combat view the hero's swing is drawn: his reach and its 120° arc before him, bright as
+he swings, dim while he readies the next blow. The enemy it would strike now is ringed in gold.
+Reach is counted to the nearest part of a man's body (a rider's horse: its box), so whoever
+any part of the arc touches can be struck. With a bow, a mark shows where he aims: white
+within his range, red beyond it.
+
 ### Bodies
 
 - **Bumping**: every man takes up a box on the ground turned his way: a man on foot 0.35 m

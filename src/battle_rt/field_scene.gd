@@ -17,6 +17,8 @@ var terrain: Terrain3D
 var size_m := Vector2.ZERO # the field in metres
 var exag := 1.0 # heights shown times this (views only; set before adding to the tree)
 var spacing := 4.0 # metres between Terrain3D's vertices (realtime.json fields vertex_spacing)
+var _tree_assets: Array[Terrain3DMeshAsset] = []
+var trees_out: Array[Dictionary] = [] # each tree: {model, pos (metres), angle (about up), scale}
 
 
 static func build(t: BattleTerrain) -> FieldScene:
@@ -55,20 +57,32 @@ func _ready() -> void:
 		_water()
 	if field.siege != null:
 		SiegeScene.add(self, field, exag)
+	FieldScene.light(self, true)
+
+
+## The trees seen, or only their shadows on the ground (RTView photographs the ground under
+## them, then draws them over the men).
+func trees_seen(on: bool) -> void:
+	for ma in _tree_assets:
+		ma.cast_shadows = RenderingServer.SHADOW_CASTING_SETTING_ON if on else RenderingServer.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+
+## The field's sun and sky into parent (sky false: no background, for pictures cut out of it).
+static func light(parent: Node, sky: bool) -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-35.0, -140.0, 0.0)
 	sun.light_energy = 0.85
 	sun.shadow_enabled = true
-	add_child(sun)
+	parent.add_child(sun)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_mode = Environment.BG_COLOR if sky else Environment.BG_CLEAR_COLOR
 	env.environment.background_color = Color(0.6, 0.68, 0.78)
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color(0.7, 0.75, 0.85)
 	env.environment.ambient_light_energy = 0.55 # shade not black
 	env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	add_child(env)
+	parent.add_child(env)
 
 
 ## The height map (metres, one pixel every `spacing` metres), the control map (which texture
@@ -263,7 +277,7 @@ func _flora() -> void:
 				continue
 			if field.trees[y * field.cols + x] == 1:
 				if not trees.is_empty() and (lone.has(y * field.cols + x) or rng.randf() < float(f["tree_chance"])):
-					_put(ids, xforms, _pick(trees, rng), p, f["tree_size"], rng)
+					_put(ids, xforms, _pick(trees, rng), p, f["tree_size"], rng, true)
 				if not under.is_empty() and rng.randf() < float(f["undergrowth_chance"]):
 					_put(ids, xforms, _pick(under, rng), p + Vector2(rng.randf_range(-4, 4), rng.randf_range(-4, 4)), f["plant_size"], rng)
 			else:
@@ -284,10 +298,12 @@ func _flora() -> void:
 		terrain.instancer.add_transforms(id, arr)
 
 
-func _put(ids: Dictionary, xforms: Dictionary, model: String, p: Vector2, size: Array, rng: RandomNumberGenerator) -> void:
+func _put(ids: Dictionary, xforms: Dictionary, model: String, p: Vector2, size: Array, rng: RandomNumberGenerator, tree := false) -> void:
 	if not ids.has(model):
 		var ma := Terrain3DMeshAsset.new()
 		ma.name = model
+		if tree:
+			_tree_assets.append(ma)
 		ma.scene_file = load(NATURE + model + ".gltf")
 		# seen from anywhere over the field (the camera for the overhead photo is high up)
 		for i in ma.get_lod_count():
@@ -298,8 +314,11 @@ func _put(ids: Dictionary, xforms: Dictionary, model: String, p: Vector2, size: 
 		xforms[id] = []
 	var at := Vector3(p.x * field.m_per_px, field.height_at(p) * exag - 0.2, p.y * field.m_per_px)
 	var sc := rng.randf_range(float(size[0]), float(size[1]))
-	var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc)
+	var turn := rng.randf() * TAU
+	var b := Basis(Vector3.UP, turn).scaled(Vector3.ONE * sc)
 	xforms[ids[model]].append(Transform3D(b, at))
+	if tree:
+		trees_out.append({"model": model, "pos": Vector2(at.x, at.z), "angle": turn, "scale": sc})
 
 
 static func _pick(weights: Dictionary, rng: RandomNumberGenerator) -> String:

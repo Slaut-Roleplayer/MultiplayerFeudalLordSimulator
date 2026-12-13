@@ -597,6 +597,13 @@
   },
   "mounted": 0.6,
   "pan": 900.0,
+  "trees": {
+   "_doc": "Zoomed in (men as figures), the trees are drawn over the men, each its own picture taken from above at pixels_per_metre, kept in a grid of grid metres. A tree with a man under it (nearer its crown's middle than under of its radius) is drawn fade see-through.",
+   "pixels_per_metre": 40.0,
+   "grid": 16.0,
+   "fade": 0.3,
+   "under": 0.8
+  },
   "sprites": {
    "_doc": "Men drawn as figures seen from above (MenSprites, assets/battle/men) from from pixels a metre up; circles below that. A blow plays the strike row over strike seconds, a shot holds the shoot row shoot seconds, a block the block row block seconds. Men walk from walk_from m/s and run from run_from, their steps timed for walk_speed and run_speed; horses walk from walk_from and gallop from gallop_from, timed for horse_walk_speed and gallop_speed. The disc under each man shows his side (disc: its radius in metres, disc_alpha); his shield takes his side's colour at team_alpha.",
    "from": 6.0,
